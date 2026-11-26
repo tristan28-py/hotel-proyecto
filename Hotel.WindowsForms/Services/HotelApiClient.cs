@@ -1,7 +1,10 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Hotel.Utilitario;
+
+[assembly: InternalsVisibleTo("Hotel.Tests")]
 
 namespace Hotel.WindowsForms.Services
 {
@@ -13,13 +16,21 @@ namespace Hotel.WindowsForms.Services
             PropertyNameCaseInsensitive = true
         };
 
+        private readonly HttpMessageHandler? _customHandler;
         private volatile HttpClient _http;
         private volatile string? _token;
 
         public string BaseUrl { get; private set; }
 
         public HotelApiClient(string baseUrl)
+            : this(baseUrl, handler: null)
         {
+        }
+
+        internal HotelApiClient(string baseUrl, HttpMessageHandler? handler)
+        {
+            _customHandler = handler;
+
             if (!TryNormalizarBaseUrl(baseUrl, out Uri? baseUri, out string normalizada))
             {
                 baseUri = new Uri(DefaultBaseUrl + "/");
@@ -164,12 +175,15 @@ namespace Hotel.WindowsForms.Services
             }
         }
 
-        private static HttpClient CrearHttpClient(Uri baseUri) =>
-            new()
-            {
-                BaseAddress = baseUri,
-                Timeout = TimeSpan.FromSeconds(25)
-            };
+        private HttpClient CrearHttpClient(Uri baseUri)
+        {
+            HttpClient client = _customHandler != null
+                ? new HttpClient(_customHandler, disposeHandler: false)
+                : new HttpClient();
+            client.BaseAddress = baseUri;
+            client.Timeout = TimeSpan.FromSeconds(25);
+            return client;
+        }
 
         private static bool ContieneCaracteresInvalidosHeader(string valor)
         {

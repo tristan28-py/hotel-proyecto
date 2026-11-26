@@ -682,12 +682,15 @@ namespace Hotel.WindowsForms.Helpers
                     _parentActual.Resize -= OnParentResize;
                     _parentActual = null;
                 }
+                _barrasFiltros.Remove(_flp);
             }
         }
 
         public static void ConfigurarBarraFiltros(FlowLayoutPanel flp)
         {
             ArgumentNullException.ThrowIfNull(flp);
+            if (flp.IsDisposed)
+                return;
 
             HabilitarDoubleBuffer(flp);
             flp.Dock = DockStyle.Top;
@@ -705,6 +708,8 @@ namespace Hotel.WindowsForms.Helpers
         public static void LimpiarControlesConDispose(Control contenedor)
         {
             ArgumentNullException.ThrowIfNull(contenedor);
+            if (contenedor.IsDisposed)
+                return;
 
             contenedor.SuspendLayout();
             try
@@ -753,6 +758,13 @@ namespace Hotel.WindowsForms.Helpers
 
             int maxDistancia = Math.Max(effMin1, disponible - effMin2);
             int distanciaFinal = Math.Clamp(distanciaDeseada, effMin1, maxDistancia);
+
+            if (split.Panel1MinSize == effMin1 &&
+                split.Panel2MinSize == effMin2 &&
+                split.SplitterDistance == distanciaFinal)
+            {
+                return;
+            }
 
             split.Panel1MinSize = 0;
             split.Panel2MinSize = 0;
