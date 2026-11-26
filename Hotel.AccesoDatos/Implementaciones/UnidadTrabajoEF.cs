@@ -4,6 +4,7 @@ using Hotel.Dominio.Entidades;
 using Hotel.Dominio.InterfazAD;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 
 namespace Hotel.AccesoDatos.Implementaciones
 {
@@ -23,19 +24,19 @@ namespace Hotel.AccesoDatos.Implementaciones
         public IRepositorioAD<DetallePedido> TDetallePedido { get; }
         public IRepositorioAD<Usuario> TUsuario { get; }
 
-        public UnidadTrabajoEF(HotelContext contexto)
+        public UnidadTrabajoEF(HotelContext contexto, ILoggerFactory? loggerFactory = null)
         {
             _contexto = contexto;
-            TTipoHabitacion = new RepositorioAD<TiposHabitacion>(_contexto);
-            THabitacion = new RepositorioAD<Habitacione>(_contexto);
-            TCliente = new RepositorioAD<Cliente>(_contexto);
-            TReservacion = new RepositorioAD<Reservacione>(_contexto);
-            TPago = new RepositorioAD<Pago>(_contexto);
-            TCategoriaPlatillo = new RepositorioAD<CategoriasPlatillo>(_contexto);
-            TPlatillo = new RepositorioAD<Platillo>(_contexto);
-            TPedidoRestaurante = new RepositorioAD<PedidosRestaurante>(_contexto);
-            TDetallePedido = new RepositorioAD<DetallePedido>(_contexto);
-            TUsuario = new RepositorioAD<Usuario>(_contexto);
+            TTipoHabitacion = new RepositorioAD<TiposHabitacion>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<TiposHabitacion>>());
+            THabitacion = new RepositorioAD<Habitacione>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<Habitacione>>());
+            TCliente = new RepositorioAD<Cliente>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<Cliente>>());
+            TReservacion = new RepositorioAD<Reservacione>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<Reservacione>>());
+            TPago = new RepositorioAD<Pago>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<Pago>>());
+            TCategoriaPlatillo = new RepositorioAD<CategoriasPlatillo>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<CategoriasPlatillo>>());
+            TPlatillo = new RepositorioAD<Platillo>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<Platillo>>());
+            TPedidoRestaurante = new RepositorioAD<PedidosRestaurante>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<PedidosRestaurante>>());
+            TDetallePedido = new RepositorioAD<DetallePedido>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<DetallePedido>>());
+            TUsuario = new RepositorioAD<Usuario>(_contexto, loggerFactory?.CreateLogger<RepositorioAD<Usuario>>());
         }
 
         public int Completar() => _contexto.SaveChanges();
@@ -114,7 +115,7 @@ namespace Hotel.AccesoDatos.Implementaciones
 
         public void DiscardChanges()
         {
-            foreach (var entry in _contexto.ChangeTracker.Entries())
+            foreach (var entry in _contexto.ChangeTracker.Entries().ToList())
             {
                 switch (entry.State)
                 {
@@ -133,6 +134,8 @@ namespace Hotel.AccesoDatos.Implementaciones
         {
             _contexto.Database.CloseConnection();
         }
+
+        public Task<bool> PuedeConectarAsync() => _contexto.Database.CanConnectAsync();
 
         public void Dispose()
         {

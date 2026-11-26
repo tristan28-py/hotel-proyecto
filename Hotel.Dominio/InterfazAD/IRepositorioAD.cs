@@ -8,6 +8,7 @@ namespace Hotel.Dominio.InterfazAD
         Task<Result<TEntity>> InsertarAsync(TEntity objEntidad);
         Task<Result<TEntity>> ModificarAsync(TEntity objEntidad);
         Task<Result<bool>> EliminarAsync(TEntity objEntidad);
+        void AplicarRowVersionOriginal(TEntity objEntidad, byte[] rowVersion);
         Task<Result<IEnumerable<TEntity>>> ListarAsync(List<string>? objIncludes = null);
         Task<Result<IEnumerable<TEntity>>> BuscarAsync(Expression<Func<TEntity, bool>> objPredicado, List<string>? objIncludes = null);
         Task<Result<TEntity?>> ObtenerEntidadAsync(Expression<Func<TEntity, bool>> objPredicado, List<string>? objIncludes = null);

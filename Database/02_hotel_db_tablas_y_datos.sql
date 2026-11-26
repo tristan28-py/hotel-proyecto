@@ -9,6 +9,10 @@
 -- 1. CREACIÓN DE TABLAS
 -- ============================================================================
 
+SET ANSI_NULLS ON;
+SET QUOTED_IDENTIFIER ON;
+GO
+
 IF OBJECT_ID(N'dbo.Usuarios', N'U') IS NOT NULL DROP TABLE dbo.Usuarios;
 IF OBJECT_ID(N'dbo.DetallePedidos', N'U') IS NOT NULL DROP TABLE dbo.DetallePedidos;
 IF OBJECT_ID(N'dbo.PedidosRestaurante', N'U') IS NOT NULL DROP TABLE dbo.PedidosRestaurante;
@@ -75,6 +79,10 @@ CREATE TABLE dbo.Habitaciones (
 );
 GO
 
+CREATE NONCLUSTERED INDEX IX_Habitaciones_Activa_Estado
+    ON dbo.Habitaciones (Activa, EstadoOperativo);
+GO
+
 CREATE TABLE dbo.Reservaciones (
     Id                      INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Reservaciones PRIMARY KEY,
     Codigo                  NVARCHAR(30)  NOT NULL,
@@ -106,12 +114,23 @@ CREATE TABLE dbo.Reservaciones (
     CONSTRAINT CK_Reservaciones_Fechas CHECK (FechaInicio < FechaFin),
     CONSTRAINT CK_Reservaciones_Huespedes CHECK (CantidadHuespedes > 0),
     CONSTRAINT CK_Reservaciones_Estado CHECK (Estado IN (N'PendientePago', N'Confirmada', N'EnCurso', N'Completada', N'Cancelada')),
-    CONSTRAINT CK_Reservaciones_CostoTotal CHECK (CostoTotal >= 0)
+    CONSTRAINT CK_Reservaciones_SubtotalHospedaje CHECK (SubtotalHospedaje >= 0),
+    CONSTRAINT CK_Reservaciones_RecargoTemporada CHECK (RecargoTemporada >= 0),
+    CONSTRAINT CK_Reservaciones_RecargoPersonasExtra CHECK (RecargoPersonasExtra >= 0),
+    CONSTRAINT CK_Reservaciones_DescuentoCliente CHECK (DescuentoCliente >= 0),
+    CONSTRAINT CK_Reservaciones_Impuestos CHECK (Impuestos >= 0),
+    CONSTRAINT CK_Reservaciones_CostoTotal CHECK (CostoTotal >= 0),
+    CONSTRAINT CK_Reservaciones_Anticipo CHECK (MontoAnticipoRequerido >= 0),
+    CONSTRAINT CK_Reservaciones_CheckOutRequiereCheckIn CHECK (FechaCheckOutReal IS NULL OR FechaCheckInReal IS NOT NULL)
 );
 GO
 
 CREATE NONCLUSTERED INDEX IX_Reservaciones_Habitacion_Fechas
     ON dbo.Reservaciones (HabitacionId, Estado, FechaInicio, FechaFin);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Reservaciones_Cliente_Estado
+    ON dbo.Reservaciones (ClienteId, Estado);
 GO
 
 CREATE TABLE dbo.Pagos (
@@ -129,6 +148,19 @@ CREATE TABLE dbo.Pagos (
     CONSTRAINT CK_Pagos_MetodoPago CHECK (MetodoPago IN (N'Efectivo', N'TarjetaCredito', N'TarjetaDebito', N'TransferenciaBancaria')),
     CONSTRAINT CK_Pagos_TipoComprobante CHECK (TipoComprobante IN (N'Recibo', N'Factura'))
 );
+GO
+
+CREATE UNIQUE NONCLUSTERED INDEX UX_Pagos_NumeroComprobante
+    ON dbo.Pagos (NumeroComprobante)
+    WHERE NumeroComprobante IS NOT NULL;
+GO
+
+CREATE NONCLUSTERED INDEX IX_Pagos_ReservacionId
+    ON dbo.Pagos (ReservacionId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_Pagos_FechaPago
+    ON dbo.Pagos (FechaPago);
 GO
 
 CREATE TABLE dbo.CategoriasPlatillo (
@@ -170,8 +202,19 @@ CREATE TABLE dbo.PedidosRestaurante (
     InstruccionesEspeciales NVARCHAR(500) NULL,
     CONSTRAINT FK_PedidosRestaurante_Reservaciones FOREIGN KEY (ReservacionId) REFERENCES dbo.Reservaciones(Id),
     CONSTRAINT CK_PedidosRestaurante_Estado CHECK (EstadoPedido IN (N'Recibido', N'EnCocina', N'EnCamino', N'Entregado', N'Cancelado')),
-    CONSTRAINT CK_PedidosRestaurante_Total CHECK (Total >= 0)
+    CONSTRAINT CK_PedidosRestaurante_Subtotal CHECK (Subtotal >= 0),
+    CONSTRAINT CK_PedidosRestaurante_RecargoServicio CHECK (RecargoServicio >= 0),
+    CONSTRAINT CK_PedidosRestaurante_Total CHECK (Total >= 0),
+    CONSTRAINT CK_PedidosRestaurante_MesaSiNoRoomService CHECK (EsRoomService = 1 OR (NumeroMesa IS NOT NULL AND LEN(LTRIM(RTRIM(NumeroMesa))) > 0))
 );
+GO
+
+CREATE NONCLUSTERED INDEX IX_PedidosRestaurante_Reservacion_Estado
+    ON dbo.PedidosRestaurante (ReservacionId, EstadoPedido);
+GO
+
+CREATE NONCLUSTERED INDEX IX_PedidosRestaurante_FechaPedido
+    ON dbo.PedidosRestaurante (FechaPedido);
 GO
 
 CREATE TABLE dbo.DetallePedidos (
@@ -189,6 +232,14 @@ CREATE TABLE dbo.DetallePedidos (
 );
 GO
 
+CREATE NONCLUSTERED INDEX IX_DetallePedidos_PedidoId
+    ON dbo.DetallePedidos (PedidoId);
+GO
+
+CREATE NONCLUSTERED INDEX IX_DetallePedidos_PlatilloId
+    ON dbo.DetallePedidos (PlatilloId);
+GO
+
 CREATE TABLE dbo.Usuarios (
     Id              INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Usuarios PRIMARY KEY,
     Username        NVARCHAR(50)  NOT NULL,
@@ -200,7 +251,8 @@ CREATE TABLE dbo.Usuarios (
     FechaCreacion   DATETIME2     NOT NULL CONSTRAINT DF_Usuarios_FechaCreacion DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT UQ_Usuarios_Username UNIQUE (Username),
     CONSTRAINT FK_Usuarios_Clientes FOREIGN KEY (ClienteId) REFERENCES dbo.Clientes(Id),
-    CONSTRAINT CK_Usuarios_Rol CHECK (Rol IN (N'Administrador', N'Recepcionista', N'Cliente'))
+    CONSTRAINT CK_Usuarios_Rol CHECK (Rol IN (N'Administrador', N'Recepcionista', N'Cliente')),
+    CONSTRAINT CK_Usuarios_ClienteId CHECK (Rol <> N'Cliente' OR ClienteId IS NOT NULL)
 );
 GO
 
@@ -230,7 +282,7 @@ VALUES
     (N'301', 3, 3, N'EnMantenimiento', 1, 1, 1, 1, N'Piso alto, Vista total al mar', 1),
     (N'302', 3, 5, N'Disponible',      0, 1, 1, 1, N'Terraza familiar, Cocineta', 1),
     (N'303', 3, 4, N'Disponible',      1, 1, 1, 1, N'Jacuzzi privado, Comedor, Butler 24h', 1),
-    (N'304', 3, 4, N'Reservada',       1, 1, 1, 1, N'Jacuzzi terraza, Bar privado', 1);
+    (N'304', 3, 4, N'Disponible',      1, 1, 1, 1, N'Jacuzzi terraza, Bar privado', 1);
 GO
 
 INSERT INTO dbo.Clientes (TipoDocumento, NumeroDocumento, Nombres, Apellidos, Nacionalidad, Email, Telefono, TelefonoEmergencia, Direccion, FechaNacimiento, Preferencias, EsClienteFrecuente)
@@ -260,7 +312,7 @@ VALUES
      N'EnCurso', 2, 630.00, 63.00, 0.00, 63.00, 100.80, 0.00, 730.80, 219.24,
      DATEADD(HOUR, -42, SYSUTCDATETIME()), NULL, N'Laura Mendoza', N'LLAVE-202A, LLAVE-202B', N'Solicitó vista al mar y desayuno temprano.'),
 
-    (N'RES-2026-0003', 3, 5, DATEADD(DAY, 1, @Hoy), DATEADD(DAY, 4, @Hoy), '16:00:00',
+    (N'RES-2026-0003', 3, 5, @Hoy, DATEADD(DAY, 3, @Hoy), '16:00:00',
      N'Confirmada', 2, 390.00, 0.00, 0.00, 0.00, 62.40, 0.00, 452.40, 135.72,
      NULL, NULL, N'Sarah Anderson', NULL, N'Anticipo del 30% cancelado vía tarjeta.'),
 

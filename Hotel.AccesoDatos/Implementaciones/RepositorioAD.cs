@@ -1,17 +1,38 @@
 using System.Linq.Expressions;
 using Hotel.Dominio.InterfazAD;
 using Hotel.Utilitario;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Hotel.AccesoDatos.Implementaciones
 {
     public class RepositorioAD<TEntity> : IRepositorioAD<TEntity> where TEntity : class
     {
-        protected readonly DbContext _context;
+        private const string MensajeErrorInterno = "Error interno de persistencia.";
+        private const string MensajeConcurrencia = "El registro fue modificado por otro usuario. Recargue e intente nuevamente.";
 
-        public RepositorioAD(DbContext context)
+        protected readonly DbContext _context;
+        private readonly ILogger? _logger;
+
+        public RepositorioAD(DbContext context, ILogger? logger = null)
         {
             _context = context;
+            _logger = logger;
+        }
+
+        public void AplicarRowVersionOriginal(TEntity objEntidad, byte[] rowVersion)
+        {
+            ArgumentNullException.ThrowIfNull(objEntidad);
+            ArgumentNullException.ThrowIfNull(rowVersion);
+
+            var entry = _context.Entry(objEntidad);
+            if (entry.State == EntityState.Detached)
+            {
+                _context.Attach(objEntidad);
+            }
+
+            entry.Property("RowVersion").OriginalValue = rowVersion;
         }
 
         public async Task<Result<TEntity>> InsertarAsync(TEntity objEntidad)
@@ -24,15 +45,19 @@ namespace Hotel.AccesoDatos.Implementaciones
             }
             catch (DbUpdateConcurrencyException ex)
             {
-                return Result<TEntity>.Fail($"Conflicto de concurrencia al insertar: {ex.Message}", 409);
+                _logger?.LogWarning(ex, "Conflicto de concurrencia al insertar {Entidad}.", typeof(TEntity).Name);
+                return Result<TEntity>.Fail(MensajeConcurrencia, 409);
             }
             catch (DbUpdateException ex)
             {
-                return Result<TEntity>.Fail(ex.InnerException?.Message ?? ex.Message, 400);
+                _logger?.LogWarning(ex, "Error de persistencia al insertar {Entidad}.", typeof(TEntity).Name);
+                var (statusCode, mensaje) = TraducirErrorDb(ex);
+                return Result<TEntity>.Fail(mensaje, statusCode);
             }
             catch (Exception ex)
             {
-                return Result<TEntity>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al insertar {Entidad}.", typeof(TEntity).Name);
+                return Result<TEntity>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -40,21 +65,38 @@ namespace Hotel.AccesoDatos.Implementaciones
         {
             try
             {
-                _context.Set<TEntity>().Update(objEntidad);
+                var entry = _context.Entry(objEntidad);
+                if (entry.State == EntityState.Detached)
+                {
+                    _context.Set<TEntity>().Update(objEntidad);
+                }
+                else
+                {
+                    _context.ChangeTracker.DetectChanges();
+                    if (entry.State == EntityState.Unchanged)
+                    {
+                        entry.State = EntityState.Modified;
+                    }
+                }
+
                 await _context.SaveChangesAsync();
                 return Result<TEntity>.Ok(objEntidad);
             }
-            catch (DbUpdateConcurrencyException)
+            catch (DbUpdateConcurrencyException ex)
             {
-                return Result<TEntity>.Fail("El registro fue modificado por otro usuario. Recargue e intente nuevamente.", 409);
+                _logger?.LogWarning(ex, "Conflicto de concurrencia al modificar {Entidad}.", typeof(TEntity).Name);
+                return Result<TEntity>.Fail(MensajeConcurrencia, 409);
             }
             catch (DbUpdateException ex)
             {
-                return Result<TEntity>.Fail(ex.InnerException?.Message ?? ex.Message, 400);
+                _logger?.LogWarning(ex, "Error de persistencia al modificar {Entidad}.", typeof(TEntity).Name);
+                var (statusCode, mensaje) = TraducirErrorDb(ex);
+                return Result<TEntity>.Fail(mensaje, statusCode);
             }
             catch (Exception ex)
             {
-                return Result<TEntity>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al modificar {Entidad}.", typeof(TEntity).Name);
+                return Result<TEntity>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -66,13 +108,21 @@ namespace Hotel.AccesoDatos.Implementaciones
                 await _context.SaveChangesAsync();
                 return Result<bool>.Ok(true);
             }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _logger?.LogWarning(ex, "Conflicto de concurrencia al eliminar {Entidad}.", typeof(TEntity).Name);
+                return Result<bool>.Fail(MensajeConcurrencia, 409);
+            }
             catch (DbUpdateException ex)
             {
-                return Result<bool>.Fail(ex.InnerException?.Message ?? ex.Message, 409);
+                _logger?.LogWarning(ex, "Error de persistencia al eliminar {Entidad}.", typeof(TEntity).Name);
+                var (statusCode, mensaje) = TraducirErrorDb(ex);
+                return Result<bool>.Fail(mensaje, statusCode);
             }
             catch (Exception ex)
             {
-                return Result<bool>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al eliminar {Entidad}.", typeof(TEntity).Name);
+                return Result<bool>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -91,7 +141,8 @@ namespace Hotel.AccesoDatos.Implementaciones
             }
             catch (Exception ex)
             {
-                return Result<IEnumerable<TEntity>>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al listar {Entidad}.", typeof(TEntity).Name);
+                return Result<IEnumerable<TEntity>>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -112,7 +163,8 @@ namespace Hotel.AccesoDatos.Implementaciones
             }
             catch (Exception ex)
             {
-                return Result<IEnumerable<TEntity>>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al buscar {Entidad}.", typeof(TEntity).Name);
+                return Result<IEnumerable<TEntity>>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -133,7 +185,8 @@ namespace Hotel.AccesoDatos.Implementaciones
             }
             catch (Exception ex)
             {
-                return Result<TEntity?>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al obtener {Entidad}.", typeof(TEntity).Name);
+                return Result<TEntity?>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -154,7 +207,8 @@ namespace Hotel.AccesoDatos.Implementaciones
             }
             catch (Exception ex)
             {
-                return Result<int?>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al contar {Entidad}.", typeof(TEntity).Name);
+                return Result<int?>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -177,7 +231,8 @@ namespace Hotel.AccesoDatos.Implementaciones
             }
             catch (Exception ex)
             {
-                return Result<List<TResult>>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al ejecutar consulta sobre {Entidad}.", typeof(TEntity).Name);
+                return Result<List<TResult>>.Fail(MensajeErrorInterno, 500);
             }
         }
 
@@ -193,8 +248,53 @@ namespace Hotel.AccesoDatos.Implementaciones
             }
             catch (Exception ex)
             {
-                return Result<TResult?>.Fail(ex.Message, 500);
+                _logger?.LogError(ex, "Error inesperado al ejecutar consulta individual sobre {Entidad}.", typeof(TEntity).Name);
+                return Result<TResult?>.Fail(MensajeErrorInterno, 500);
             }
+        }
+
+        private static (int StatusCode, string Mensaje) TraducirErrorDb(DbUpdateException ex)
+        {
+            for (Exception? current = ex.InnerException; current != null; current = current.InnerException)
+            {
+                if (current is SqlException sqlEx)
+                {
+                    return sqlEx.Number switch
+                    {
+                        2601 or 2627 => (409, "Ya existe un registro con los mismos datos únicos."),
+                        547 => (409, "La operación viola una restricción de integridad o relación de datos."),
+                        1205 => (409, "Conflicto temporal de concurrencia en la base de datos. Intente nuevamente."),
+                        2628 or 8152 => (400, "Uno de los campos excede la longitud máxima permitida."),
+                        515 => (400, "Falta un campo obligatorio para completar la operación."),
+                        _ => (400, "No se pudo completar la operación por una restricción de la base de datos.")
+                    };
+                }
+            }
+
+            string detalle = ex.InnerException?.Message ?? ex.Message;
+
+            if (detalle.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase) ||
+                detalle.Contains("PRIMARY KEY", StringComparison.OrdinalIgnoreCase))
+            {
+                return (409, "Ya existe un registro con los mismos datos únicos.");
+            }
+
+            if (detalle.Contains("FOREIGN KEY", StringComparison.OrdinalIgnoreCase))
+            {
+                return (409, "La operación viola una restricción de integridad o relación de datos.");
+            }
+
+            if (detalle.Contains("CHECK", StringComparison.OrdinalIgnoreCase))
+            {
+                return (400, "Uno o más valores no cumplen las restricciones de integridad de datos.");
+            }
+
+            if (detalle.Contains("NOT NULL", StringComparison.OrdinalIgnoreCase))
+            {
+                return (400, "Falta un campo obligatorio para completar la operación.");
+            }
+
+            return (400, "No se pudo completar la operación por una restricción de la base de datos.");
         }
     }
 }

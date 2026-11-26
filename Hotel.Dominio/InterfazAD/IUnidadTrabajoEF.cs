@@ -26,5 +26,6 @@ namespace Hotel.Dominio.InterfazAD
         Task RollbackAsync();
         void DiscardChanges();
         void CerrarConexion();
+        Task<bool> PuedeConectarAsync();
     }
 }
