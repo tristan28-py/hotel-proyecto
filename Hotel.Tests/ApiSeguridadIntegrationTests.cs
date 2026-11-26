@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -12,6 +13,8 @@ using Hotel.Utilitario;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Xunit;
 
 namespace Hotel.Tests
@@ -68,37 +71,292 @@ namespace Hotel.Tests
             return result!;
         }
 
-        private static async Task AssertErrorResultCamelCaseAsync(
+        private sealed record CasoEndpointProhibido(
+            string Descripcion,
+            Func<Task<HttpResponseMessage>> Ejecutar,
+            string? TextoEsperadoEnError = null);
+
+        private static async Task<string?> ValidarErrorResultCamelCaseAsync(
             HttpResponseMessage response,
             HttpStatusCode expectedStatus,
             string? textoEsperadoEnError = null)
         {
             string body = await response.Content.ReadAsStringAsync();
-            Assert.Equal(expectedStatus, response.StatusCode);
-            Assert.False(string.IsNullOrWhiteSpace(body), "La respuesta de error no debe estar vacía.");
+            if (response.StatusCode != expectedStatus)
+                return $"esperado HTTP {(int)expectedStatus}, recibido HTTP {(int)response.StatusCode}. Body: {body}";
 
-            using var doc = JsonDocument.Parse(body);
-            var root = doc.RootElement;
+            if (string.IsNullOrWhiteSpace(body))
+                return "la respuesta de error no debe estar vacía.";
 
-            Assert.True(root.TryGetProperty("success", out var successProp), $"Falta 'success' en camelCase: {body}");
-            Assert.False(root.TryGetProperty("Success", out _), $"No debe serializar 'Success' en PascalCase: {body}");
-            Assert.Equal(JsonValueKind.False, successProp.ValueKind);
-
-            Assert.True(root.TryGetProperty("statusCode", out var statusProp), $"Falta 'statusCode' en camelCase: {body}");
-            Assert.Equal((int)expectedStatus, statusProp.GetInt32());
-
-            Assert.True(root.TryGetProperty("error", out var errorProp), $"Falta 'error' en camelCase: {body}");
-            string? errorMsg = errorProp.GetString();
-            Assert.False(string.IsNullOrWhiteSpace(errorMsg), $"El mensaje 'error' no debe estar vacío: {body}");
-
-            Assert.True(root.TryGetProperty("data", out var dataProp), $"Falta 'data' en camelCase: {body}");
-            Assert.Equal(JsonValueKind.Null, dataProp.ValueKind);
-
-            if (!string.IsNullOrWhiteSpace(textoEsperadoEnError))
+            JsonDocument doc;
+            try
             {
-                Assert.Contains(textoEsperadoEnError, errorMsg!, StringComparison.OrdinalIgnoreCase);
+                doc = JsonDocument.Parse(body);
             }
+            catch (JsonException ex)
+            {
+                return $"el cuerpo no es JSON válido ({ex.Message}): {body}";
+            }
+
+            using (doc)
+            {
+                var root = doc.RootElement;
+
+                if (!root.TryGetProperty("success", out var successProp))
+                    return $"falta 'success' en camelCase: {body}";
+                if (root.TryGetProperty("Success", out _))
+                    return $"no debe serializar 'Success' en PascalCase: {body}";
+                if (successProp.ValueKind != JsonValueKind.False)
+                    return $"'success' debe ser false: {body}";
+
+                if (!root.TryGetProperty("statusCode", out var statusProp))
+                    return $"falta 'statusCode' en camelCase: {body}";
+                if (statusProp.ValueKind != JsonValueKind.Number || statusProp.GetInt32() != (int)expectedStatus)
+                    return $"'statusCode' esperado {(int)expectedStatus}: {body}";
+
+                if (!root.TryGetProperty("error", out var errorProp))
+                    return $"falta 'error' en camelCase: {body}";
+                string? errorMsg = errorProp.ValueKind == JsonValueKind.String ? errorProp.GetString() : null;
+                if (string.IsNullOrWhiteSpace(errorMsg))
+                    return $"el mensaje 'error' no debe estar vacío: {body}";
+
+                if (!root.TryGetProperty("data", out var dataProp))
+                    return $"falta 'data' en camelCase: {body}";
+                if (dataProp.ValueKind != JsonValueKind.Null)
+                    return $"'data' debe ser null: {body}";
+
+                if (!string.IsNullOrWhiteSpace(textoEsperadoEnError) &&
+                    !errorMsg.Contains(textoEsperadoEnError, StringComparison.OrdinalIgnoreCase))
+                {
+                    return $"el error '{errorMsg}' no contiene '{textoEsperadoEnError}'.";
+                }
+            }
+
+            return null;
         }
+
+        private static async Task AssertErrorResultCamelCaseAsync(
+            HttpResponseMessage response,
+            HttpStatusCode expectedStatus,
+            string? textoEsperadoEnError = null)
+        {
+            string? fallo = await ValidarErrorResultCamelCaseAsync(response, expectedStatus, textoEsperadoEnError);
+            Assert.True(fallo is null, fallo);
+        }
+
+        private static async Task VerificarMatrizProhibidosAsync(
+            IEnumerable<CasoEndpointProhibido> casos,
+            HttpStatusCode expectedStatus = HttpStatusCode.Forbidden)
+        {
+            var fallos = new List<string>();
+
+            foreach (var caso in casos)
+            {
+                using var response = await caso.Ejecutar();
+                string? fallo = await ValidarErrorResultCamelCaseAsync(
+                    response,
+                    expectedStatus,
+                    caso.TextoEsperadoEnError);
+
+                if (fallo is not null)
+                {
+                    fallos.Add($"[{caso.Descripcion}] {fallo}");
+                }
+            }
+
+            Assert.True(
+                fallos.Count == 0,
+                $"Fallaron {fallos.Count} verificaciones de matriz (HTTP {(int)expectedStatus}):{Environment.NewLine}{string.Join(Environment.NewLine, fallos)}");
+        }
+
+        private static string GenerarJwtPersonalizado(
+            string signingKey,
+            int usuarioId,
+            string username,
+            string nombreCompleto,
+            string rol,
+            DateTime issuedAtUtc,
+            DateTime expiresUtc,
+            int? clienteId = null)
+        {
+            var claims = new Dictionary<string, object>
+            {
+                [JwtRegisteredClaimNames.Sub] = usuarioId.ToString(CultureInfo.InvariantCulture),
+                [JwtRegisteredClaimNames.UniqueName] = username,
+                [JwtRegisteredClaimNames.Name] = nombreCompleto,
+                ["role"] = rol,
+                [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N")
+            };
+
+            if (clienteId.HasValue && clienteId.Value > 0)
+            {
+                claims["cliente_id"] = clienteId.Value.ToString(CultureInfo.InvariantCulture);
+            }
+
+            var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey));
+            var descriptor = new SecurityTokenDescriptor
+            {
+                Issuer = HotelApiFactory.TestJwtIssuer,
+                Audience = HotelApiFactory.TestJwtAudience,
+                IssuedAt = issuedAtUtc,
+                NotBefore = issuedAtUtc,
+                Expires = expiresUtc,
+                Claims = claims,
+                SigningCredentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256)
+            };
+
+            return new JsonWebTokenHandler().CreateToken(descriptor);
+        }
+
+        private static IReadOnlyList<CasoEndpointProhibido> CrearMatrizSoloStaff(
+            HttpClient client,
+            ApiSeedData seed) =>
+        [
+            new("Cliente -> PUT /api/clientes/{propio}", () => client.PutAsJsonAsync(
+                $"/api/clientes/{seed.Cliente1Id}",
+                new ETCliente
+                {
+                    Id = seed.Cliente1Id,
+                    TipoDocumento = TipoDocumentoConst.Cedula,
+                    NumeroDocumento = "1-1111-1111",
+                    Nombres = "Carlos",
+                    Apellidos = "Solís",
+                    Nacionalidad = "Costarricense",
+                    Email = "carlos.solis@test.com",
+                    Telefono = "+506 8888-1111",
+                    EsClienteFrecuente = true
+                })),
+            new("Cliente -> GET /api/clientes", () => client.GetAsync("/api/clientes")),
+            new("Cliente -> POST /api/clientes", () => client.PostAsJsonAsync("/api/clientes", new ETCliente
+            {
+                TipoDocumento = TipoDocumentoConst.Cedula,
+                NumeroDocumento = "9-9999-9999",
+                Nombres = "Intento",
+                Apellidos = "Bloqueado",
+                Email = "bloqueado@test.com",
+                Telefono = "+506 8000-0000"
+            })),
+            new("Cliente -> PATCH /api/habitaciones/{id}/estado", () =>
+                client.PatchAsync($"/api/habitaciones/{seed.Hab301Id}/estado?estado=EnMantenimiento", null)),
+            new("Cliente -> POST /api/reservaciones/{id}/confirmar", () =>
+                client.PostAsync($"/api/reservaciones/{seed.ReservaCliente1PendienteId}/confirmar", null)),
+            new("Cliente -> POST /api/reservaciones/checkin", () => client.PostAsJsonAsync("/api/reservaciones/checkin", new CheckInRequestDTO
+            {
+                ReservacionId = seed.ReservaCliente2ConfirmadaId,
+                LlavesAsignadas = "LLAVE-201"
+            })),
+            new("Cliente -> POST /api/reservaciones/checkout", () => client.PostAsJsonAsync("/api/reservaciones/checkout", new CheckOutRequestDTO
+            {
+                ReservacionId = seed.ReservaCliente1EnCursoId
+            })),
+            new("Cliente -> GET /api/reportes/dashboard", () => client.GetAsync("/api/reportes/dashboard")),
+            new("Cliente -> GET /api/reportes/ocupacion-mensual/2026", () => client.GetAsync("/api/reportes/ocupacion-mensual/2026")),
+            new("Cliente -> GET /api/reportes/ocupacion-periodo", () =>
+                client.GetAsync("/api/reportes/ocupacion-periodo?fechaInicio=2026-06-15&fechaFin=2026-06-17")),
+            new("Cliente -> GET /api/reportes/ingresos", () =>
+                client.GetAsync("/api/reportes/ingresos?fechaInicio=2026-06-01&fechaFin=2026-06-30")),
+            new("Cliente -> GET /api/reportes/platillos-top", () => client.GetAsync("/api/reportes/platillos-top")),
+            new("Cliente -> PATCH /api/restaurante/pedidos/{id}/estado", () =>
+                client.PatchAsync($"/api/restaurante/pedidos/{seed.PedidoReserva1Id}/estado?estado=EnCamino", null))
+        ];
+
+        private static IReadOnlyList<CasoEndpointProhibido> CrearMatrizSoloAdmin(
+            HttpClient client,
+            ApiSeedData seed,
+            string rolEtiqueta) =>
+        [
+            new($"{rolEtiqueta} -> GET /api/auth/usuarios", () => client.GetAsync("/api/auth/usuarios")),
+            new($"{rolEtiqueta} -> POST /api/auth/usuarios", () => client.PostAsJsonAsync("/api/auth/usuarios", new CrearUsuarioRequestDTO
+            {
+                Username = $"intento.{rolEtiqueta.ToLowerInvariant()}",
+                Password = "Password2026!",
+                NombreCompleto = "Intento No Autorizado",
+                Rol = RolUsuarioConst.Recepcionista
+            })),
+            new($"{rolEtiqueta} -> PATCH /api/auth/usuarios/{{id}}/estado", () =>
+                client.PatchAsync($"/api/auth/usuarios/{seed.AdminUsuarioId}/estado?activo=false", null)),
+            new($"{rolEtiqueta} -> POST /api/tiposhabitacion", () => client.PostAsJsonAsync("/api/tiposhabitacion", new ETTipoHabitacion
+            {
+                Nombre = "Presidencial",
+                CapacidadAdultos = 4,
+                CapacidadNinos = 2,
+                PrecioBasePorNoche = 500m
+            })),
+            new($"{rolEtiqueta} -> PUT /api/tiposhabitacion/{{id}}", () => client.PutAsJsonAsync(
+                $"/api/tiposhabitacion/{seed.TipoSimpleId}",
+                new ETTipoHabitacion
+                {
+                    Id = seed.TipoSimpleId,
+                    Nombre = "Simple Editada",
+                    CapacidadAdultos = 1,
+                    CapacidadNinos = 1,
+                    PrecioBasePorNoche = 50m
+                })),
+            new($"{rolEtiqueta} -> DELETE /api/tiposhabitacion/{{id}}", () =>
+                client.DeleteAsync($"/api/tiposhabitacion/{seed.TipoSimpleId}")),
+            new($"{rolEtiqueta} -> POST /api/habitaciones", () => client.PostAsJsonAsync("/api/habitaciones", new ETHabitacion
+            {
+                Numero = "999",
+                Piso = 9,
+                TipoHabitacionId = seed.TipoSimpleId,
+                EstadoOperativo = EstadoHabitacion.Disponible
+            })),
+            new($"{rolEtiqueta} -> PUT /api/habitaciones/{{id}}", () => client.PutAsJsonAsync(
+                $"/api/habitaciones/{seed.Hab301Id}",
+                new ETHabitacion
+                {
+                    Id = seed.Hab301Id,
+                    Numero = "301",
+                    Piso = 3,
+                    TipoHabitacionId = seed.TipoSuiteId,
+                    EstadoOperativo = EstadoHabitacion.Disponible,
+                    Activa = true
+                })),
+            new($"{rolEtiqueta} -> DELETE /api/habitaciones/{{id}}", () =>
+                client.DeleteAsync($"/api/habitaciones/{seed.Hab301Id}")),
+            new($"{rolEtiqueta} -> POST /api/restaurante/categorias", () => client.PostAsJsonAsync(
+                "/api/restaurante/categorias",
+                new ETCategoriaPlatillo
+                {
+                    Nombre = "Postres",
+                    Activo = true
+                })),
+            new($"{rolEtiqueta} -> PUT /api/restaurante/categorias/{{id}}", () => client.PutAsJsonAsync(
+                $"/api/restaurante/categorias/{seed.CategoriaEntradasId}",
+                new ETCategoriaPlatillo
+                {
+                    Id = seed.CategoriaEntradasId,
+                    Nombre = "Entradas Editadas",
+                    Activo = true
+                })),
+            new($"{rolEtiqueta} -> DELETE /api/restaurante/categorias/{{id}}", () =>
+                client.DeleteAsync($"/api/restaurante/categorias/{seed.CategoriaEntradasId}")),
+            new($"{rolEtiqueta} -> POST /api/restaurante/platillos", () => client.PostAsJsonAsync(
+                "/api/restaurante/platillos",
+                new ETPlatillo
+                {
+                    CategoriaId = seed.CategoriaEntradasId,
+                    Nombre = "Flan",
+                    Precio = 10m,
+                    TiempoPreparacionMinutos = 5,
+                    Disponible = true,
+                    Activo = true
+                })),
+            new($"{rolEtiqueta} -> PUT /api/restaurante/platillos/{{id}}", () => client.PutAsJsonAsync(
+                $"/api/restaurante/platillos/{seed.PlatilloCevicheId}",
+                new ETPlatillo
+                {
+                    Id = seed.PlatilloCevicheId,
+                    CategoriaId = seed.CategoriaEntradasId,
+                    Nombre = "Ceviche Editado",
+                    Precio = 1m,
+                    TiempoPreparacionMinutos = 10,
+                    Disponible = true,
+                    Activo = true
+                })),
+            new($"{rolEtiqueta} -> DELETE /api/restaurante/platillos/{{id}}", () =>
+                client.DeleteAsync($"/api/restaurante/platillos/{seed.PlatilloCevicheId}"))
+        ];
 
         [Fact]
         public async Task EndpointsProtegidos_SinToken_Retornan401_YHealthEsPublico200()
@@ -176,6 +434,154 @@ namespace Hotel.Tests
             reqFirmaAjena.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenFirmaAjena);
             var firmaAjenaResp = await client.SendAsync(reqFirmaAjena);
             await AssertErrorResultCamelCaseAsync(firmaAjenaResp, HttpStatusCode.Unauthorized);
+        }
+
+        [Fact]
+        public async Task SignalRHubNegotiate_SinTokenRetorna401SinEnvoltorioApi_YConAccessTokenEnQueryRetorna200()
+        {
+            await using var factory = new HotelApiFactory();
+            using var anonClient = CrearClienteAnonimo(factory);
+
+            // Sin token: 401 con bypass de OnChallenge para /hubs/hotel (cuerpo vacío, sin envoltorio Result JSON)
+            using var sinTokenResp = await anonClient.PostAsync("/hubs/hotel/negotiate?negotiateVersion=1", content: null);
+            Assert.Equal(HttpStatusCode.Unauthorized, sinTokenResp.StatusCode);
+            Assert.Contains(
+                sinTokenResp.Headers.WwwAuthenticate,
+                h => string.Equals(h.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase));
+            string sinTokenBody = await sinTokenResp.Content.ReadAsStringAsync();
+            Assert.True(
+                string.IsNullOrWhiteSpace(sinTokenBody),
+                $"OnChallenge para /hubs/hotel no debe escribir cuerpo JSON personalizado: {sinTokenBody}");
+
+            // Token inválido en query string: también retorna 401 sin envoltorio personalizado
+            using var invalidoResp = await anonClient.PostAsync(
+                "/hubs/hotel/negotiate?negotiateVersion=1&access_token=header.payload.firmaInvalida",
+                content: null);
+            Assert.Equal(HttpStatusCode.Unauthorized, invalidoResp.StatusCode);
+            Assert.True(string.IsNullOrWhiteSpace(await invalidoResp.Content.ReadAsStringAsync()));
+
+            // Con JWT válido en ?access_token (sin header Authorization): OnMessageReceived lo extrae y negotiate responde 200
+            var sesion = await LoginAsync(anonClient, HotelApiFactory.Cliente1Username, HotelApiFactory.Cliente1Password);
+            string tokenEscapado = Uri.EscapeDataString(sesion.Token);
+
+            using var conTokenResp = await anonClient.PostAsync(
+                $"/hubs/hotel/negotiate?negotiateVersion=1&access_token={tokenEscapado}",
+                content: null);
+            string negotiateBody = await conTokenResp.Content.ReadAsStringAsync();
+            Assert.True(
+                conTokenResp.StatusCode == HttpStatusCode.OK,
+                $"SignalR negotiate con ?access_token falló: HTTP {(int)conTokenResp.StatusCode} - {negotiateBody}");
+
+            using (var doc = JsonDocument.Parse(negotiateBody))
+            {
+                var root = doc.RootElement;
+                Assert.True(root.TryGetProperty("connectionId", out var connIdProp), negotiateBody);
+                Assert.False(string.IsNullOrWhiteSpace(connIdProp.GetString()), negotiateBody);
+                Assert.True(root.TryGetProperty("availableTransports", out var transportsProp), negotiateBody);
+                Assert.Equal(JsonValueKind.Array, transportsProp.ValueKind);
+                Assert.True(transportsProp.GetArrayLength() > 0, negotiateBody);
+            }
+
+            // El mismo ?access_token NO debe aceptarse en rutas REST fuera de /hubs/hotel
+            using var restConQueryTokenResp = await anonClient.GetAsync($"/api/habitaciones?access_token={tokenEscapado}");
+            await AssertErrorResultCamelCaseAsync(restConQueryTokenResp, HttpStatusCode.Unauthorized);
+        }
+
+        [Fact]
+        public async Task TokenJwtExpiradoConClaveValida_Retorna401EnApiYSignalR()
+        {
+            await using var factory = new HotelApiFactory();
+            using var client = CrearClienteAnonimo(factory);
+
+            DateTime ahoraUtc = DateTime.UtcNow;
+            string tokenExpirado = GenerarJwtPersonalizado(
+                signingKey: HotelApiFactory.TestJwtKey,
+                usuarioId: factory.Seed.AdminUsuarioId,
+                username: HotelApiFactory.AdminUsername,
+                nombreCompleto: "Administrador Sistema",
+                rol: RolUsuarioConst.Administrador,
+                issuedAtUtc: ahoraUtc.AddMinutes(-10),
+                expiresUtc: ahoraUtc.AddMinutes(-5));
+
+            using (var reqUsuarios = new HttpRequestMessage(HttpMethod.Get, "/api/auth/usuarios"))
+            {
+                reqUsuarios.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenExpirado);
+                using var respUsuarios = await client.SendAsync(reqUsuarios);
+                await AssertErrorResultCamelCaseAsync(respUsuarios, HttpStatusCode.Unauthorized);
+                Assert.Contains(
+                    respUsuarios.Headers.WwwAuthenticate,
+                    h => string.Equals(h.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase));
+            }
+
+            using (var reqHabitaciones = new HttpRequestMessage(HttpMethod.Get, "/api/habitaciones"))
+            {
+                reqHabitaciones.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenExpirado);
+                using var respHabitaciones = await client.SendAsync(reqHabitaciones);
+                await AssertErrorResultCamelCaseAsync(respHabitaciones, HttpStatusCode.Unauthorized);
+            }
+
+            using (var respHub = await client.PostAsync(
+                $"/hubs/hotel/negotiate?negotiateVersion=1&access_token={Uri.EscapeDataString(tokenExpirado)}",
+                content: null))
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, respHub.StatusCode);
+                Assert.True(string.IsNullOrWhiteSpace(await respHub.Content.ReadAsStringAsync()));
+            }
+
+            // Control positivo: el mismo generador con expiración futura sí autentica (200)
+            string tokenVigente = GenerarJwtPersonalizado(
+                signingKey: HotelApiFactory.TestJwtKey,
+                usuarioId: factory.Seed.AdminUsuarioId,
+                username: HotelApiFactory.AdminUsername,
+                nombreCompleto: "Administrador Sistema",
+                rol: RolUsuarioConst.Administrador,
+                issuedAtUtc: ahoraUtc.AddMinutes(-1),
+                expiresUtc: ahoraUtc.AddMinutes(10));
+
+            using var reqVigente = new HttpRequestMessage(HttpMethod.Get, "/api/auth/usuarios");
+            reqVigente.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokenVigente);
+            using var respVigente = await client.SendAsync(reqVigente);
+            Assert.Equal(HttpStatusCode.OK, respVigente.StatusCode);
+        }
+
+        [Fact]
+        public async Task TokenJwtClienteSinClaimClienteId_Retorna403EnEndpointsDeHuesped()
+        {
+            await using var factory = new HotelApiFactory();
+            using var client = CrearClienteAnonimo(factory);
+
+            DateTime ahoraUtc = DateTime.UtcNow;
+            string tokenSinClienteId = GenerarJwtPersonalizado(
+                signingKey: HotelApiFactory.TestJwtKey,
+                usuarioId: factory.Seed.Cliente1UsuarioId,
+                username: HotelApiFactory.Cliente1Username,
+                nombreCompleto: "Carlos Solís",
+                rol: RolUsuarioConst.Cliente,
+                issuedAtUtc: ahoraUtc.AddMinutes(-1),
+                expiresUtc: ahoraUtc.AddMinutes(30),
+                clienteId: null);
+
+            var jwtLeido = new JsonWebTokenHandler().ReadJsonWebToken(tokenSinClienteId);
+            Assert.False(jwtLeido.TryGetClaim("cliente_id", out _));
+
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", tokenSinClienteId);
+
+            await VerificarMatrizProhibidosAsync(
+            [
+                new("Cliente sin cliente_id -> GET /api/reservaciones",
+                    () => client.GetAsync("/api/reservaciones"),
+                    "perfil de huésped"),
+                new("Cliente sin cliente_id -> GET /api/reportes/contexto-operativo",
+                    () => client.GetAsync("/api/reportes/contexto-operativo"),
+                    "perfil de huésped"),
+                new("Cliente sin cliente_id -> GET /api/restaurante/pedidos",
+                    () => client.GetAsync("/api/restaurante/pedidos"),
+                    "perfil de huésped")
+            ]);
+
+            // Control positivo: el token es válido en firma, vigencia, usuario activo y rol en rutas de catálogo
+            using var catalogoResp = await client.GetAsync("/api/habitaciones");
+            Assert.Equal(HttpStatusCode.OK, catalogoResp.StatusCode);
         }
 
         [Fact]
@@ -375,177 +781,10 @@ namespace Hotel.Tests
             using var _1 = cliClient;
             using var _2 = recepClient;
 
-            // Cliente intentando modificar su propio perfil (PUT /api/clientes/{id} es estrictamente staff-only)
-            var putPropioCliente = await cliClient.PutAsJsonAsync(
-                $"/api/clientes/{factory.Seed.Cliente1Id}",
-                new ETCliente
-                {
-                    Id = factory.Seed.Cliente1Id,
-                    TipoDocumento = TipoDocumentoConst.Cedula,
-                    NumeroDocumento = "1-1111-1111",
-                    Nombres = "Carlos",
-                    Apellidos = "Solís",
-                    Nacionalidad = "Costarricense",
-                    Email = "carlos.solis@test.com",
-                    Telefono = "+506 8888-1111",
-                    EsClienteFrecuente = true
-                });
-            await AssertErrorResultCamelCaseAsync(putPropioCliente, HttpStatusCode.Forbidden);
-
-            // Cliente intentando listar o crear clientes
-            await AssertErrorResultCamelCaseAsync(await cliClient.GetAsync("/api/clientes"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/clientes", new ETCliente
-                {
-                    TipoDocumento = TipoDocumentoConst.Cedula,
-                    NumeroDocumento = "9-9999-9999",
-                    Nombres = "Intento",
-                    Apellidos = "Bloqueado",
-                    Email = "bloqueado@test.com",
-                    Telefono = "+506 8000-0000"
-                }),
-                HttpStatusCode.Forbidden);
-
-            // Cliente intentando gestionar usuarios
-            await AssertErrorResultCamelCaseAsync(await cliClient.GetAsync("/api/auth/usuarios"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/auth/usuarios", new CrearUsuarioRequestDTO
-                {
-                    Username = "intento.admin",
-                    Password = "Password2026!",
-                    NombreCompleto = "Intento Admin",
-                    Rol = RolUsuarioConst.Administrador
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PatchAsync($"/api/auth/usuarios/{factory.Seed.AdminUsuarioId}/estado?activo=false", null),
-                HttpStatusCode.Forbidden);
-
-            // Cliente intentando gestionar catálogos de tipos de habitación, habitaciones y restaurante
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/tiposhabitacion", new ETTipoHabitacion
-                {
-                    Nombre = "Presidencial",
-                    CapacidadAdultos = 4,
-                    CapacidadNinos = 2,
-                    PrecioBasePorNoche = 500m
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PutAsJsonAsync($"/api/tiposhabitacion/{factory.Seed.TipoSimpleId}", new ETTipoHabitacion
-                {
-                    Id = factory.Seed.TipoSimpleId,
-                    Nombre = "Simple Editada",
-                    CapacidadAdultos = 1,
-                    CapacidadNinos = 1,
-                    PrecioBasePorNoche = 50m
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.DeleteAsync($"/api/tiposhabitacion/{factory.Seed.TipoSimpleId}"),
-                HttpStatusCode.Forbidden);
-
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/habitaciones", new ETHabitacion
-                {
-                    Numero = "999",
-                    Piso = 9,
-                    TipoHabitacionId = factory.Seed.TipoSimpleId,
-                    EstadoOperativo = EstadoHabitacion.Disponible
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PutAsJsonAsync($"/api/habitaciones/{factory.Seed.Hab301Id}", new ETHabitacion
-                {
-                    Id = factory.Seed.Hab301Id,
-                    Numero = "301",
-                    Piso = 3,
-                    TipoHabitacionId = factory.Seed.TipoSuiteId,
-                    EstadoOperativo = EstadoHabitacion.Disponible,
-                    Activa = true
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PatchAsync($"/api/habitaciones/{factory.Seed.Hab301Id}/estado?estado=EnMantenimiento", null),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.DeleteAsync($"/api/habitaciones/{factory.Seed.Hab301Id}"),
-                HttpStatusCode.Forbidden);
-
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/restaurante/categorias", new ETCategoriaPlatillo
-                {
-                    Nombre = "Postres",
-                    Activo = true
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PutAsJsonAsync($"/api/restaurante/categorias/{factory.Seed.CategoriaEntradasId}", new ETCategoriaPlatillo
-                {
-                    Id = factory.Seed.CategoriaEntradasId,
-                    Nombre = "Entradas Editadas",
-                    Activo = true
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.DeleteAsync($"/api/restaurante/categorias/{factory.Seed.CategoriaEntradasId}"),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/restaurante/platillos", new ETPlatillo
-                {
-                    CategoriaId = factory.Seed.CategoriaEntradasId,
-                    Nombre = "Flan",
-                    Precio = 10m,
-                    TiempoPreparacionMinutos = 5,
-                    Disponible = true,
-                    Activo = true
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PutAsJsonAsync($"/api/restaurante/platillos/{factory.Seed.PlatilloCevicheId}", new ETPlatillo
-                {
-                    Id = factory.Seed.PlatilloCevicheId,
-                    CategoriaId = factory.Seed.CategoriaEntradasId,
-                    Nombre = "Ceviche Editado",
-                    Precio = 1m,
-                    TiempoPreparacionMinutos = 10,
-                    Disponible = true,
-                    Activo = true
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.DeleteAsync($"/api/restaurante/platillos/{factory.Seed.PlatilloCevicheId}"),
-                HttpStatusCode.Forbidden);
-
-            // Cliente intentando acciones de recepción / reportes administrativos
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsync($"/api/reservaciones/{factory.Seed.ReservaCliente1PendienteId}/confirmar", null),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/reservaciones/checkin", new CheckInRequestDTO
-                {
-                    ReservacionId = factory.Seed.ReservaCliente2ConfirmadaId,
-                    LlavesAsignadas = "LLAVE-201"
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PostAsJsonAsync("/api/reservaciones/checkout", new CheckOutRequestDTO
-                {
-                    ReservacionId = factory.Seed.ReservaCliente1EnCursoId
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.GetAsync("/api/reportes/dashboard"),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.GetAsync("/api/reportes/ocupacion-periodo?fechaInicio=2026-06-15&fechaFin=2026-06-17"),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.GetAsync("/api/reportes/ingresos?fechaInicio=2026-06-01&fechaFin=2026-06-30"),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cliClient.PatchAsync($"/api/restaurante/pedidos/{factory.Seed.PedidoReserva1Id}/estado?estado=EnCamino", null),
-                HttpStatusCode.Forbidden);
+            // Cliente recibe 403 en todos los endpoints exclusivos de Staff y Administrador
+            await VerificarMatrizProhibidosAsync(
+                CrearMatrizSoloStaff(cliClient, factory.Seed)
+                    .Concat(CrearMatrizSoloAdmin(cliClient, factory.Seed, "Cliente")));
 
             // Contraste positivo: cliente sí puede leer catálogos públicos para usuarios autenticados y su propio perfil
             Assert.Equal(HttpStatusCode.OK, (await cliClient.GetAsync("/api/tiposhabitacion")).StatusCode);
@@ -553,25 +792,9 @@ namespace Hotel.Tests
             Assert.Equal(HttpStatusCode.OK, (await cliClient.GetAsync("/api/restaurante/platillos")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await cliClient.GetAsync($"/api/clientes/{factory.Seed.Cliente1Id}")).StatusCode);
 
-            // Recepcionista también recibe 403 en endpoints exclusivos de Administrador
-            await AssertErrorResultCamelCaseAsync(
-                await recepClient.PostAsJsonAsync("/api/auth/usuarios", new CrearUsuarioRequestDTO
-                {
-                    Username = "otro.user",
-                    Password = "Password2026!",
-                    NombreCompleto = "Otro",
-                    Rol = RolUsuarioConst.Recepcionista
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await recepClient.PostAsJsonAsync("/api/habitaciones", new ETHabitacion
-                {
-                    Numero = "888",
-                    Piso = 8,
-                    TipoHabitacionId = factory.Seed.TipoSimpleId,
-                    EstadoOperativo = EstadoHabitacion.Disponible
-                }),
-                HttpStatusCode.Forbidden);
+            // Recepcionista también recibe 403 en todos los endpoints exclusivos de Administrador
+            await VerificarMatrizProhibidosAsync(
+                CrearMatrizSoloAdmin(recepClient, factory.Seed, "Recepcionista"));
         }
 
         [Fact]
@@ -592,92 +815,83 @@ namespace Hotel.Tests
             var seed = factory.Seed;
             DateOnly hoy = factory.Reloj.HoyHotel;
 
-            // Cliente1 intentando acceder a perfil, historial, reservación, pagos y pedidos de Cliente2
-            await AssertErrorResultCamelCaseAsync(await cli1Client.GetAsync($"/api/clientes/{seed.Cliente2Id}"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(await cli1Client.GetAsync($"/api/clientes/{seed.Cliente2Id}/historial"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(await cli1Client.GetAsync($"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(await cli1Client.GetAsync($"/api/reservaciones/codigo/{seed.ReservaCliente2ConfirmadaCodigo}"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(await cli1Client.GetAsync($"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}/estado-cuenta"), HttpStatusCode.Forbidden);
+            await VerificarMatrizProhibidosAsync(
+            [
+                // Cliente1 intentando acceder a perfil, historial, reservación, pagos y pedidos de Cliente2
+                new("IDOR Cliente1 -> GET /api/clientes/{Cliente2}", () => cli1Client.GetAsync($"/api/clientes/{seed.Cliente2Id}")),
+                new("IDOR Cliente1 -> GET /api/clientes/{Cliente2}/historial", () => cli1Client.GetAsync($"/api/clientes/{seed.Cliente2Id}/historial")),
+                new("IDOR Cliente1 -> GET /api/reservaciones/{ReservaCliente2}", () => cli1Client.GetAsync($"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}")),
+                new("IDOR Cliente1 -> GET /api/reservaciones/codigo/{CodigoCliente2}", () => cli1Client.GetAsync($"/api/reservaciones/codigo/{seed.ReservaCliente2ConfirmadaCodigo}")),
+                new("IDOR Cliente1 -> GET /api/reservaciones/{ReservaCliente2}/estado-cuenta", () => cli1Client.GetAsync($"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}/estado-cuenta")),
+                new("IDOR Cliente1 -> PUT /api/reservaciones/{ReservaCliente2}", () => cli1Client.PutAsJsonAsync(
+                    $"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}",
+                    new ModificarReservacionRequestDTO
+                    {
+                        HabitacionId = seed.Hab201Id,
+                        FechaInicio = hoy,
+                        FechaFin = hoy.AddDays(4),
+                        CantidadHuespedes = 2
+                    })),
+                new("IDOR Cliente1 -> POST /api/reservaciones/{ReservaCliente2}/cancelar", () =>
+                    cli1Client.PostAsync($"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}/cancelar?motivo=Intento", null)),
+                new("IDOR Cliente1 -> POST /api/reservaciones/cotizar para Cliente2", () => cli1Client.PostAsJsonAsync(
+                    "/api/reservaciones/cotizar",
+                    new CotizacionRequestDTO
+                    {
+                        HabitacionId = seed.Hab301Id,
+                        ClienteId = seed.Cliente2Id,
+                        FechaInicio = hoy.AddDays(10),
+                        FechaFin = hoy.AddDays(12),
+                        CantidadHuespedes = 1
+                    })),
+                new("IDOR Cliente1 -> POST /api/reservaciones para Cliente2", () => cli1Client.PostAsJsonAsync(
+                    "/api/reservaciones",
+                    new CrearReservacionRequestDTO
+                    {
+                        ClienteId = seed.Cliente2Id,
+                        HabitacionId = seed.Hab301Id,
+                        FechaInicio = hoy.AddDays(10),
+                        FechaFin = hoy.AddDays(12),
+                        CantidadHuespedes = 1
+                    })),
+                new("IDOR Cliente1 -> GET /api/pagos/reservacion/{ReservaCliente2}", () => cli1Client.GetAsync($"/api/pagos/reservacion/{seed.ReservaCliente2ConfirmadaId}")),
+                new("IDOR Cliente1 -> GET /api/pagos/{PagoCliente2}/comprobante", () => cli1Client.GetAsync($"/api/pagos/{seed.PagoReserva2Id}/comprobante")),
+                new("IDOR Cliente1 -> POST /api/pagos con Tarjeta sobre ReservaCliente2", () => cli1Client.PostAsJsonAsync(
+                    "/api/pagos",
+                    new ETPago
+                    {
+                        ReservacionId = seed.ReservaCliente2ConfirmadaId,
+                        Monto = 50.00m,
+                        MetodoPago = MetodoPagoConst.TarjetaCredito,
+                        ReferenciaTransaccion = "VISA-AJENO-01"
+                    }),
+                    "otro huésped"),
+                new("IDOR Cliente1 -> GET /api/restaurante/pedidos?reservacionId={ReservaCliente2}", () =>
+                    cli1Client.GetAsync($"/api/restaurante/pedidos?reservacionId={seed.ReservaCliente2ConfirmadaId}")),
 
-            await AssertErrorResultCamelCaseAsync(
-                await cli1Client.PutAsJsonAsync($"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}", new ModificarReservacionRequestDTO
-                {
-                    HabitacionId = seed.Hab201Id,
-                    FechaInicio = hoy,
-                    FechaFin = hoy.AddDays(4),
-                    CantidadHuespedes = 2
-                }),
-                HttpStatusCode.Forbidden);
-
-            await AssertErrorResultCamelCaseAsync(
-                await cli1Client.PostAsync($"/api/reservaciones/{seed.ReservaCliente2ConfirmadaId}/cancelar?motivo=Intento", null),
-                HttpStatusCode.Forbidden);
-
-            await AssertErrorResultCamelCaseAsync(
-                await cli1Client.PostAsJsonAsync("/api/reservaciones/cotizar", new CotizacionRequestDTO
-                {
-                    HabitacionId = seed.Hab301Id,
-                    ClienteId = seed.Cliente2Id,
-                    FechaInicio = hoy.AddDays(10),
-                    FechaFin = hoy.AddDays(12),
-                    CantidadHuespedes = 1
-                }),
-                HttpStatusCode.Forbidden);
-
-            await AssertErrorResultCamelCaseAsync(
-                await cli1Client.PostAsJsonAsync("/api/reservaciones", new CrearReservacionRequestDTO
-                {
-                    ClienteId = seed.Cliente2Id,
-                    HabitacionId = seed.Hab301Id,
-                    FechaInicio = hoy.AddDays(10),
-                    FechaFin = hoy.AddDays(12),
-                    CantidadHuespedes = 1
-                }),
-                HttpStatusCode.Forbidden);
-
-            await AssertErrorResultCamelCaseAsync(await cli1Client.GetAsync($"/api/pagos/reservacion/{seed.ReservaCliente2ConfirmadaId}"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(await cli1Client.GetAsync($"/api/pagos/{seed.PagoReserva2Id}/comprobante"), HttpStatusCode.Forbidden);
-
-            // Pagar con Tarjeta (método permitido para cliente) sobre reserva ajena debe fallar por ownership (403)
-            await AssertErrorResultCamelCaseAsync(
-                await cli1Client.PostAsJsonAsync("/api/pagos", new ETPago
-                {
-                    ReservacionId = seed.ReservaCliente2ConfirmadaId,
-                    Monto = 50.00m,
-                    MetodoPago = MetodoPagoConst.TarjetaCredito,
-                    ReferenciaTransaccion = "VISA-AJENO-01"
-                }),
-                HttpStatusCode.Forbidden,
-                "otro huésped");
-
-            await AssertErrorResultCamelCaseAsync(
-                await cli1Client.GetAsync($"/api/restaurante/pedidos?reservacionId={seed.ReservaCliente2ConfirmadaId}"),
-                HttpStatusCode.Forbidden);
-
-            // Cliente2 intentando pedir, leer, modificar o cancelar sobre la estadía EnCurso y pedido de Cliente1
-            await AssertErrorResultCamelCaseAsync(
-                await cli2Client.PostAsJsonAsync("/api/restaurante/pedidos", new CrearPedidoRestauranteRequestDTO
-                {
-                    ReservacionId = seed.ReservaCliente1EnCursoId,
-                    FechaHoraDeseada = factory.Reloj.LocalNow.AddHours(1),
-                    EsRoomService = true,
-                    Items = [new CrearPedidoItemDTO { PlatilloId = seed.PlatilloCevicheId, Cantidad = 1 }]
-                }),
-                HttpStatusCode.Forbidden,
-                "otro huésped");
-
-            await AssertErrorResultCamelCaseAsync(await cli2Client.GetAsync($"/api/restaurante/pedidos/{seed.PedidoReserva1Id}"), HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cli2Client.PutAsJsonAsync($"/api/restaurante/pedidos/{seed.PedidoReserva1Id}", new ModificarPedidoRestauranteRequestDTO
-                {
-                    FechaHoraDeseada = factory.Reloj.LocalNow.AddHours(2),
-                    EsRoomService = true,
-                    Items = [new CrearPedidoItemDTO { PlatilloId = seed.PlatilloSalmonId, Cantidad = 1 }]
-                }),
-                HttpStatusCode.Forbidden);
-            await AssertErrorResultCamelCaseAsync(
-                await cli2Client.PostAsync($"/api/restaurante/pedidos/{seed.PedidoReserva1Id}/cancelar", null),
-                HttpStatusCode.Forbidden);
+                // Cliente2 intentando pedir, leer, modificar o cancelar sobre la estadía EnCurso y pedido de Cliente1
+                new("IDOR Cliente2 -> POST /api/restaurante/pedidos sobre ReservaCliente1", () => cli2Client.PostAsJsonAsync(
+                    "/api/restaurante/pedidos",
+                    new CrearPedidoRestauranteRequestDTO
+                    {
+                        ReservacionId = seed.ReservaCliente1EnCursoId,
+                        FechaHoraDeseada = factory.Reloj.LocalNow.AddHours(1),
+                        EsRoomService = true,
+                        Items = [new CrearPedidoItemDTO { PlatilloId = seed.PlatilloCevicheId, Cantidad = 1 }]
+                    }),
+                    "otro huésped"),
+                new("IDOR Cliente2 -> GET /api/restaurante/pedidos/{PedidoCliente1}", () => cli2Client.GetAsync($"/api/restaurante/pedidos/{seed.PedidoReserva1Id}")),
+                new("IDOR Cliente2 -> PUT /api/restaurante/pedidos/{PedidoCliente1}", () => cli2Client.PutAsJsonAsync(
+                    $"/api/restaurante/pedidos/{seed.PedidoReserva1Id}",
+                    new ModificarPedidoRestauranteRequestDTO
+                    {
+                        FechaHoraDeseada = factory.Reloj.LocalNow.AddHours(2),
+                        EsRoomService = true,
+                        Items = [new CrearPedidoItemDTO { PlatilloId = seed.PlatilloSalmonId, Cantidad = 1 }]
+                    })),
+                new("IDOR Cliente2 -> POST /api/restaurante/pedidos/{PedidoCliente1}/cancelar", () =>
+                    cli2Client.PostAsync($"/api/restaurante/pedidos/{seed.PedidoReserva1Id}/cancelar", null))
+            ]);
 
             // Aunque Cliente2 pase ?clienteId=Cliente1Id en listados, el API fuerza su propio clienteId sin filtrar datos ajenos
             var buscarResp = await cli2Client.GetAsync($"/api/reservaciones?clienteId={seed.Cliente1Id}");

@@ -122,6 +122,44 @@ namespace Hotel.Tests.Infraestructura
             DateOnly hoy = Reloj.HoyHotel;
             DateTime ahoraUtc = Reloj.UtcNow;
 
+            var catalogos = SembrarCatalogos(ctx);
+            var usuarios = SembrarUsuarios(ctx, ahoraUtc);
+            var operacion = SembrarOperacionInicial(ctx, catalogos, usuarios, hoy, ahoraUtc);
+
+            Seed = new ApiSeedData
+            {
+                TipoSimpleId = catalogos.TipoSimpleId,
+                TipoDobleId = catalogos.TipoDobleId,
+                TipoSuiteId = catalogos.TipoSuiteId,
+                Hab101Id = catalogos.Hab101Id,
+                Hab201Id = catalogos.Hab201Id,
+                Hab301Id = catalogos.Hab301Id,
+                Hab302Id = catalogos.Hab302Id,
+                Hab303Id = catalogos.Hab303Id,
+                Cliente1Id = usuarios.Cliente1Id,
+                Cliente2Id = usuarios.Cliente2Id,
+                Cliente3SinUsuarioId = usuarios.Cliente3SinUsuarioId,
+                AdminUsuarioId = usuarios.AdminUsuarioId,
+                RecepcionUsuarioId = usuarios.RecepcionUsuarioId,
+                Cliente1UsuarioId = usuarios.Cliente1UsuarioId,
+                Cliente2UsuarioId = usuarios.Cliente2UsuarioId,
+                CategoriaEntradasId = catalogos.CategoriaEntradasId,
+                PlatilloCevicheId = catalogos.PlatilloCevicheId,
+                PlatilloSalmonId = catalogos.PlatilloSalmonId,
+                ReservaCliente1EnCursoId = operacion.ReservaCliente1EnCursoId,
+                ReservaCliente1EnCursoCodigo = operacion.ReservaCliente1EnCursoCodigo,
+                ReservaCliente2ConfirmadaId = operacion.ReservaCliente2ConfirmadaId,
+                ReservaCliente2ConfirmadaCodigo = operacion.ReservaCliente2ConfirmadaCodigo,
+                ReservaCliente1PendienteId = operacion.ReservaCliente1PendienteId,
+                ReservaCliente1PendienteCodigo = operacion.ReservaCliente1PendienteCodigo,
+                PagoReserva1Id = operacion.PagoReserva1Id,
+                PagoReserva2Id = operacion.PagoReserva2Id,
+                PedidoReserva1Id = operacion.PedidoReserva1Id
+            };
+        }
+
+        private static CatalogosSeed SembrarCatalogos(SqliteHotelContext ctx)
+        {
             var tipoSimple = new TiposHabitacion
             {
                 Nombre = "Simple",
@@ -146,7 +184,15 @@ namespace Hotel.Tests.Infraestructura
                 CapacidadNinos = 2,
                 PrecioBasePorNoche = 250.00m
             };
+            var catEntradas = new CategoriasPlatillo
+            {
+                Nombre = "Entradas",
+                Descripcion = "Entradas frescas de cocina.",
+                Activo = true
+            };
+
             ctx.TiposHabitacions.AddRange(tipoSimple, tipoDoble, tipoSuite);
+            ctx.CategoriasPlatillos.Add(catEntradas);
             ctx.SaveChanges();
 
             var hab101 = new Habitacione
@@ -199,8 +245,48 @@ namespace Hotel.Tests.Infraestructura
                 TieneWifi6 = true,
                 Activa = true
             };
-            ctx.Habitaciones.AddRange(hab101, hab201, hab301, hab302, hab303);
 
+            var platilloCeviche = new Platillo
+            {
+                CategoriaId = catEntradas.Id,
+                Nombre = "Ceviche de Corvina",
+                Descripcion = "Entrada fresca con limón y culantro.",
+                Precio = 15.00m,
+                TiempoPreparacionMinutos = 10,
+                Disponible = true,
+                Activo = true
+            };
+            var platilloSalmon = new Platillo
+            {
+                CategoriaId = catEntradas.Id,
+                Nombre = "Salmón a la Parrilla",
+                Descripcion = "Filete de salmón con vegetales.",
+                Precio = 28.00m,
+                TiempoPreparacionMinutos = 20,
+                Disponible = true,
+                Activo = true
+            };
+
+            ctx.Habitaciones.AddRange(hab101, hab201, hab301, hab302, hab303);
+            ctx.Platillos.AddRange(platilloCeviche, platilloSalmon);
+            ctx.SaveChanges();
+
+            return new CatalogosSeed(
+                tipoSimple.Id,
+                tipoDoble.Id,
+                tipoSuite.Id,
+                hab101.Id,
+                hab201.Id,
+                hab301.Id,
+                hab302.Id,
+                hab303.Id,
+                catEntradas.Id,
+                platilloCeviche.Id,
+                platilloSalmon.Id);
+        }
+
+        private static UsuariosSeed SembrarUsuarios(SqliteHotelContext ctx, DateTime ahoraUtc)
+        {
             var cliente1 = new Cliente
             {
                 TipoDocumento = TipoDocumentoConst.Cedula,
@@ -238,37 +324,7 @@ namespace Hotel.Tests.Infraestructura
                 FechaRegistro = ahoraUtc.AddDays(-5)
             };
             ctx.Clientes.AddRange(cliente1, cliente2, cliente3);
-
-            var catEntradas = new CategoriasPlatillo
-            {
-                Nombre = "Entradas",
-                Descripcion = "Entradas frescas de cocina.",
-                Activo = true
-            };
-            ctx.CategoriasPlatillos.Add(catEntradas);
             ctx.SaveChanges();
-
-            var platilloCeviche = new Platillo
-            {
-                CategoriaId = catEntradas.Id,
-                Nombre = "Ceviche de Corvina",
-                Descripcion = "Entrada fresca con limón y culantro.",
-                Precio = 15.00m,
-                TiempoPreparacionMinutos = 10,
-                Disponible = true,
-                Activo = true
-            };
-            var platilloSalmon = new Platillo
-            {
-                CategoriaId = catEntradas.Id,
-                Nombre = "Salmón a la Parrilla",
-                Descripcion = "Filete de salmón con vegetales.",
-                Precio = 28.00m,
-                TiempoPreparacionMinutos = 20,
-                Disponible = true,
-                Activo = true
-            };
-            ctx.Platillos.AddRange(platilloCeviche, platilloSalmon);
 
             var usrAdmin = new Usuario
             {
@@ -313,11 +369,28 @@ namespace Hotel.Tests.Infraestructura
             ctx.Usuarios.AddRange(usrAdmin, usrRecepcion, usrCliente1, usrCliente2);
             ctx.SaveChanges();
 
+            return new UsuariosSeed(
+                cliente1.Id,
+                cliente2.Id,
+                cliente3.Id,
+                usrAdmin.Id,
+                usrRecepcion.Id,
+                usrCliente1.Id,
+                usrCliente2.Id);
+        }
+
+        private static OperacionSeed SembrarOperacionInicial(
+            SqliteHotelContext ctx,
+            CatalogosSeed catalogos,
+            UsuariosSeed usuarios,
+            DateOnly hoy,
+            DateTime ahoraUtc)
+        {
             var reserva1EnCurso = new Reservacione
             {
                 Codigo = "RES-API-0001",
-                ClienteId = cliente1.Id,
-                HabitacionId = hab101.Id,
+                ClienteId = usuarios.Cliente1Id,
+                HabitacionId = catalogos.Hab101Id,
                 FechaInicio = hoy.AddDays(-1),
                 FechaFin = hoy.AddDays(2),
                 Estado = EstadoReservacion.EnCurso,
@@ -338,8 +411,8 @@ namespace Hotel.Tests.Infraestructura
             var reserva2Confirmada = new Reservacione
             {
                 Codigo = "RES-API-0002",
-                ClienteId = cliente2.Id,
-                HabitacionId = hab201.Id,
+                ClienteId = usuarios.Cliente2Id,
+                HabitacionId = catalogos.Hab201Id,
                 FechaInicio = hoy,
                 FechaFin = hoy.AddDays(3),
                 Estado = EstadoReservacion.Confirmada,
@@ -358,8 +431,8 @@ namespace Hotel.Tests.Infraestructura
             var reserva1Pendiente = new Reservacione
             {
                 Codigo = "RES-API-0003",
-                ClienteId = cliente1.Id,
-                HabitacionId = hab301.Id,
+                ClienteId = usuarios.Cliente1Id,
+                HabitacionId = catalogos.Hab301Id,
                 FechaInicio = hoy.AddDays(5),
                 FechaFin = hoy.AddDays(7),
                 Estado = EstadoReservacion.PendientePago,
@@ -421,44 +494,57 @@ namespace Hotel.Tests.Infraestructura
             ctx.DetallePedidos.Add(new DetallePedido
             {
                 PedidoId = pedido1.Id,
-                PlatilloId = platilloCeviche.Id,
+                PlatilloId = catalogos.PlatilloCevicheId,
                 Cantidad = 2,
                 PrecioUnitario = 15.00m,
                 Subtotal = 30.00m
             });
             ctx.SaveChanges();
 
-            Seed = new ApiSeedData
-            {
-                TipoSimpleId = tipoSimple.Id,
-                TipoDobleId = tipoDoble.Id,
-                TipoSuiteId = tipoSuite.Id,
-                Hab101Id = hab101.Id,
-                Hab201Id = hab201.Id,
-                Hab301Id = hab301.Id,
-                Hab302Id = hab302.Id,
-                Hab303Id = hab303.Id,
-                Cliente1Id = cliente1.Id,
-                Cliente2Id = cliente2.Id,
-                Cliente3SinUsuarioId = cliente3.Id,
-                AdminUsuarioId = usrAdmin.Id,
-                RecepcionUsuarioId = usrRecepcion.Id,
-                Cliente1UsuarioId = usrCliente1.Id,
-                Cliente2UsuarioId = usrCliente2.Id,
-                CategoriaEntradasId = catEntradas.Id,
-                PlatilloCevicheId = platilloCeviche.Id,
-                PlatilloSalmonId = platilloSalmon.Id,
-                ReservaCliente1EnCursoId = reserva1EnCurso.Id,
-                ReservaCliente1EnCursoCodigo = reserva1EnCurso.Codigo,
-                ReservaCliente2ConfirmadaId = reserva2Confirmada.Id,
-                ReservaCliente2ConfirmadaCodigo = reserva2Confirmada.Codigo,
-                ReservaCliente1PendienteId = reserva1Pendiente.Id,
-                ReservaCliente1PendienteCodigo = reserva1Pendiente.Codigo,
-                PagoReserva1Id = pago1.Id,
-                PagoReserva2Id = pago2.Id,
-                PedidoReserva1Id = pedido1.Id
-            };
+            return new OperacionSeed(
+                reserva1EnCurso.Id,
+                reserva1EnCurso.Codigo,
+                reserva2Confirmada.Id,
+                reserva2Confirmada.Codigo,
+                reserva1Pendiente.Id,
+                reserva1Pendiente.Codigo,
+                pago1.Id,
+                pago2.Id,
+                pedido1.Id);
         }
+
+        private readonly record struct CatalogosSeed(
+            int TipoSimpleId,
+            int TipoDobleId,
+            int TipoSuiteId,
+            int Hab101Id,
+            int Hab201Id,
+            int Hab301Id,
+            int Hab302Id,
+            int Hab303Id,
+            int CategoriaEntradasId,
+            int PlatilloCevicheId,
+            int PlatilloSalmonId);
+
+        private readonly record struct UsuariosSeed(
+            int Cliente1Id,
+            int Cliente2Id,
+            int Cliente3SinUsuarioId,
+            int AdminUsuarioId,
+            int RecepcionUsuarioId,
+            int Cliente1UsuarioId,
+            int Cliente2UsuarioId);
+
+        private readonly record struct OperacionSeed(
+            int ReservaCliente1EnCursoId,
+            string ReservaCliente1EnCursoCodigo,
+            int ReservaCliente2ConfirmadaId,
+            string ReservaCliente2ConfirmadaCodigo,
+            int ReservaCliente1PendienteId,
+            string ReservaCliente1PendienteCodigo,
+            int PagoReserva1Id,
+            int PagoReserva2Id,
+            int PedidoReserva1Id);
 
         protected override void Dispose(bool disposing)
         {
