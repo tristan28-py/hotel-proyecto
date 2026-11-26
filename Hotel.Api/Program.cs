@@ -2,10 +2,12 @@ using System.Text.Json;
 using Hotel.AccesoDatos.Contexto;
 using Hotel.AccesoDatos.Implementaciones;
 using Hotel.Api.Hubs;
-using Hotel.Dominio.DTO;
 using Hotel.Dominio.InterfazAD;
 using Hotel.Dominio.InterfazLN;
+using Hotel.Dominio.ReglasNegocio;
 using Hotel.LogicaNegocio.Implementaciones;
+using Hotel.LogicaNegocio.Mappers;
+using Hotel.LogicaNegocio.Servicios;
 using Hotel.Utilitario;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,6 +21,10 @@ builder.Services.AddDbContext<HotelContext>(options =>
     options.UseSqlServer(connectionString));
 
 builder.Services.AddAutoMapper(cfg => cfg.AddProfile<AutoMapperProfile>());
+
+var opcionesHotel = builder.Configuration.GetSection("HotelSettings").Get<OpcionesHotel>() ?? new OpcionesHotel();
+builder.Services.AddSingleton(opcionesHotel);
+builder.Services.AddSingleton<IRelojHotel, RelojHotel>();
 
 // Inyección de dependencias (Arquitectura Limpia)
 builder.Services.AddScoped<IUnidadTrabajoEF, UnidadTrabajoEF>();

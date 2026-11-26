@@ -2,7 +2,7 @@ using AutoMapper;
 using Hotel.Dominio.Entidades;
 using Hotel.Dominio.EntidadesTipadas;
 
-namespace Hotel.Dominio.DTO
+namespace Hotel.LogicaNegocio.Mappers
 {
     public class AutoMapperProfile : Profile
     {

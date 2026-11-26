@@ -5,13 +5,13 @@ namespace Hotel.Utilitario
         public bool Success { get; set; }
         public T? Data { get; set; }
         public string Error { get; set; } = string.Empty;
-        public int StatusCode { get; set; } = 200;
+        public int StatusCode { get; set; } = 500;
 
         public Result()
         {
-            Success = true;
+            Success = false;
             Error = string.Empty;
-            StatusCode = 200;
+            StatusCode = 500;
         }
 
         protected Result(bool success, T? data, string error, int statusCode)

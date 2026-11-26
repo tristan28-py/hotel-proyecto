@@ -34,6 +34,12 @@ namespace Hotel.Dominio.ReglasNegocio
             bool esClienteFrecuente,
             decimal porcentajeIva = PorcentajeIvaDefault)
         {
+            if (porcentajeIva < 0.00m || porcentajeIva > 0.30m)
+                throw new ArgumentOutOfRangeException(
+                    nameof(porcentajeIva),
+                    porcentajeIva,
+                    "El porcentaje de IVA debe estar entre 0.00 y 0.30.");
+
             var rango = new RangoFechas(fechaInicio, fechaFin);
             int noches = rango.Noches;
 
@@ -94,17 +100,38 @@ namespace Hotel.Dominio.ReglasNegocio
 
         private static decimal ObtenerFactorDia(DateOnly dia, out bool esFinSemana, out bool esTemporadaAlta)
         {
+            DateOnly pascua = ObtenerDomingoPascua(dia.Year);
+            bool esSemanaSanta = dia >= pascua.AddDays(-7) && dia <= pascua;
+            bool esVerano = dia.Month is 7 or 8;
+            bool esNavidadAnioNuevo = (dia.Month == 12 && dia.Day >= 15) || (dia.Month == 1 && dia.Day <= 10);
+
             esFinSemana = dia.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday;
-            esTemporadaAlta =
-                (dia.Month == 12 && dia.Day >= 15) ||
-                (dia.Month == 1 && dia.Day <= 10) ||
-                (dia.Month == 4 && dia.Day <= 15) ||
-                (dia.Month == 7);
+            esTemporadaAlta = esSemanaSanta || esVerano || esNavidadAnioNuevo;
 
             decimal factor = 1.00m;
             if (esTemporadaAlta) factor += 0.25m;
             if (esFinSemana) factor += 0.15m;
             return factor;
+        }
+
+        // Algoritmo gregoriano anónimo (Computus) para el Domingo de Resurrección
+        private static DateOnly ObtenerDomingoPascua(int anio)
+        {
+            int a = anio % 19;
+            int b = anio / 100;
+            int c = anio % 100;
+            int d = b / 4;
+            int e = b % 4;
+            int f = (b + 8) / 25;
+            int g = (b - f + 1) / 3;
+            int h = (19 * a + b - d - g + 15) % 30;
+            int i = c / 4;
+            int k = c % 4;
+            int l = (32 + 2 * e + 2 * i - h - k) % 7;
+            int m = (a + 11 * h + 22 * l) / 451;
+            int mes = (h + l - 7 * m + 114) / 31;
+            int dia = ((h + l - 7 * m + 114) % 31) + 1;
+            return new DateOnly(anio, mes, dia);
         }
     }
 }
