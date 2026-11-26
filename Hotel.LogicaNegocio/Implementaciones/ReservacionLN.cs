@@ -1,4 +1,5 @@
 using System.Data;
+using System.Linq.Expressions;
 using AutoMapper;
 using Hotel.Dominio.Entidades;
 using Hotel.Dominio.EntidadesTipadas;
@@ -6,20 +7,78 @@ using Hotel.Dominio.Enums;
 using Hotel.Dominio.InterfazAD;
 using Hotel.Dominio.InterfazLN;
 using Hotel.Dominio.ReglasNegocio;
+using Hotel.LogicaNegocio.Servicios;
 using Hotel.Utilitario;
 
 namespace Hotel.LogicaNegocio.Implementaciones
 {
     public class ReservacionLN : IReservacionLN
     {
+        private const int MaxNochesReserva = 365;
+        private const int MaxAniosAnticipacion = 2;
+        private const int MaxDiasMatriz = 62;
+        private const decimal MaxAjusteCheckOutAbsoluto = 100_000m;
+        private const string MensajeEfectivoSoloRecepcion =
+            "Los pagos en efectivo solo pueden ser registrados presencialmente en recepción.";
+
         private readonly IUnidadTrabajoEF _uow;
         private readonly IMapper _mapper;
+        private readonly IRelojHotel _reloj;
+        private readonly OpcionesHotel _opciones;
 
-        public ReservacionLN(IUnidadTrabajoEF uow, IMapper mapper)
+        public ReservacionLN(
+            IUnidadTrabajoEF uow,
+            IMapper mapper,
+            IRelojHotel reloj,
+            OpcionesHotel? opciones = null)
         {
-            _uow = uow;
-            _mapper = mapper;
+            _uow = uow ?? throw new ArgumentNullException(nameof(uow));
+            _mapper = mapper ?? throw new ArgumentNullException(nameof(mapper));
+            _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
+            _opciones = opciones ?? new OpcionesHotel();
         }
+
+        private static Expression<Func<Reservacione, ETReservacion>> ProyeccionReservacion =>
+            r => new ETReservacion
+            {
+                Id = r.Id,
+                Codigo = r.Codigo,
+                ClienteId = r.ClienteId,
+                ClienteNombreCompleto = r.Cliente.Nombres + " " + r.Cliente.Apellidos,
+                ClienteDocumento = r.Cliente.TipoDocumento + ": " + r.Cliente.NumeroDocumento,
+                HabitacionId = r.HabitacionId,
+                HabitacionNumero = r.Habitacion.Numero,
+                TipoHabitacionNombre = r.Habitacion.TipoHabitacion.Nombre,
+                FechaInicio = r.FechaInicio,
+                FechaFin = r.FechaFin,
+                HoraLlegadaPactada = r.HoraLlegadaPactada,
+                Estado = r.Estado,
+                CantidadHuespedes = r.CantidadHuespedes,
+                SubtotalHospedaje = r.SubtotalHospedaje,
+                RecargoTemporada = r.RecargoTemporada,
+                RecargoPersonasExtra = r.RecargoPersonasExtra,
+                DescuentoCliente = r.DescuentoCliente,
+                Impuestos = r.Impuestos,
+                AjustesCheckOut = r.AjustesCheckOut,
+                CostoTotal = r.CostoTotal,
+                MontoAnticipoRequerido = r.MontoAnticipoRequerido,
+                TotalPagado = r.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m,
+                TotalConsumosRestaurante = r.PedidosRestaurantes
+                    .Where(p => p.EstadoPedido != EstadoPedidoConst.Cancelado)
+                    .Sum(p => (decimal?)p.Total) ?? 0m,
+                SaldoPendiente = (r.CostoTotal + r.AjustesCheckOut +
+                    (r.PedidosRestaurantes
+                        .Where(p => p.EstadoPedido != EstadoPedidoConst.Cancelado)
+                        .Sum(p => (decimal?)p.Total) ?? 0m))
+                    - (r.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m),
+                FechaCheckInReal = r.FechaCheckInReal,
+                FechaCheckOutReal = r.FechaCheckOutReal,
+                Acompanantes = r.Acompanantes,
+                LlavesAsignadas = r.LlavesAsignadas,
+                Observaciones = r.Observaciones,
+                FechaCreacion = r.FechaCreacion,
+                RowVersion = r.RowVersion
+            };
 
         public async Task<Result<IEnumerable<ETReservacion>>> BuscarAsync(
             string? codigoODocumento = null,
@@ -29,7 +88,12 @@ namespace Hotel.LogicaNegocio.Implementaciones
             DateOnly? desde = null,
             DateOnly? hasta = null)
         {
+            if (desde.HasValue && hasta.HasValue && desde.Value > hasta.Value)
+                return Result<IEnumerable<ETReservacion>>.Fail(
+                    "La fecha 'desde' no puede ser posterior a la fecha 'hasta'.", 400);
+
             string term = (codigoODocumento ?? string.Empty).Trim().ToLowerInvariant();
+            string? estadoFiltro = string.IsNullOrWhiteSpace(estado) ? null : estado.Trim();
 
             var res = await _uow.TReservacion.EjecutarConsultaAsync(q =>
             {
@@ -42,52 +106,15 @@ namespace Hotel.LogicaNegocio.Implementaciones
                         r.Cliente.Apellidos.ToLower().Contains(term) ||
                         r.Habitacion.Numero.ToLower().Contains(term));
                 }
+
                 if (clienteId.HasValue) q = q.Where(r => r.ClienteId == clienteId.Value);
                 if (habitacionId.HasValue) q = q.Where(r => r.HabitacionId == habitacionId.Value);
-                if (!string.IsNullOrWhiteSpace(estado)) q = q.Where(r => r.Estado == estado);
+                if (estadoFiltro != null) q = q.Where(r => r.Estado == estadoFiltro);
                 if (desde.HasValue) q = q.Where(r => r.FechaFin > desde.Value);
-                if (hasta.HasValue) q = q.Where(r => r.FechaInicio < hasta.Value);
+                if (hasta.HasValue) q = q.Where(r => r.FechaInicio <= hasta.Value);
 
                 return q.OrderByDescending(r => r.FechaCreacion)
-                        .Select(r => new ETReservacion
-                        {
-                            Id = r.Id,
-                            Codigo = r.Codigo,
-                            ClienteId = r.ClienteId,
-                            ClienteNombreCompleto = r.Cliente.Nombres + " " + r.Cliente.Apellidos,
-                            ClienteDocumento = r.Cliente.TipoDocumento + ": " + r.Cliente.NumeroDocumento,
-                            HabitacionId = r.HabitacionId,
-                            HabitacionNumero = r.Habitacion.Numero,
-                            TipoHabitacionNombre = r.Habitacion.TipoHabitacion.Nombre,
-                            FechaInicio = r.FechaInicio,
-                            FechaFin = r.FechaFin,
-                            HoraLlegadaPactada = r.HoraLlegadaPactada,
-                            Estado = r.Estado,
-                            CantidadHuespedes = r.CantidadHuespedes,
-                            SubtotalHospedaje = r.SubtotalHospedaje,
-                            RecargoTemporada = r.RecargoTemporada,
-                            RecargoPersonasExtra = r.RecargoPersonasExtra,
-                            DescuentoCliente = r.DescuentoCliente,
-                            Impuestos = r.Impuestos,
-                            AjustesCheckOut = r.AjustesCheckOut,
-                            CostoTotal = r.CostoTotal,
-                            MontoAnticipoRequerido = r.MontoAnticipoRequerido,
-                            TotalPagado = r.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m,
-                            TotalConsumosRestaurante = r.PedidosRestaurantes
-                                .Where(p => p.EstadoPedido != EstadoPedidoConst.Cancelado)
-                                .Sum(p => (decimal?)p.Total) ?? 0m,
-                            SaldoPendiente = (r.CostoTotal + r.AjustesCheckOut +
-                                (r.PedidosRestaurantes
-                                    .Where(p => p.EstadoPedido != EstadoPedidoConst.Cancelado)
-                                    .Sum(p => (decimal?)p.Total) ?? 0m))
-                                - (r.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m),
-                            FechaCheckInReal = r.FechaCheckInReal,
-                            FechaCheckOutReal = r.FechaCheckOutReal,
-                            Acompanantes = r.Acompanantes,
-                            LlavesAsignadas = r.LlavesAsignadas,
-                            Observaciones = r.Observaciones,
-                            FechaCreacion = r.FechaCreacion
-                        });
+                        .Select(ProyeccionReservacion);
             });
 
             if (!res.Success) return Result<IEnumerable<ETReservacion>>.Fail(res.Error, res.StatusCode);
@@ -98,45 +125,7 @@ namespace Hotel.LogicaNegocio.Implementaciones
         {
             var res = await _uow.TReservacion.EjecutarPrimeroAsync(q =>
                 q.Where(r => r.Id == id)
-                 .Select(r => new ETReservacion
-                 {
-                     Id = r.Id,
-                     Codigo = r.Codigo,
-                     ClienteId = r.ClienteId,
-                     ClienteNombreCompleto = r.Cliente.Nombres + " " + r.Cliente.Apellidos,
-                     ClienteDocumento = r.Cliente.TipoDocumento + ": " + r.Cliente.NumeroDocumento,
-                     HabitacionId = r.HabitacionId,
-                     HabitacionNumero = r.Habitacion.Numero,
-                     TipoHabitacionNombre = r.Habitacion.TipoHabitacion.Nombre,
-                     FechaInicio = r.FechaInicio,
-                     FechaFin = r.FechaFin,
-                     HoraLlegadaPactada = r.HoraLlegadaPactada,
-                     Estado = r.Estado,
-                     CantidadHuespedes = r.CantidadHuespedes,
-                     SubtotalHospedaje = r.SubtotalHospedaje,
-                     RecargoTemporada = r.RecargoTemporada,
-                     RecargoPersonasExtra = r.RecargoPersonasExtra,
-                     DescuentoCliente = r.DescuentoCliente,
-                     Impuestos = r.Impuestos,
-                     AjustesCheckOut = r.AjustesCheckOut,
-                     CostoTotal = r.CostoTotal,
-                     MontoAnticipoRequerido = r.MontoAnticipoRequerido,
-                     TotalPagado = r.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m,
-                     TotalConsumosRestaurante = r.PedidosRestaurantes
-                         .Where(p => p.EstadoPedido != EstadoPedidoConst.Cancelado)
-                         .Sum(p => (decimal?)p.Total) ?? 0m,
-                     SaldoPendiente = (r.CostoTotal + r.AjustesCheckOut +
-                         (r.PedidosRestaurantes
-                             .Where(p => p.EstadoPedido != EstadoPedidoConst.Cancelado)
-                             .Sum(p => (decimal?)p.Total) ?? 0m))
-                         - (r.Pagos.Sum(p => (decimal?)p.Monto) ?? 0m),
-                     FechaCheckInReal = r.FechaCheckInReal,
-                     FechaCheckOutReal = r.FechaCheckOutReal,
-                     Acompanantes = r.Acompanantes,
-                     LlavesAsignadas = r.LlavesAsignadas,
-                     Observaciones = r.Observaciones,
-                     FechaCreacion = r.FechaCreacion
-                 }));
+                 .Select(ProyeccionReservacion));
 
             if (!res.Success) return Result<ETReservacion>.Fail(res.Error, res.StatusCode);
             if (res.Data == null) return Result<ETReservacion>.Fail("Reservación no encontrada.", 404);
@@ -145,26 +134,27 @@ namespace Hotel.LogicaNegocio.Implementaciones
 
         public async Task<Result<ETReservacion>> ObtenerPorCodigoAsync(string codigo)
         {
-            string cod = (codigo ?? string.Empty).Trim().ToUpperInvariant();
-            var match = await _uow.TReservacion.ObtenerEntidadAsync(r => r.Codigo.ToUpper() == cod);
-            if (!match.Success) return Result<ETReservacion>.Fail(match.Error, match.StatusCode);
-            if (match.Data == null) return Result<ETReservacion>.Fail($"No existe una reservación con código '{codigo}'.", 404);
-            return await ObtenerPorIdAsync(match.Data.Id);
+            if (string.IsNullOrWhiteSpace(codigo))
+                return Result<ETReservacion>.Fail("El código de reservación es obligatorio.", 400);
+
+            string cod = codigo.Trim().ToUpperInvariant();
+            var res = await _uow.TReservacion.EjecutarPrimeroAsync(q =>
+                q.Where(r => r.Codigo.ToUpper() == cod)
+                 .Select(ProyeccionReservacion));
+
+            if (!res.Success) return Result<ETReservacion>.Fail(res.Error, res.StatusCode);
+            if (res.Data == null) return Result<ETReservacion>.Fail($"No existe una reservación con código '{codigo.Trim()}'.", 404);
+            return Result<ETReservacion>.Ok(res.Data);
         }
 
         public async Task<Result<CotizacionResponseDTO>> CotizarAsync(CotizacionRequestDTO request)
         {
-            try
-            {
-                _ = new RangoFechas(request.FechaInicio, request.FechaFin);
-            }
-            catch (ArgumentException ex)
-            {
-                return Result<CotizacionResponseDTO>.Fail(ex.Message, 400);
-            }
+            if (request == null)
+                return Result<CotizacionResponseDTO>.Fail("Los datos de cotización son obligatorios.", 400);
 
-            if (request.FechaInicio < DateOnly.FromDateTime(DateTime.Today))
-                return Result<CotizacionResponseDTO>.Fail("No se permiten reservaciones con fecha de entrada en el pasado.", 400);
+            string? errorFechas = ValidarRangoYHorizonte(request.FechaInicio, request.FechaFin, exigirNoPasado: true);
+            if (errorFechas != null)
+                return Result<CotizacionResponseDTO>.Fail(errorFechas, 400);
 
             if (request.CantidadHuespedes <= 0)
                 return Result<CotizacionResponseDTO>.Fail("La cantidad de huéspedes debe ser mayor que cero.", 400);
@@ -183,7 +173,8 @@ namespace Hotel.LogicaNegocio.Implementaciones
             if (request.ClienteId.HasValue)
             {
                 var cliRes = await _uow.TCliente.ObtenerEntidadAsync(c => c.Id == request.ClienteId.Value);
-                if (cliRes.Success && cliRes.Data != null)
+                if (!cliRes.Success) return Result<CotizacionResponseDTO>.Fail(cliRes.Error, cliRes.StatusCode);
+                if (cliRes.Data != null)
                     esClienteFrecuente = cliRes.Data.EsClienteFrecuente;
             }
 
@@ -191,7 +182,11 @@ namespace Hotel.LogicaNegocio.Implementaciones
                 hab.EstadoOperativo != EstadoHabitacion.EnMantenimiento &&
                 hab.EstadoOperativo != EstadoHabitacion.Bloqueada;
 
-            string? motivo = disponible ? null : $"La habitación {hab.Numero} está en estado '{hab.EstadoOperativo}'.";
+            string? motivo = disponible
+                ? null
+                : !hab.Activa
+                    ? $"La habitación {hab.Numero} está inactiva."
+                    : $"La habitación {hab.Numero} está en estado '{hab.EstadoOperativo}'.";
 
             if (disponible)
             {
@@ -202,7 +197,10 @@ namespace Hotel.LogicaNegocio.Implementaciones
                     r.FechaInicio < request.FechaFin &&
                     r.FechaFin > request.FechaInicio);
 
-                if (traslapes.Success && (traslapes.Data ?? 0) > 0)
+                if (!traslapes.Success)
+                    return Result<CotizacionResponseDTO>.Fail(traslapes.Error, traslapes.StatusCode);
+
+                if ((traslapes.Data ?? 0) > 0)
                 {
                     disponible = false;
                     motivo = $"La habitación {hab.Numero} ya tiene una reservación que se cruza con las fechas solicitadas.";
@@ -215,7 +213,8 @@ namespace Hotel.LogicaNegocio.Implementaciones
                 hab.TipoHabitacion.PrecioBasePorNoche,
                 hab.TipoHabitacion.CapacidadAdultos,
                 request.CantidadHuespedes,
-                esClienteFrecuente);
+                esClienteFrecuente,
+                _opciones.PorcentajeIva);
 
             return Result<CotizacionResponseDTO>.Ok(new CotizacionResponseDTO
             {
@@ -230,6 +229,7 @@ namespace Hotel.LogicaNegocio.Implementaciones
                 RecargoTemporada = calculo.RecargoTemporada,
                 RecargoPersonasExtra = calculo.RecargoPersonasExtra,
                 DescuentoCliente = calculo.DescuentoCliente,
+                PorcentajeIva = calculo.PorcentajeIva,
                 Impuestos = calculo.Impuestos,
                 CostoTotal = calculo.CostoTotal,
                 MontoAnticipoRequerido = calculo.MontoAnticipoRequerido,
@@ -237,44 +237,81 @@ namespace Hotel.LogicaNegocio.Implementaciones
             });
         }
 
-        public async Task<Result<ETReservacion>> CrearReservacionAsync(CrearReservacionRequestDTO request)
+        public async Task<Result<ETReservacion>> CrearReservacionAsync(
+            CrearReservacionRequestDTO request,
+            bool permitirEfectivo = true)
         {
-            try
-            {
-                _ = new RangoFechas(request.FechaInicio, request.FechaFin);
-            }
-            catch (ArgumentException ex)
-            {
-                return Result<ETReservacion>.Fail(ex.Message, 400);
-            }
+            if (request == null)
+                return Result<ETReservacion>.Fail("Los datos de la reservación son obligatorios.", 400);
 
-            if (request.FechaInicio < DateOnly.FromDateTime(DateTime.Today))
-                return Result<ETReservacion>.Fail("No se permiten reservaciones con fecha de entrada anterior a hoy.", 400);
+            string? errorFechas = ValidarRangoYHorizonte(request.FechaInicio, request.FechaFin, exigirNoPasado: true);
+            if (errorFechas != null)
+                return Result<ETReservacion>.Fail(errorFechas, 400);
 
             if (request.CantidadHuespedes <= 0)
                 return Result<ETReservacion>.Fail("La cantidad de huéspedes debe ser mayor que cero.", 400);
+
+            string? errorLongitud =
+                ValidadorNegocio.ValidarLongitud(request.Acompanantes, 500, "Acompañantes") ??
+                ValidadorNegocio.ValidarLongitud(request.Observaciones, 500, "Observaciones") ??
+                ValidadorNegocio.ValidarLongitud(request.ReferenciaPagoAnticipo, 100, "Referencia de pago del anticipo");
+            if (errorLongitud != null)
+                return Result<ETReservacion>.Fail(errorLongitud, 400);
+
+            string? metodoAnticipo = null;
+            decimal montoAnticipo = 0m;
+            if (request.ConfirmarConAnticipo)
+            {
+                metodoAnticipo = NormalizarMetodoPago(request.MetodoPagoAnticipo);
+                if (metodoAnticipo == null)
+                    return Result<ETReservacion>.Fail("Método de pago inválido para el anticipo.", 400);
+
+                if (!permitirEfectivo && metodoAnticipo == MetodoPagoConst.Efectivo)
+                    return Result<ETReservacion>.Fail(MensajeEfectivoSoloRecepcion, 403);
+
+                if (metodoAnticipo != MetodoPagoConst.Efectivo && string.IsNullOrWhiteSpace(request.ReferenciaPagoAnticipo))
+                    return Result<ETReservacion>.Fail(
+                        "La referencia de transacción es obligatoria para pagos con tarjeta o transferencia.", 400);
+
+                if (!request.MontoAnticipoPagado.HasValue)
+                    return Result<ETReservacion>.Fail("Debe indicar el monto del anticipo para confirmar la reservación.", 400);
+
+                montoAnticipo = Math.Round(request.MontoAnticipoPagado.Value, 2);
+                if (montoAnticipo <= 0m)
+                    return Result<ETReservacion>.Fail("El monto del anticipo debe ser mayor que cero.", 400);
+            }
 
             await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
             try
             {
                 var clienteRes = await _uow.TCliente.ObtenerEntidadAsync(c => c.Id == request.ClienteId);
-                if (!clienteRes.Success || clienteRes.Data == null)
+                if (!clienteRes.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(clienteRes.Error, clienteRes.StatusCode);
+                }
+                if (clienteRes.Data == null)
+                {
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail("El cliente seleccionado no existe.", 404);
                 }
 
                 var habRes = await _uow.THabitacion.ObtenerEntidadAsync(h => h.Id == request.HabitacionId, ["TipoHabitacion"]);
-                if (!habRes.Success || habRes.Data == null)
+                if (!habRes.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(habRes.Error, habRes.StatusCode);
+                }
+                if (habRes.Data == null)
+                {
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail("La habitación seleccionada no existe.", 404);
                 }
 
                 var hab = habRes.Data;
                 if (!hab.Activa || hab.EstadoOperativo is EstadoHabitacion.EnMantenimiento or EstadoHabitacion.Bloqueada)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(
                         $"La habitación {hab.Numero} no está habilitada para reservas (estado: {hab.EstadoOperativo}).", 409);
                 }
@@ -282,12 +319,11 @@ namespace Hotel.LogicaNegocio.Implementaciones
                 int capMax = hab.TipoHabitacion.CapacidadAdultos + hab.TipoHabitacion.CapacidadNinos;
                 if (request.CantidadHuespedes > capMax)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(
                         $"La cantidad de huéspedes ({request.CantidadHuespedes}) supera la capacidad máxima de la habitación ({capMax}).", 400);
                 }
 
-                // Re-verificación atómica de disponibilidad en servidor dentro de transacción Serializable
                 var colisiones = await _uow.TReservacion.ContarAsync(r =>
                     r.HabitacionId == hab.Id &&
                     r.Estado != EstadoReservacion.Cancelada &&
@@ -297,13 +333,13 @@ namespace Hotel.LogicaNegocio.Implementaciones
 
                 if (!colisiones.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(colisiones.Error, colisiones.StatusCode);
                 }
 
                 if ((colisiones.Data ?? 0) > 0)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(
                         $"Conflicto de disponibilidad: la habitación {hab.Numero} acaba de ser reservada para ese rango de fechas.", 409);
                 }
@@ -314,36 +350,37 @@ namespace Hotel.LogicaNegocio.Implementaciones
                     hab.TipoHabitacion.PrecioBasePorNoche,
                     hab.TipoHabitacion.CapacidadAdultos,
                     request.CantidadHuespedes,
-                    clienteRes.Data.EsClienteFrecuente);
+                    clienteRes.Data.EsClienteFrecuente,
+                    _opciones.PorcentajeIva);
 
                 string estadoInicial = EstadoReservacion.PendientePago;
                 if (request.ConfirmarConAnticipo)
                 {
-                    decimal pagado = request.MontoAnticipoPagado ?? 0m;
-                    if (pagado < calculo.MontoAnticipoRequerido)
+                    if (montoAnticipo < calculo.MontoAnticipoRequerido)
                     {
-                        await _uow.RollbackAsync();
+                        await RollbackSeguroAsync();
                         return Result<ETReservacion>.Fail(
                             $"Para confirmar se requiere un anticipo mínimo de {calculo.MontoAnticipoRequerido:C2}.", 400);
                     }
-                    if (pagado > calculo.CostoTotal)
+                    if (montoAnticipo > calculo.CostoTotal)
                     {
-                        await _uow.RollbackAsync();
+                        await RollbackSeguroAsync();
                         return Result<ETReservacion>.Fail("El anticipo no puede superar el costo total de la reservación.", 400);
-                    }
-                    if (string.IsNullOrWhiteSpace(request.MetodoPagoAnticipo) || !MetodoPagoConst.Todos.Contains(request.MetodoPagoAnticipo))
-                    {
-                        await _uow.RollbackAsync();
-                        return Result<ETReservacion>.Fail("Método de pago inválido para el anticipo.", 400);
                     }
                     estadoInicial = EstadoReservacion.Confirmada;
                 }
 
-                string codigo = await GenerarCodigoUnicoAsync();
+                var codigoRes = await GenerarCodigoUnicoAsync();
+                if (!codigoRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(codigoRes.Error, codigoRes.StatusCode);
+                }
 
+                DateTime ahoraUtc = _reloj.UtcNow;
                 var nuevaReserva = new Reservacione
                 {
-                    Codigo = codigo,
+                    Codigo = codigoRes.Data!,
                     ClienteId = request.ClienteId,
                     HabitacionId = request.HabitacionId,
                     FechaInicio = request.FechaInicio,
@@ -359,53 +396,294 @@ namespace Hotel.LogicaNegocio.Implementaciones
                     AjustesCheckOut = 0m,
                     CostoTotal = calculo.CostoTotal,
                     MontoAnticipoRequerido = calculo.MontoAnticipoRequerido,
-                    Acompanantes = request.Acompanantes?.Trim(),
-                    Observaciones = request.Observaciones?.Trim(),
-                    FechaCreacion = DateTime.UtcNow
+                    Acompanantes = string.IsNullOrWhiteSpace(request.Acompanantes) ? null : request.Acompanantes.Trim(),
+                    Observaciones = string.IsNullOrWhiteSpace(request.Observaciones) ? null : request.Observaciones.Trim(),
+                    FechaCreacion = ahoraUtc
                 };
 
                 var insRes = await _uow.TReservacion.InsertarAsync(nuevaReserva);
                 if (!insRes.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(insRes.Error, insRes.StatusCode);
                 }
 
-                if (request.ConfirmarConAnticipo && request.MontoAnticipoPagado > 0)
+                if (request.ConfirmarConAnticipo)
                 {
+                    var numeroCompRes = await GenerarNumeroComprobanteUnicoAsync(
+                        nuevaReserva.Id,
+                        TipoComprobanteConst.Recibo,
+                        "1");
+                    if (!numeroCompRes.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETReservacion>.Fail(numeroCompRes.Error, numeroCompRes.StatusCode);
+                    }
+
                     var pago = new Pago
                     {
                         ReservacionId = nuevaReserva.Id,
-                        Monto = request.MontoAnticipoPagado.Value,
-                        MetodoPago = request.MetodoPagoAnticipo!,
-                        FechaPago = DateTime.UtcNow,
-                        ReferenciaTransaccion = request.ReferenciaPagoAnticipo?.Trim(),
+                        Monto = montoAnticipo,
+                        MetodoPago = metodoAnticipo!,
+                        FechaPago = ahoraUtc,
+                        ReferenciaTransaccion = string.IsNullOrWhiteSpace(request.ReferenciaPagoAnticipo)
+                            ? null
+                            : request.ReferenciaPagoAnticipo.Trim(),
                         TipoComprobante = TipoComprobanteConst.Recibo,
-                        NumeroComprobante = $"REC-{nuevaReserva.Id:D4}-1",
+                        NumeroComprobante = numeroCompRes.Data!,
                         Notas = "Anticipo inicial al crear reservación"
                     };
 
                     var insPago = await _uow.TPago.InsertarAsync(pago);
                     if (!insPago.Success)
                     {
-                        await _uow.RollbackAsync();
+                        await RollbackSeguroAsync();
                         return Result<ETReservacion>.Fail(insPago.Error, insPago.StatusCode);
                     }
 
-                    if (hab.EstadoOperativo == EstadoHabitacion.Disponible)
+                    var syncHab = await SincronizarEstadoHabitacionReservaAsync(hab, permitirMarcarReservada: true);
+                    if (!syncHab.Success)
                     {
-                        hab.EstadoOperativo = EstadoHabitacion.Reservada;
-                        await _uow.THabitacion.ModificarAsync(hab);
+                        await RollbackSeguroAsync();
+                        return Result<ETReservacion>.Fail(syncHab.Error, syncHab.StatusCode);
                     }
                 }
 
                 await _uow.CompletarTranAsync();
-                return await ObtenerPorIdAsync(nuevaReserva.Id);
+
+                var creadaRes = await ObtenerPorIdAsync(nuevaReserva.Id);
+                if (!creadaRes.Success)
+                    return creadaRes;
+
+                return Result<ETReservacion>.Ok(creadaRes.Data!, 201);
             }
-            catch (Exception ex)
+            catch
             {
-                await _uow.RollbackAsync();
-                return Result<ETReservacion>.Fail($"Error al crear la reservación: {ex.Message}", 500);
+                await RollbackSeguroAsync();
+                return Result<ETReservacion>.Fail("Error interno al crear la reservación.", 500);
+            }
+        }
+
+        public async Task<Result<ETReservacion>> ModificarReservacionAsync(
+            int reservacionId,
+            ModificarReservacionRequestDTO request)
+        {
+            if (request == null)
+                return Result<ETReservacion>.Fail("Los datos para modificar la reservación son obligatorios.", 400);
+
+            string? errorFechas = ValidarRangoYHorizonte(request.FechaInicio, request.FechaFin, exigirNoPasado: false);
+            if (errorFechas != null)
+                return Result<ETReservacion>.Fail(errorFechas, 400);
+
+            if (request.CantidadHuespedes <= 0)
+                return Result<ETReservacion>.Fail("La cantidad de huéspedes debe ser mayor que cero.", 400);
+
+            string? errorLongitud =
+                ValidadorNegocio.ValidarLongitud(request.Acompanantes, 500, "Acompañantes") ??
+                ValidadorNegocio.ValidarLongitud(request.Observaciones, 500, "Observaciones");
+            if (errorLongitud != null)
+                return Result<ETReservacion>.Fail(errorLongitud, 400);
+
+            await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
+            try
+            {
+                var resReserva = await _uow.TReservacion.ObtenerEntidadAsync(r => r.Id == reservacionId);
+                if (!resReserva.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(resReserva.Error, resReserva.StatusCode);
+                }
+                if (resReserva.Data == null)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail("Reservación no encontrada.", 404);
+                }
+
+                var reserva = resReserva.Data;
+                if (reserva.Estado is not (EstadoReservacion.PendientePago or EstadoReservacion.Confirmada))
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"Solo se pueden modificar reservaciones en estado 'PendientePago' o 'Confirmada'. Estado actual: '{reserva.Estado}'.", 400);
+                }
+
+                DateOnly hoy = _reloj.HoyHotel;
+                if (request.FechaInicio != reserva.FechaInicio && request.FechaInicio < hoy)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail("No se permiten reservaciones con fecha de entrada anterior a hoy.", 400);
+                }
+                if (request.FechaFin != reserva.FechaFin && request.FechaFin <= hoy)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail("La fecha de salida debe ser posterior a hoy.", 400);
+                }
+
+                var clienteRes = await _uow.TCliente.ObtenerEntidadAsync(c => c.Id == reserva.ClienteId);
+                if (!clienteRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(clienteRes.Error, clienteRes.StatusCode);
+                }
+                if (clienteRes.Data == null)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail("El cliente asociado no existe.", 404);
+                }
+
+                var habDestinoRes = await _uow.THabitacion.ObtenerEntidadAsync(h => h.Id == request.HabitacionId, ["TipoHabitacion"]);
+                if (!habDestinoRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(habDestinoRes.Error, habDestinoRes.StatusCode);
+                }
+                if (habDestinoRes.Data == null)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail("La habitación seleccionada no existe.", 404);
+                }
+
+                var habDestino = habDestinoRes.Data;
+                if (!habDestino.Activa || habDestino.EstadoOperativo is EstadoHabitacion.EnMantenimiento or EstadoHabitacion.Bloqueada)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"La habitación {habDestino.Numero} no está habilitada para reservas (estado: {habDestino.EstadoOperativo}).", 409);
+                }
+
+                int capMax = habDestino.TipoHabitacion.CapacidadAdultos + habDestino.TipoHabitacion.CapacidadNinos;
+                if (request.CantidadHuespedes > capMax)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"La cantidad de huéspedes ({request.CantidadHuespedes}) supera la capacidad máxima de la habitación ({capMax}).", 400);
+                }
+
+                var colisiones = await _uow.TReservacion.ContarAsync(r =>
+                    r.Id != reservacionId &&
+                    r.HabitacionId == habDestino.Id &&
+                    r.Estado != EstadoReservacion.Cancelada &&
+                    r.Estado != EstadoReservacion.Completada &&
+                    r.FechaInicio < request.FechaFin &&
+                    r.FechaFin > request.FechaInicio);
+
+                if (!colisiones.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(colisiones.Error, colisiones.StatusCode);
+                }
+
+                if ((colisiones.Data ?? 0) > 0)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"Conflicto de disponibilidad: la habitación {habDestino.Numero} ya tiene una reservación que se traslapa con ese rango de fechas.", 409);
+                }
+
+                var calculo = CalculadoraTarifas.Calcular(
+                    request.FechaInicio,
+                    request.FechaFin,
+                    habDestino.TipoHabitacion.PrecioBasePorNoche,
+                    habDestino.TipoHabitacion.CapacidadAdultos,
+                    request.CantidadHuespedes,
+                    clienteRes.Data.EsClienteFrecuente,
+                    _opciones.PorcentajeIva);
+
+                var pagadoRes = await ObtenerTotalPagadoAsync(reserva.Id);
+                if (!pagadoRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(pagadoRes.Error, pagadoRes.StatusCode);
+                }
+
+                var restauranteRes = await ObtenerTotalRestauranteAsync(reserva.Id);
+                if (!restauranteRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(restauranteRes.Error, restauranteRes.StatusCode);
+                }
+
+                decimal totalPagado = pagadoRes.Data;
+                decimal totalRestaurante = restauranteRes.Data;
+
+                if (calculo.CostoTotal + totalRestaurante < totalPagado)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"El nuevo total ({calculo.CostoTotal + totalRestaurante:C2}) no puede ser inferior al monto ya pagado ({totalPagado:C2}).", 409);
+                }
+
+                int habitacionAnteriorId = reserva.HabitacionId;
+
+                reserva.HabitacionId = habDestino.Id;
+                reserva.FechaInicio = request.FechaInicio;
+                reserva.FechaFin = request.FechaFin;
+                reserva.HoraLlegadaPactada = request.HoraLlegadaPactada;
+                reserva.CantidadHuespedes = request.CantidadHuespedes;
+                reserva.SubtotalHospedaje = calculo.SubtotalHospedaje;
+                reserva.RecargoTemporada = calculo.RecargoTemporada;
+                reserva.RecargoPersonasExtra = calculo.RecargoPersonasExtra;
+                reserva.DescuentoCliente = calculo.DescuentoCliente;
+                reserva.Impuestos = calculo.Impuestos;
+                reserva.CostoTotal = calculo.CostoTotal;
+                reserva.MontoAnticipoRequerido = calculo.MontoAnticipoRequerido;
+                reserva.Acompanantes = string.IsNullOrWhiteSpace(request.Acompanantes) ? null : request.Acompanantes.Trim();
+                reserva.Observaciones = string.IsNullOrWhiteSpace(request.Observaciones) ? null : request.Observaciones.Trim();
+
+                if (reserva.Estado == EstadoReservacion.Confirmada && totalPagado < calculo.MontoAnticipoRequerido)
+                    reserva.Estado = EstadoReservacion.PendientePago;
+                else if (reserva.Estado == EstadoReservacion.PendientePago &&
+                         totalPagado >= calculo.MontoAnticipoRequerido &&
+                         totalPagado > 0m &&
+                         reserva.FechaFin > hoy)
+                    reserva.Estado = EstadoReservacion.Confirmada;
+
+                if (request.RowVersion is { Length: > 0 })
+                    _uow.TReservacion.AplicarRowVersionOriginal(reserva, request.RowVersion);
+
+                var updRes = await _uow.TReservacion.ModificarAsync(reserva);
+                if (!updRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(updRes.Error, updRes.StatusCode);
+                }
+
+                if (habitacionAnteriorId != habDestino.Id)
+                {
+                    var habAntRes = await _uow.THabitacion.ObtenerEntidadAsync(h => h.Id == habitacionAnteriorId);
+                    if (!habAntRes.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETReservacion>.Fail(habAntRes.Error, habAntRes.StatusCode);
+                    }
+
+                    if (habAntRes.Data != null)
+                    {
+                        var syncAnt = await SincronizarEstadoHabitacionReservaAsync(habAntRes.Data, permitirMarcarReservada: false);
+                        if (!syncAnt.Success)
+                        {
+                            await RollbackSeguroAsync();
+                            return Result<ETReservacion>.Fail(syncAnt.Error, syncAnt.StatusCode);
+                        }
+                    }
+                }
+
+                var syncDest = await SincronizarEstadoHabitacionReservaAsync(
+                    habDestino,
+                    permitirMarcarReservada: reserva.Estado == EstadoReservacion.Confirmada);
+                if (!syncDest.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(syncDest.Error, syncDest.StatusCode);
+                }
+
+                await _uow.CompletarTranAsync();
+                return await ObtenerPorIdAsync(reserva.Id);
+            }
+            catch
+            {
+                await RollbackSeguroAsync();
+                return Result<ETReservacion>.Fail("Error interno al modificar la reservación.", 500);
             }
         }
 
@@ -415,17 +693,37 @@ namespace Hotel.LogicaNegocio.Implementaciones
             try
             {
                 var res = await _uow.TReservacion.ObtenerEntidadAsync(r => r.Id == reservacionId, ["Habitacion"]);
-                if (!res.Success || res.Data == null)
+                if (!res.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(res.Error, res.StatusCode);
+                }
+                if (res.Data == null)
+                {
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail("Reservación no encontrada.", 404);
                 }
 
                 var reserva = res.Data;
                 if (reserva.Estado != EstadoReservacion.PendientePago)
                 {
-                    await _uow.RollbackAsync();
-                    return Result<ETReservacion>.Fail($"Solo se pueden confirmar reservaciones en estado 'PendientePago'. Estado actual: {reserva.Estado}.", 400);
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"Solo se pueden confirmar reservaciones en estado 'PendientePago'. Estado actual: {reserva.Estado}.", 400);
+                }
+
+                if (!reserva.Habitacion.Activa ||
+                    reserva.Habitacion.EstadoOperativo is EstadoHabitacion.EnMantenimiento or EstadoHabitacion.Bloqueada)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"La habitación {reserva.Habitacion.Numero} no está disponible para confirmar la reservación (estado: {reserva.Habitacion.EstadoOperativo}).", 409);
+                }
+
+                if (reserva.FechaFin <= _reloj.HoyHotel)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail("No se puede confirmar una reservación cuya fecha de salida ya venció.", 400);
                 }
 
                 var colisiones = await _uow.TReservacion.ContarAsync(r =>
@@ -435,267 +733,474 @@ namespace Hotel.LogicaNegocio.Implementaciones
                     r.FechaInicio < reserva.FechaFin &&
                     r.FechaFin > reserva.FechaInicio);
 
-                if (colisiones.Success && (colisiones.Data ?? 0) > 0)
+                if (!colisiones.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(colisiones.Error, colisiones.StatusCode);
+                }
+
+                if ((colisiones.Data ?? 0) > 0)
+                {
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail("Existe otra reservación confirmada o en curso que se traslapa con estas fechas.", 409);
                 }
 
-                var totalPagadoList = await _uow.TPago.EjecutarConsultaAsync(q =>
-                    q.Where(p => p.ReservacionId == reserva.Id).Select(p => p.Monto));
-                decimal pagado = totalPagadoList.Data?.Sum() ?? 0m;
+                var pagadoRes = await ObtenerTotalPagadoAsync(reserva.Id);
+                if (!pagadoRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(pagadoRes.Error, pagadoRes.StatusCode);
+                }
 
+                decimal pagado = pagadoRes.Data;
                 if (pagado < reserva.MontoAnticipoRequerido)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(
                         $"No cumple con la seña mínima requerida ({reserva.MontoAnticipoRequerido:C2}). Pagado actual: {pagado:C2}.", 400);
                 }
 
                 reserva.Estado = EstadoReservacion.Confirmada;
-                await _uow.TReservacion.ModificarAsync(reserva);
-
-                if (reserva.Habitacion.EstadoOperativo == EstadoHabitacion.Disponible)
+                var updReserva = await _uow.TReservacion.ModificarAsync(reserva);
+                if (!updReserva.Success)
                 {
-                    reserva.Habitacion.EstadoOperativo = EstadoHabitacion.Reservada;
-                    await _uow.THabitacion.ModificarAsync(reserva.Habitacion);
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(updReserva.Error, updReserva.StatusCode);
+                }
+
+                var syncHab = await SincronizarEstadoHabitacionReservaAsync(reserva.Habitacion, permitirMarcarReservada: true);
+                if (!syncHab.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(syncHab.Error, syncHab.StatusCode);
                 }
 
                 await _uow.CompletarTranAsync();
                 return await ObtenerPorIdAsync(reserva.Id);
             }
-            catch (Exception ex)
+            catch
             {
-                await _uow.RollbackAsync();
-                return Result<ETReservacion>.Fail(ex.Message, 500);
+                await RollbackSeguroAsync();
+                return Result<ETReservacion>.Fail("Error interno al confirmar la reservación.", 500);
             }
         }
 
         public async Task<Result<ETReservacion>> CancelarReservacionAsync(int reservacionId, string? motivo = null)
         {
-            await _uow.EmpezarTransaccionAsync(IsolationLevel.ReadCommitted);
+            await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
             try
             {
                 var res = await _uow.TReservacion.ObtenerEntidadAsync(r => r.Id == reservacionId, ["Habitacion"]);
-                if (!res.Success || res.Data == null)
+                if (!res.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(res.Error, res.StatusCode);
+                }
+                if (res.Data == null)
+                {
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail("Reservación no encontrada.", 404);
                 }
 
                 var reserva = res.Data;
                 if (reserva.Estado is EstadoReservacion.Completada or EstadoReservacion.Cancelada)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail($"No es posible cancelar una reservación en estado '{reserva.Estado}'.", 400);
                 }
                 if (reserva.Estado == EstadoReservacion.EnCurso)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail("No se puede cancelar una estadía en curso; debe realizar el Check-out.", 400);
+                }
+                if (reserva.Estado is not (EstadoReservacion.PendientePago or EstadoReservacion.Confirmada))
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail($"No es posible cancelar una reservación en estado '{reserva.Estado}'.", 400);
                 }
 
                 reserva.Estado = EstadoReservacion.Cancelada;
                 if (!string.IsNullOrWhiteSpace(motivo))
-                    reserva.Observaciones = string.IsNullOrWhiteSpace(reserva.Observaciones)
-                        ? $"Cancelación: {motivo.Trim()}"
-                        : $"{reserva.Observaciones} | Cancelación: {motivo.Trim()}";
-
-                await _uow.TReservacion.ModificarAsync(reserva);
-
-                if (reserva.Habitacion.EstadoOperativo == EstadoHabitacion.Reservada)
                 {
-                    var otrasConfirmadas = await _uow.TReservacion.ContarAsync(r =>
-                        r.Id != reserva.Id &&
-                        r.HabitacionId == reserva.HabitacionId &&
-                        r.Estado == EstadoReservacion.Confirmada);
-                    if ((otrasConfirmadas.Data ?? 0) == 0)
-                    {
-                        reserva.Habitacion.EstadoOperativo = EstadoHabitacion.Disponible;
-                        await _uow.THabitacion.ModificarAsync(reserva.Habitacion);
-                    }
+                    reserva.Observaciones = ValidadorNegocio.AnexarObservacionSegura(
+                        reserva.Observaciones,
+                        $"Cancelación: {motivo.Trim()}",
+                        500);
+                }
+
+                var updReserva = await _uow.TReservacion.ModificarAsync(reserva);
+                if (!updReserva.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(updReserva.Error, updReserva.StatusCode);
+                }
+
+                var syncHab = await SincronizarEstadoHabitacionReservaAsync(reserva.Habitacion, permitirMarcarReservada: false);
+                if (!syncHab.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(syncHab.Error, syncHab.StatusCode);
                 }
 
                 await _uow.CompletarTranAsync();
                 return await ObtenerPorIdAsync(reserva.Id);
             }
-            catch (Exception ex)
+            catch
             {
-                await _uow.RollbackAsync();
-                return Result<ETReservacion>.Fail(ex.Message, 500);
+                await RollbackSeguroAsync();
+                return Result<ETReservacion>.Fail("Error interno al cancelar la reservación.", 500);
             }
         }
 
         public async Task<Result<ETReservacion>> RegistrarCheckInAsync(CheckInRequestDTO request)
         {
+            if (request == null)
+                return Result<ETReservacion>.Fail("Los datos de Check-in son obligatorios.", 400);
+
+            if (string.IsNullOrWhiteSpace(request.LlavesAsignadas))
+                return Result<ETReservacion>.Fail("Debe indicar las llaves o tarjetas asignadas para completar el Check-in.", 400);
+
+            string? errorLongitud =
+                ValidadorNegocio.ValidarLongitud(request.LlavesAsignadas, 100, "Llaves asignadas") ??
+                ValidadorNegocio.ValidarLongitud(request.Acompanantes, 500, "Acompañantes") ??
+                ValidadorNegocio.ValidarLongitud(request.Observaciones, 500, "Observaciones");
+            if (errorLongitud != null)
+                return Result<ETReservacion>.Fail(errorLongitud, 400);
+
             await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
             try
             {
                 var res = await _uow.TReservacion.ObtenerEntidadAsync(r => r.Id == request.ReservacionId, ["Habitacion"]);
-                if (!res.Success || res.Data == null)
+                if (!res.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(res.Error, res.StatusCode);
+                }
+                if (res.Data == null)
+                {
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail("Reservación no encontrada.", 404);
                 }
 
                 var reserva = res.Data;
                 if (reserva.Estado != EstadoReservacion.Confirmada)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(
                         $"Solo se permite Check-in para reservaciones 'Confirmada'. Estado actual: '{reserva.Estado}'.", 400);
                 }
 
-                DateOnly hoy = DateOnly.FromDateTime(DateTime.Today);
-                if (hoy < reserva.FechaInicio.AddDays(-1) || hoy > reserva.FechaFin)
+                DateOnly hoy = _reloj.HoyHotel;
+                if (hoy < reserva.FechaInicio || hoy >= reserva.FechaFin)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(
-                        $"Check-in fuera de la política de llegada ({reserva.FechaInicio:yyyy-MM-dd} al {reserva.FechaFin:yyyy-MM-dd}).", 400);
+                        $"Check-in fuera de la ventana de llegada permitida ({reserva.FechaInicio:yyyy-MM-dd} al {reserva.FechaFin:yyyy-MM-dd}).", 400);
                 }
 
-                if (reserva.Habitacion.EstadoOperativo is EstadoHabitacion.Ocupada or EstadoHabitacion.EnMantenimiento or EstadoHabitacion.Bloqueada)
+                if (!reserva.Habitacion.Activa)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"La habitación {reserva.Habitacion.Numero} está inactiva y no puede recibir huéspedes.", 409);
+                }
+
+                if (reserva.Habitacion.EstadoOperativo is not (EstadoHabitacion.Disponible or EstadoHabitacion.Reservada))
+                {
+                    await RollbackSeguroAsync();
                     return Result<ETReservacion>.Fail(
                         $"La habitación {reserva.Habitacion.Numero} se encuentra '{reserva.Habitacion.EstadoOperativo}' y no puede recibir huéspedes.", 409);
                 }
 
+                var otrasEnCurso = await _uow.TReservacion.ContarAsync(r =>
+                    r.Id != reserva.Id &&
+                    r.HabitacionId == reserva.HabitacionId &&
+                    r.Estado == EstadoReservacion.EnCurso);
+
+                if (!otrasEnCurso.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(otrasEnCurso.Error, otrasEnCurso.StatusCode);
+                }
+
+                if ((otrasEnCurso.Data ?? 0) > 0)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(
+                        $"La habitación {reserva.Habitacion.Numero} ya tiene otra estadía en curso.", 409);
+                }
+
                 reserva.Estado = EstadoReservacion.EnCurso;
-                reserva.FechaCheckInReal = DateTime.UtcNow;
-                reserva.LlavesAsignadas = string.IsNullOrWhiteSpace(request.LlavesAsignadas)
-                    ? $"LLAVE-{reserva.Habitacion.Numero}"
-                    : request.LlavesAsignadas.Trim();
+                reserva.FechaCheckInReal = _reloj.UtcNow;
+                reserva.LlavesAsignadas = request.LlavesAsignadas.Trim();
 
                 if (!string.IsNullOrWhiteSpace(request.Acompanantes))
                     reserva.Acompanantes = request.Acompanantes.Trim();
                 if (!string.IsNullOrWhiteSpace(request.Observaciones))
                     reserva.Observaciones = request.Observaciones.Trim();
 
+                if (request.RowVersion is { Length: > 0 })
+                    _uow.TReservacion.AplicarRowVersionOriginal(reserva, request.RowVersion);
+
+                var updReserva = await _uow.TReservacion.ModificarAsync(reserva);
+                if (!updReserva.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(updReserva.Error, updReserva.StatusCode);
+                }
+
                 reserva.Habitacion.EstadoOperativo = EstadoHabitacion.Ocupada;
+                var updHab = await _uow.THabitacion.ModificarAsync(reserva.Habitacion);
+                if (!updHab.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETReservacion>.Fail(updHab.Error, updHab.StatusCode);
+                }
 
-                await _uow.TReservacion.ModificarAsync(reserva);
-                await _uow.THabitacion.ModificarAsync(reserva.Habitacion);
                 await _uow.CompletarTranAsync();
-
                 return await ObtenerPorIdAsync(reserva.Id);
             }
-            catch (Exception ex)
+            catch
             {
-                await _uow.RollbackAsync();
-                return Result<ETReservacion>.Fail(ex.Message, 500);
+                await RollbackSeguroAsync();
+                return Result<ETReservacion>.Fail("Error interno al registrar el Check-in.", 500);
             }
         }
 
         public async Task<Result<EstadoCuentaReservacionDTO>> RegistrarCheckOutAsync(CheckOutRequestDTO request)
         {
+            if (request == null)
+                return Result<EstadoCuentaReservacionDTO>.Fail("Los datos de Check-out son obligatorios.", 400);
+
+            string? errorLongitud =
+                ValidadorNegocio.ValidarLongitud(request.Observaciones, 500, "Observaciones") ??
+                ValidadorNegocio.ValidarLongitud(request.ReferenciaPagoFinal, 100, "Referencia de pago final");
+            if (errorLongitud != null)
+                return Result<EstadoCuentaReservacionDTO>.Fail(errorLongitud, 400);
+
+            decimal ajustes = Math.Round(request.AjustesCheckOut, 2);
+            if (ajustes < -MaxAjusteCheckOutAbsoluto || ajustes > MaxAjusteCheckOutAbsoluto)
+                return Result<EstadoCuentaReservacionDTO>.Fail(
+                    $"Los ajustes de check-out deben estar entre {-MaxAjusteCheckOutAbsoluto:N2} y {MaxAjusteCheckOutAbsoluto:N2}.", 400);
+
+            decimal? montoPagoFinal = null;
+            string? metodoPagoFinal = null;
+            string tipoComprobante = TipoComprobanteConst.Factura;
+
+            if (request.MontoPagoFinal.HasValue)
+            {
+                decimal montoRedondeado = Math.Round(request.MontoPagoFinal.Value, 2);
+                if (montoRedondeado <= 0m)
+                    return Result<EstadoCuentaReservacionDTO>.Fail("El monto del pago final debe ser mayor que cero.", 400);
+
+                metodoPagoFinal = NormalizarMetodoPago(request.MetodoPagoFinal);
+                if (metodoPagoFinal == null)
+                    return Result<EstadoCuentaReservacionDTO>.Fail("Método de pago inválido para el cobro de Check-out.", 400);
+
+                if (metodoPagoFinal != MetodoPagoConst.Efectivo && string.IsNullOrWhiteSpace(request.ReferenciaPagoFinal))
+                    return Result<EstadoCuentaReservacionDTO>.Fail(
+                        "La referencia de transacción es obligatoria para pagos con tarjeta o transferencia.", 400);
+
+                if (!string.IsNullOrWhiteSpace(request.TipoComprobante))
+                {
+                    string? tipoNorm = TipoComprobanteConst.Todos.FirstOrDefault(t =>
+                        t.Equals(request.TipoComprobante.Trim(), StringComparison.OrdinalIgnoreCase));
+                    if (tipoNorm == null)
+                        return Result<EstadoCuentaReservacionDTO>.Fail(
+                            $"Tipo de comprobante inválido: '{request.TipoComprobante}'.", 400);
+                    tipoComprobante = tipoNorm;
+                }
+
+                montoPagoFinal = montoRedondeado;
+            }
+
             await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
             try
             {
                 var res = await _uow.TReservacion.ObtenerEntidadAsync(r => r.Id == request.ReservacionId, ["Habitacion", "Cliente"]);
-                if (!res.Success || res.Data == null)
+                if (!res.Success)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(res.Error, res.StatusCode);
+                }
+                if (res.Data == null)
+                {
+                    await RollbackSeguroAsync();
                     return Result<EstadoCuentaReservacionDTO>.Fail("Reservación no encontrada.", 404);
                 }
 
                 var reserva = res.Data;
                 if (reserva.Estado != EstadoReservacion.EnCurso)
                 {
-                    await _uow.RollbackAsync();
+                    await RollbackSeguroAsync();
                     return Result<EstadoCuentaReservacionDTO>.Fail(
                         "No se puede realizar Check-out sin un Check-in previo en estado 'EnCurso'.", 400);
                 }
 
-                var pedidosRes = await _uow.TPedidoRestaurante.EjecutarConsultaAsync(q =>
-                    q.Where(p => p.ReservacionId == reserva.Id && p.EstadoPedido != EstadoPedidoConst.Cancelado)
-                     .Select(p => p.Total));
-                decimal totalRestaurante = pedidosRes.Data?.Sum() ?? 0m;
+                var pedidosAbiertosRes = await _uow.TPedidoRestaurante.ContarAsync(p =>
+                    p.ReservacionId == reserva.Id &&
+                    (p.EstadoPedido == EstadoPedidoConst.Recibido ||
+                     p.EstadoPedido == EstadoPedidoConst.EnCocina ||
+                     p.EstadoPedido == EstadoPedidoConst.EnCamino));
 
-                var pagosRes = await _uow.TPago.EjecutarConsultaAsync(q =>
-                    q.Where(p => p.ReservacionId == reserva.Id)
-                     .Select(p => p.Monto));
-                decimal pagadoActual = pagosRes.Data?.Sum() ?? 0m;
+                if (!pedidosAbiertosRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(pedidosAbiertosRes.Error, pedidosAbiertosRes.StatusCode);
+                }
 
-                decimal totalGeneral = reserva.CostoTotal + totalRestaurante + request.AjustesCheckOut;
+                if ((pedidosAbiertosRes.Data ?? 0) > 0)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(
+                        $"No se puede realizar el Check-out: existen {pedidosAbiertosRes.Data} pedido(s) de restaurante abiertos que deben entregarse o cancelarse antes de cerrar la cuenta.",
+                        409);
+                }
+
+                var restRes = await ObtenerTotalRestauranteAsync(reserva.Id);
+                if (!restRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(restRes.Error, restRes.StatusCode);
+                }
+
+                var pagosRes = await ObtenerTotalPagadoAsync(reserva.Id);
+                if (!pagosRes.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(pagosRes.Error, pagosRes.StatusCode);
+                }
+
+                decimal totalRestaurante = restRes.Data;
+                decimal pagadoActual = pagosRes.Data;
+
+                decimal totalGeneral = Math.Round(reserva.CostoTotal + totalRestaurante + ajustes, 2);
+                if (totalGeneral < 0m)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(
+                        "El total general tras los ajustes de check-out no puede ser negativo.", 400);
+                }
+
                 decimal saldoPendiente = Math.Round(totalGeneral - pagadoActual, 2);
 
-                if (request.MontoPagoFinal.HasValue && request.MontoPagoFinal.Value > 0)
+                if (montoPagoFinal.HasValue)
                 {
-                    if (request.MontoPagoFinal.Value > saldoPendiente)
+                    if (montoPagoFinal.Value > saldoPendiente)
                     {
-                        await _uow.RollbackAsync();
+                        await RollbackSeguroAsync();
                         return Result<EstadoCuentaReservacionDTO>.Fail(
-                            $"El pago final ({request.MontoPagoFinal.Value:C2}) excede el saldo pendiente ({saldoPendiente:C2}).", 400);
-                    }
-                    if (string.IsNullOrWhiteSpace(request.MetodoPagoFinal) || !MetodoPagoConst.Todos.Contains(request.MetodoPagoFinal))
-                    {
-                        await _uow.RollbackAsync();
-                        return Result<EstadoCuentaReservacionDTO>.Fail("Método de pago inválido para el cobro de Check-out.", 400);
+                            $"El pago final ({montoPagoFinal.Value:C2}) excede el saldo pendiente ({saldoPendiente:C2}).", 400);
                     }
 
-                    string tipoComp = TipoComprobanteConst.Todos.Contains(request.TipoComprobante)
-                        ? request.TipoComprobante
-                        : TipoComprobanteConst.Factura;
+                    saldoPendiente = Math.Round(saldoPendiente - montoPagoFinal.Value, 2);
+                }
+
+                if (saldoPendiente > 0m)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(
+                        $"Saldo pendiente sin liquidar: {saldoPendiente:C2}. Registre el pago restante exacto para completar el Check-out.", 400);
+                }
+
+                if (saldoPendiente < 0m)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(
+                        $"El ajuste genera un saldo negativo ({saldoPendiente:C2}) respecto a lo ya pagado.", 400);
+                }
+
+                DateTime ahoraUtc = _reloj.UtcNow;
+
+                reserva.AjustesCheckOut = ajustes;
+                reserva.FechaCheckOutReal = ahoraUtc;
+                reserva.Estado = EstadoReservacion.Completada;
+                if (!string.IsNullOrWhiteSpace(request.Observaciones))
+                {
+                    reserva.Observaciones = ValidadorNegocio.AnexarObservacionSegura(
+                        reserva.Observaciones,
+                        $"Check-out: {request.Observaciones.Trim()}",
+                        500);
+                }
+
+                if (request.RowVersion is { Length: > 0 })
+                    _uow.TReservacion.AplicarRowVersionOriginal(reserva, request.RowVersion);
+
+                var updReserva = await _uow.TReservacion.ModificarAsync(reserva);
+                if (!updReserva.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(updReserva.Error, updReserva.StatusCode);
+                }
+
+                if (montoPagoFinal.HasValue)
+                {
+                    var numeroCompRes = await GenerarNumeroComprobanteUnicoAsync(
+                        reserva.Id,
+                        tipoComprobante,
+                        "FIN");
+                    if (!numeroCompRes.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<EstadoCuentaReservacionDTO>.Fail(numeroCompRes.Error, numeroCompRes.StatusCode);
+                    }
 
                     var pagoFinal = new Pago
                     {
                         ReservacionId = reserva.Id,
-                        Monto = request.MontoPagoFinal.Value,
-                        MetodoPago = request.MetodoPagoFinal,
-                        FechaPago = DateTime.UtcNow,
-                        ReferenciaTransaccion = request.ReferenciaPagoFinal?.Trim(),
-                        TipoComprobante = tipoComp,
-                        NumeroComprobante = $"{(tipoComp == TipoComprobanteConst.Factura ? "FAC" : "REC")}-{reserva.Id:D4}-FIN",
+                        Monto = montoPagoFinal.Value,
+                        MetodoPago = metodoPagoFinal!,
+                        FechaPago = ahoraUtc,
+                        ReferenciaTransaccion = string.IsNullOrWhiteSpace(request.ReferenciaPagoFinal)
+                            ? null
+                            : request.ReferenciaPagoFinal.Trim(),
+                        TipoComprobante = tipoComprobante,
+                        NumeroComprobante = numeroCompRes.Data!,
                         Notas = "Liquidación final Check-out"
                     };
 
                     var insPago = await _uow.TPago.InsertarAsync(pagoFinal);
                     if (!insPago.Success)
                     {
-                        await _uow.RollbackAsync();
+                        await RollbackSeguroAsync();
                         return Result<EstadoCuentaReservacionDTO>.Fail(insPago.Error, insPago.StatusCode);
                     }
-
-                    saldoPendiente = Math.Round(saldoPendiente - request.MontoPagoFinal.Value, 2);
                 }
-
-                if (saldoPendiente > 0.01m)
-                {
-                    await _uow.RollbackAsync();
-                    return Result<EstadoCuentaReservacionDTO>.Fail(
-                        $"Saldo pendiente sin liquidar: {saldoPendiente:C2}. Registre el pago restante para completar el Check-out.", 400);
-                }
-
-                reserva.AjustesCheckOut = request.AjustesCheckOut;
-                reserva.FechaCheckOutReal = DateTime.UtcNow;
-                reserva.Estado = EstadoReservacion.Completada;
-                if (!string.IsNullOrWhiteSpace(request.Observaciones))
-                    reserva.Observaciones = string.IsNullOrWhiteSpace(reserva.Observaciones)
-                        ? request.Observaciones.Trim()
-                        : $"{reserva.Observaciones} | Check-out: {request.Observaciones.Trim()}";
 
                 reserva.Habitacion.EstadoOperativo = EstadoHabitacion.EnLimpieza;
+                var updHab = await _uow.THabitacion.ModificarAsync(reserva.Habitacion);
+                if (!updHab.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(updHab.Error, updHab.StatusCode);
+                }
 
-                await _uow.TReservacion.ModificarAsync(reserva);
-                await _uow.THabitacion.ModificarAsync(reserva.Habitacion);
-
-                // Promover a cliente frecuente si completa 3 o más estadías
                 var estadiasCompletadas = await _uow.TReservacion.ContarAsync(r =>
                     r.ClienteId == reserva.ClienteId && r.Estado == EstadoReservacion.Completada);
-                if (estadiasCompletadas.Success && (estadiasCompletadas.Data ?? 0) >= 3 && !reserva.Cliente.EsClienteFrecuente)
+                if (!estadiasCompletadas.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<EstadoCuentaReservacionDTO>.Fail(estadiasCompletadas.Error, estadiasCompletadas.StatusCode);
+                }
+
+                if ((estadiasCompletadas.Data ?? 0) >= 3 && !reserva.Cliente.EsClienteFrecuente)
                 {
                     reserva.Cliente.EsClienteFrecuente = true;
-                    await _uow.TCliente.ModificarAsync(reserva.Cliente);
+                    var updCliente = await _uow.TCliente.ModificarAsync(reserva.Cliente);
+                    if (!updCliente.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<EstadoCuentaReservacionDTO>.Fail(updCliente.Error, updCliente.StatusCode);
+                    }
                 }
 
                 await _uow.CompletarTranAsync();
                 return await ObtenerEstadoCuentaAsync(reserva.Id);
             }
-            catch (Exception ex)
+            catch
             {
-                await _uow.RollbackAsync();
-                return Result<EstadoCuentaReservacionDTO>.Fail(ex.Message, 500);
+                await RollbackSeguroAsync();
+                return Result<EstadoCuentaReservacionDTO>.Fail("Error interno al registrar el Check-out.", 500);
             }
         }
 
@@ -709,7 +1214,11 @@ namespace Hotel.LogicaNegocio.Implementaciones
 
             var pagosRes = await _uow.TPago.EjecutarConsultaAsync(q =>
                 q.Where(p => p.ReservacionId == reservacionId)
-                 .OrderBy(p => p.FechaPago));
+                 .OrderBy(p => p.FechaPago)
+                 .ThenBy(p => p.Id));
+
+            if (!pagosRes.Success)
+                return Result<EstadoCuentaReservacionDTO>.Fail(pagosRes.Error, pagosRes.StatusCode);
 
             var pedidosRes = await _uow.TPedidoRestaurante.EjecutarConsultaAsync(q =>
                 q.Where(p => p.ReservacionId == reservacionId)
@@ -742,11 +1251,20 @@ namespace Hotel.LogicaNegocio.Implementaciones
                      }).ToList()
                  }));
 
-            decimal totalRest = (pedidosRes.Data ?? [])
-                .Where(p => p.EstadoPedido != EstadoPedidoConst.Cancelado)
-                .Sum(p => p.Total);
-            decimal totalPagado = (pagosRes.Data ?? []).Sum(p => p.Monto);
-            decimal totalGeneral = r.CostoTotal + totalRest + r.AjustesCheckOut;
+            if (!pedidosRes.Success)
+                return Result<EstadoCuentaReservacionDTO>.Fail(pedidosRes.Error, pedidosRes.StatusCode);
+
+            var pagosLista = pagosRes.Data!;
+            decimal totalRest = Math.Round(r.TotalConsumosRestaurante, 2);
+            decimal totalPagado = Math.Round(r.TotalPagado, 2);
+            decimal totalGeneral = Math.Round(r.CostoTotal + totalRest + r.AjustesCheckOut, 2);
+
+            string? numeroFacturaFinal = pagosLista
+                .Where(p => p.TipoComprobante == TipoComprobanteConst.Factura && !string.IsNullOrWhiteSpace(p.NumeroComprobante))
+                .LastOrDefault()?.NumeroComprobante;
+
+            if (string.IsNullOrWhiteSpace(numeroFacturaFinal) && r.Estado == EstadoReservacion.Completada)
+                numeroFacturaFinal = $"FAC-{r.Id:D4}-FINAL";
 
             return Result<EstadoCuentaReservacionDTO>.Ok(new EstadoCuentaReservacionDTO
             {
@@ -761,19 +1279,25 @@ namespace Hotel.LogicaNegocio.Implementaciones
                 TotalGeneral = totalGeneral,
                 TotalPagado = totalPagado,
                 SaldoPendiente = Math.Round(totalGeneral - totalPagado, 2),
-                Pagos = _mapper.Map<List<ETPago>>(pagosRes.Data ?? []),
-                Pedidos = pedidosRes.Data ?? []
+                NumeroFacturaFinal = numeroFacturaFinal,
+                Pagos = _mapper.Map<List<ETPago>>(pagosLista),
+                Pedidos = pedidosRes.Data!
             });
         }
 
         public async Task<Result<IEnumerable<MatrizOcupacionHabitacionDTO>>> ObtenerMatrizOcupacionAsync(
-            DateOnly fechaInicio, DateOnly fechaFin)
+            DateOnly fechaInicio,
+            DateOnly fechaFin,
+            bool anonimizarHuespedes = false)
         {
             if (fechaInicio > fechaFin)
-                return Result<IEnumerable<MatrizOcupacionHabitacionDTO>>.Fail("La fecha de inicio debe ser menor o igual a la fecha fin.", 400);
+                return Result<IEnumerable<MatrizOcupacionHabitacionDTO>>.Fail(
+                    "La fecha de inicio debe ser menor o igual a la fecha fin.", 400);
 
-            if (fechaFin.DayNumber - fechaInicio.DayNumber > 31)
-                return Result<IEnumerable<MatrizOcupacionHabitacionDTO>>.Fail("El rango de la matriz no debe superar los 31 días.", 400);
+            int diasRango = (fechaFin.DayNumber - fechaInicio.DayNumber) + 1;
+            if (diasRango > MaxDiasMatriz)
+                return Result<IEnumerable<MatrizOcupacionHabitacionDTO>>.Fail(
+                    $"El rango de la matriz no debe superar los {MaxDiasMatriz} días.", 400);
 
             var habsRes = await _uow.THabitacion.EjecutarConsultaAsync(q =>
                 q.Where(h => h.Activa)
@@ -809,6 +1333,7 @@ namespace Hotel.LogicaNegocio.Implementaciones
             if (!reservasRes.Success)
                 return Result<IEnumerable<MatrizOcupacionHabitacionDTO>>.Fail(reservasRes.Error, reservasRes.StatusCode);
 
+            DateOnly hoy = _reloj.HoyHotel;
             var reservas = reservasRes.Data!;
             var matriz = new List<MatrizOcupacionHabitacionDTO>();
 
@@ -825,17 +1350,21 @@ namespace Hotel.LogicaNegocio.Implementaciones
 
                 for (var d = fechaInicio; d <= fechaFin; d = d.AddDays(1))
                 {
-                    var match = reservas.FirstOrDefault(r =>
-                        r.HabitacionId == h.Id &&
-                        r.FechaInicio <= d &&
-                        r.FechaFin > d);
+                    var match = reservas
+                        .Where(r => r.HabitacionId == h.Id && r.FechaInicio <= d && r.FechaFin > d)
+                        .OrderByDescending(r =>
+                            r.Estado is EstadoReservacion.EnCurso or EstadoReservacion.Completada ? 2 :
+                            r.Estado == EstadoReservacion.Confirmada ? 1 : 0)
+                        .FirstOrDefault();
 
                     string estadoDia;
-                    if (h.EstadoOperativo is EstadoHabitacion.EnMantenimiento or EstadoHabitacion.Bloqueada)
+                    if (match != null && match.Estado is EstadoReservacion.EnCurso or EstadoReservacion.Completada)
+                        estadoDia = EstadoHabitacion.Ocupada;
+                    else if (h.EstadoOperativo is EstadoHabitacion.EnMantenimiento or EstadoHabitacion.Bloqueada)
                         estadoDia = h.EstadoOperativo;
                     else if (match != null)
-                        estadoDia = match.Estado == EstadoReservacion.EnCurso ? EstadoHabitacion.Ocupada : EstadoHabitacion.Reservada;
-                    else if (d == DateOnly.FromDateTime(DateTime.Today) && h.EstadoOperativo == EstadoHabitacion.EnLimpieza)
+                        estadoDia = EstadoHabitacion.Reservada;
+                    else if (d == hoy && h.EstadoOperativo == EstadoHabitacion.EnLimpieza)
                         estadoDia = EstadoHabitacion.EnLimpieza;
                     else
                         estadoDia = EstadoHabitacion.Disponible;
@@ -844,8 +1373,8 @@ namespace Hotel.LogicaNegocio.Implementaciones
                     {
                         Fecha = d,
                         Estado = estadoDia,
-                        CodigoReservacion = match?.Codigo,
-                        HuespedNombre = match?.Cliente
+                        CodigoReservacion = anonimizarHuespedes ? null : match?.Codigo,
+                        HuespedNombre = anonimizarHuespedes ? null : match?.Cliente
                     });
                 }
 
@@ -855,21 +1384,172 @@ namespace Hotel.LogicaNegocio.Implementaciones
             return Result<IEnumerable<MatrizOcupacionHabitacionDTO>>.Ok(matriz);
         }
 
-        private async Task<string> GenerarCodigoUnicoAsync()
+        private string? ValidarRangoYHorizonte(DateOnly fechaInicio, DateOnly fechaFin, bool exigirNoPasado)
         {
-            int anio = DateTime.UtcNow.Year;
+            RangoFechas rango;
+            try
+            {
+                rango = new RangoFechas(fechaInicio, fechaFin);
+            }
+            catch (ArgumentException ex)
+            {
+                return ex.Message;
+            }
+
+            if (rango.Noches > MaxNochesReserva)
+                return $"La estadía no puede superar las {MaxNochesReserva} noches.";
+
+            DateOnly hoy = _reloj.HoyHotel;
+            if (exigirNoPasado && fechaInicio < hoy)
+                return "No se permiten reservaciones con fecha de entrada anterior a hoy.";
+
+            if (fechaInicio > hoy.AddYears(MaxAniosAnticipacion))
+                return $"La fecha de entrada no puede superar los {MaxAniosAnticipacion} años desde la fecha actual.";
+
+            return null;
+        }
+
+        private static string? NormalizarMetodoPago(string? metodo)
+        {
+            if (string.IsNullOrWhiteSpace(metodo))
+                return null;
+
+            return MetodoPagoConst.Todos.FirstOrDefault(m =>
+                m.Equals(metodo.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        private async Task<Result<decimal>> ObtenerTotalPagadoAsync(int reservacionId)
+        {
+            var res = await _uow.TPago.EjecutarPrimeroAsync(q =>
+                q.Where(p => p.ReservacionId == reservacionId)
+                 .GroupBy(_ => 1)
+                 .Select(g => (decimal?)g.Sum(p => p.Monto)));
+
+            if (!res.Success)
+                return Result<decimal>.Fail(res.Error, res.StatusCode);
+
+            return Result<decimal>.Ok(Math.Round(res.Data ?? 0m, 2));
+        }
+
+        private async Task<Result<decimal>> ObtenerTotalRestauranteAsync(int reservacionId)
+        {
+            var res = await _uow.TPedidoRestaurante.EjecutarPrimeroAsync(q =>
+                q.Where(p => p.ReservacionId == reservacionId && p.EstadoPedido != EstadoPedidoConst.Cancelado)
+                 .GroupBy(_ => 1)
+                 .Select(g => (decimal?)g.Sum(p => p.Total)));
+
+            if (!res.Success)
+                return Result<decimal>.Fail(res.Error, res.StatusCode);
+
+            return Result<decimal>.Ok(Math.Round(res.Data ?? 0m, 2));
+        }
+
+        private async Task<Result<bool>> SincronizarEstadoHabitacionReservaAsync(
+            Habitacione habitacion,
+            bool permitirMarcarReservada)
+        {
+            if (habitacion.EstadoOperativo is not (EstadoHabitacion.Disponible or EstadoHabitacion.Reservada))
+                return Result<bool>.Ok(true);
+
+            DateOnly hoy = _reloj.HoyHotel;
+            var confirmadasHoyRes = await _uow.TReservacion.ContarAsync(r =>
+                r.HabitacionId == habitacion.Id &&
+                r.Estado == EstadoReservacion.Confirmada &&
+                r.FechaInicio <= hoy &&
+                r.FechaFin > hoy);
+
+            if (!confirmadasHoyRes.Success)
+                return Result<bool>.Fail(confirmadasHoyRes.Error, confirmadasHoyRes.StatusCode);
+
+            bool tieneConfirmadaHoy = (confirmadasHoyRes.Data ?? 0) > 0;
+
+            if (permitirMarcarReservada && tieneConfirmadaHoy && habitacion.EstadoOperativo == EstadoHabitacion.Disponible)
+            {
+                habitacion.EstadoOperativo = EstadoHabitacion.Reservada;
+                var updRes = await _uow.THabitacion.ModificarAsync(habitacion);
+                if (!updRes.Success)
+                    return Result<bool>.Fail(updRes.Error, updRes.StatusCode);
+            }
+            else if (!tieneConfirmadaHoy && habitacion.EstadoOperativo == EstadoHabitacion.Reservada)
+            {
+                habitacion.EstadoOperativo = EstadoHabitacion.Disponible;
+                var updRes = await _uow.THabitacion.ModificarAsync(habitacion);
+                if (!updRes.Success)
+                    return Result<bool>.Fail(updRes.Error, updRes.StatusCode);
+            }
+
+            return Result<bool>.Ok(true);
+        }
+
+        private async Task<Result<string>> GenerarCodigoUnicoAsync()
+        {
+            int anio = _reloj.HoyHotel.Year;
             var totalRes = await _uow.TReservacion.ContarAsync(_ => true);
+            if (!totalRes.Success)
+                return Result<string>.Fail(totalRes.Error, totalRes.StatusCode);
+
             int seq = (totalRes.Data ?? 0) + 1;
 
             for (int intento = 0; intento < 25; intento++)
             {
                 string candidato = $"RES-{anio}-{(seq + intento):D4}";
                 var existe = await _uow.TReservacion.ContarAsync(r => r.Codigo == candidato);
-                if (existe.Success && (existe.Data ?? 0) == 0)
-                    return candidato;
+                if (!existe.Success)
+                    return Result<string>.Fail(existe.Error, existe.StatusCode);
+
+                if ((existe.Data ?? 0) == 0)
+                    return Result<string>.Ok(candidato);
             }
 
-            return $"RES-{anio}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}";
+            return Result<string>.Ok($"RES-{anio}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}");
+        }
+
+        private async Task<Result<string>> GenerarNumeroComprobanteUnicoAsync(
+            int reservacionId,
+            string tipoComprobante,
+            string sufijoBase)
+        {
+            string prefijo = tipoComprobante == TipoComprobanteConst.Factura ? "FAC" : "REC";
+            string baseNumero = $"{prefijo}-{reservacionId:D4}-{sufijoBase}";
+
+            var existeBase = await _uow.TPago.ContarAsync(p => p.NumeroComprobante == baseNumero);
+            if (!existeBase.Success)
+                return Result<string>.Fail(existeBase.Error, existeBase.StatusCode);
+
+            if ((existeBase.Data ?? 0) == 0)
+                return Result<string>.Ok(baseNumero);
+
+            for (int intento = 2; intento <= 25; intento++)
+            {
+                string candidato = $"{baseNumero}-{intento}";
+                var existe = await _uow.TPago.ContarAsync(p => p.NumeroComprobante == candidato);
+                if (!existe.Success)
+                    return Result<string>.Fail(existe.Error, existe.StatusCode);
+
+                if ((existe.Data ?? 0) == 0)
+                    return Result<string>.Ok(candidato);
+            }
+
+            return Result<string>.Ok($"{baseNumero}-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}");
+        }
+
+        private async Task RollbackSeguroAsync()
+        {
+            try
+            {
+                await _uow.RollbackAsync();
+            }
+            finally
+            {
+                try
+                {
+                    _uow.DiscardChanges();
+                }
+                catch
+                {
+                    // Ignorar si la conexión ya no está disponible tras un error de persistencia
+                }
+            }
         }
     }
 }

@@ -79,6 +79,7 @@ namespace Hotel.Dominio.EntidadesTipadas
         public string? LlavesAsignadas { get; set; }
         public string? Observaciones { get; set; }
         public DateTime FechaCreacion { get; set; }
+        public byte[]? RowVersion { get; set; }
     }
 
     public class ETPago

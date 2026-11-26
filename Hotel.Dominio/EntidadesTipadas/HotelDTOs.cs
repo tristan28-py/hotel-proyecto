@@ -22,6 +22,7 @@ namespace Hotel.Dominio.EntidadesTipadas
         public decimal RecargoTemporada { get; set; }
         public decimal RecargoPersonasExtra { get; set; }
         public decimal DescuentoCliente { get; set; }
+        public decimal PorcentajeIva { get; set; }
         public decimal Impuestos { get; set; }
         public decimal CostoTotal { get; set; }
         public decimal MontoAnticipoRequerido { get; set; }
@@ -44,12 +45,25 @@ namespace Hotel.Dominio.EntidadesTipadas
         public string? ReferenciaPagoAnticipo { get; set; }
     }
 
+    public class ModificarReservacionRequestDTO
+    {
+        public int HabitacionId { get; set; }
+        public DateOnly FechaInicio { get; set; }
+        public DateOnly FechaFin { get; set; }
+        public TimeOnly? HoraLlegadaPactada { get; set; }
+        public int CantidadHuespedes { get; set; }
+        public string? Acompanantes { get; set; }
+        public string? Observaciones { get; set; }
+        public byte[]? RowVersion { get; set; }
+    }
+
     public class CheckInRequestDTO
     {
         public int ReservacionId { get; set; }
         public string? Acompanantes { get; set; }
         public string LlavesAsignadas { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
+        public byte[]? RowVersion { get; set; }
     }
 
     public class CheckOutRequestDTO
@@ -61,6 +75,7 @@ namespace Hotel.Dominio.EntidadesTipadas
         public string? MetodoPagoFinal { get; set; }
         public string? ReferenciaPagoFinal { get; set; }
         public string TipoComprobante { get; set; } = "Factura";
+        public byte[]? RowVersion { get; set; }
     }
 
     public class EstadoCuentaReservacionDTO
@@ -76,6 +91,7 @@ namespace Hotel.Dominio.EntidadesTipadas
         public decimal TotalGeneral { get; set; }
         public decimal TotalPagado { get; set; }
         public decimal SaldoPendiente { get; set; }
+        public string? NumeroFacturaFinal { get; set; }
         public List<ETPago> Pagos { get; set; } = new();
         public List<ETPedidoRestaurante> Pedidos { get; set; } = new();
     }
@@ -89,6 +105,15 @@ namespace Hotel.Dominio.EntidadesTipadas
     public class CrearPedidoRestauranteRequestDTO
     {
         public int ReservacionId { get; set; }
+        public DateTime FechaHoraDeseada { get; set; }
+        public bool EsRoomService { get; set; } = true;
+        public string? NumeroMesa { get; set; }
+        public string? InstruccionesEspeciales { get; set; }
+        public List<CrearPedidoItemDTO> Items { get; set; } = new();
+    }
+
+    public class ModificarPedidoRestauranteRequestDTO
+    {
         public DateTime FechaHoraDeseada { get; set; }
         public bool EsRoomService { get; set; } = true;
         public string? NumeroMesa { get; set; }

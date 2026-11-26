@@ -58,14 +58,17 @@ namespace Hotel.Dominio.InterfazLN
         Task<Result<ETReservacion>> ObtenerPorIdAsync(int id);
         Task<Result<ETReservacion>> ObtenerPorCodigoAsync(string codigo);
         Task<Result<CotizacionResponseDTO>> CotizarAsync(CotizacionRequestDTO request);
-        Task<Result<ETReservacion>> CrearReservacionAsync(CrearReservacionRequestDTO request);
+        Task<Result<ETReservacion>> CrearReservacionAsync(CrearReservacionRequestDTO request, bool permitirEfectivo = true);
         Task<Result<ETReservacion>> ModificarReservacionAsync(int reservacionId, ModificarReservacionRequestDTO request);
         Task<Result<ETReservacion>> ConfirmarReservacionAsync(int reservacionId);
         Task<Result<ETReservacion>> CancelarReservacionAsync(int reservacionId, string? motivo = null);
         Task<Result<ETReservacion>> RegistrarCheckInAsync(CheckInRequestDTO request);
         Task<Result<EstadoCuentaReservacionDTO>> RegistrarCheckOutAsync(CheckOutRequestDTO request);
         Task<Result<EstadoCuentaReservacionDTO>> ObtenerEstadoCuentaAsync(int reservacionId);
-        Task<Result<IEnumerable<MatrizOcupacionHabitacionDTO>>> ObtenerMatrizOcupacionAsync(DateOnly fechaInicio, DateOnly fechaFin);
+        Task<Result<IEnumerable<MatrizOcupacionHabitacionDTO>>> ObtenerMatrizOcupacionAsync(
+            DateOnly fechaInicio,
+            DateOnly fechaFin,
+            bool anonimizarHuespedes = false);
     }
 
     public interface IPagoLN
