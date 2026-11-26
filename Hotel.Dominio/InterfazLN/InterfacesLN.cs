@@ -106,9 +106,17 @@ namespace Hotel.Dominio.InterfazLN
     public interface IReporteLN
     {
         Task<Result<DashboardKpiDTO>> ObtenerDashboardKpisAsync();
+        Task<Result<ReporteOcupacionPeriodoDTO>> ObtenerOcupacionPeriodoAsync(DateOnly fechaInicio, DateOnly fechaFin);
         Task<Result<IEnumerable<ResumenMensualOcupacionDTO>>> ObtenerResumenMensualAsync(int anio);
         Task<Result<ReporteIngresosDTO>> ObtenerReporteIngresosAsync(DateOnly fechaInicio, DateOnly fechaFin);
-        Task<Result<IEnumerable<PlatilloMasSolicitadoDTO>>> ObtenerPlatillosMasSolicitadosAsync(int top = 10);
+        Task<Result<IEnumerable<PlatilloMasSolicitadoDTO>>> ObtenerPlatillosMasSolicitadosAsync(
+            int top = 10,
+            DateOnly? fechaInicio = null,
+            DateOnly? fechaFin = null);
+        Task<Result<ContextoOperativoDTO>> ObtenerContextoOperativoAsync(
+            string rol,
+            int? clienteId,
+            IEnumerable<EventoOperativoDTO> eventosRecientes);
     }
 
     public interface IAuthLN

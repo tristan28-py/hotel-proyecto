@@ -146,11 +146,97 @@ namespace Hotel.Dominio.EntidadesTipadas
         public int HabitacionesReservadas { get; set; }
         public int HabitacionesEnLimpieza { get; set; }
         public int HabitacionesEnMantenimiento { get; set; }
+        public int HabitacionesBloqueadas { get; set; }
+        public int HabitacionesInactivas { get; set; }
         public decimal PorcentajeOcupacion { get; set; }
         public int LlegadasPendientesHoy { get; set; }
         public int SalidasProgramadasHoy { get; set; }
         public decimal IngresosDelMes { get; set; }
         public int PedidosActivosCocina { get; set; }
+    }
+
+    public class OcupacionDiaResumenDTO
+    {
+        public DateOnly Fecha { get; set; }
+        public int Ocupadas { get; set; }
+        public int Reservadas { get; set; }
+        public int Disponibles { get; set; }
+        public int FueraDeServicio { get; set; }
+    }
+
+    public class OcupacionHabitacionResumenDTO
+    {
+        public int HabitacionId { get; set; }
+        public string Numero { get; set; } = string.Empty;
+        public int Piso { get; set; }
+        public string TipoHabitacion { get; set; } = string.Empty;
+        public string EstadoOperativoActual { get; set; } = string.Empty;
+        public bool Activa { get; set; }
+        public int NochesOcupadas { get; set; }
+        public int NochesReservadas { get; set; }
+        public int NochesDisponibles { get; set; }
+        public int NochesFueraDeServicio { get; set; }
+        public decimal PorcentajeOcupacion { get; set; }
+    }
+
+    public class ReporteOcupacionPeriodoDTO
+    {
+        public DateOnly FechaInicio { get; set; }
+        public DateOnly FechaFin { get; set; }
+        public int DiasPeriodo { get; set; }
+        public int TotalHabitaciones { get; set; }
+        public int HabitacionesActivas { get; set; }
+        public int HabitacionesFueraDeServicio { get; set; }
+        public int HabitacionesOperativas { get; set; }
+        public int NochesOcupadas { get; set; }
+        public int NochesReservadas { get; set; }
+        public int NochesLibres { get; set; }
+        public int NochesFueraDeServicio { get; set; }
+        public int NochesDisponiblesTotales { get; set; }
+        public decimal PorcentajeOcupacionPeriodo { get; set; }
+        public decimal PorcentajeCompromisoPeriodo { get; set; }
+        public List<OcupacionDiaResumenDTO> ResumenPorDia { get; set; } = new();
+        public List<OcupacionHabitacionResumenDTO> DetallePorHabitacion { get; set; } = new();
+    }
+
+    public class EventoOperativoDTO
+    {
+        public string Id { get; set; } = Guid.NewGuid().ToString("N");
+        public string Evento { get; set; } = string.Empty;
+        public string Modulo { get; set; } = string.Empty;
+        public string Accion { get; set; } = string.Empty;
+        public int? EntidadId { get; set; }
+        public int? ClienteId { get; set; }
+        public string Resumen { get; set; } = string.Empty;
+        public string? Usuario { get; set; }
+        public string? Rol { get; set; }
+        public DateTime FechaUtc { get; set; }
+        public object? Datos { get; set; }
+    }
+
+    public class AlertaOperativaDTO
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public string Severidad { get; set; } = "Info";
+        public string Titulo { get; set; } = string.Empty;
+        public string Mensaje { get; set; } = string.Empty;
+        public int Cantidad { get; set; }
+        public string? Modulo { get; set; }
+    }
+
+    public class ContextoOperativoDTO
+    {
+        public DateTime GeneradoUtc { get; set; }
+        public DateOnly FechaHotel { get; set; }
+        public string Rol { get; set; } = string.Empty;
+        public int? ClienteId { get; set; }
+        public DashboardKpiDTO? Kpis { get; set; }
+        public List<AlertaOperativaDTO> Alertas { get; set; } = new();
+        public List<ETReservacion> ReservacionesCliente { get; set; } = new();
+        public List<ETPedidoRestaurante> PedidosActivosCliente { get; set; } = new();
+        public decimal SaldoPendienteCliente { get; set; }
+        public List<EventoOperativoDTO> EventosRecientes { get; set; } = new();
+        public List<string> AccionesSugeridas { get; set; } = new();
     }
 
     public class MatrizOcupacionDiaDTO
