@@ -53,13 +53,21 @@ namespace Hotel.Tests.Infraestructura
             OpcionesHotel? opciones = null)
         {
             var fixture = new HotelTestFixture(fechaUtcInicial, opciones);
-            await fixture.EnsureCreatedAsync();
-            if (conDatosBase)
+            try
             {
-                await fixture.SeedBaseAsync();
-            }
+                await fixture.EnsureCreatedAsync();
+                if (conDatosBase)
+                {
+                    await fixture.SeedBaseAsync();
+                }
 
-            return fixture;
+                return fixture;
+            }
+            catch
+            {
+                await fixture.DisposeAsync();
+                throw;
+            }
         }
 
         public async Task EnsureCreatedAsync()
