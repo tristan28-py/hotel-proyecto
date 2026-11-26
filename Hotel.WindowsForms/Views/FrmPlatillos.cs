@@ -13,10 +13,16 @@ namespace Hotel.WindowsForms.Views
             InitializeComponent();
             Helpers.UiTheme.ConfigurarColumnas(dgvPlatillos,
                 ("Nombre", "Platillo", 32, 150, null),
-                ("CategoriaNombre", "Categoria", 22, 110, null),
+                ("CategoriaNombre", "Categoría", 22, 110, null),
                 ("Precio", "Precio", 16, 80, "C2"),
                 ("TiempoPreparacionMinutos", "Prep. (min)", 15, 75, null),
                 ("Disponible", "Disponible", 15, 75, null));
+
+            Helpers.UiTheme.AplicarEstiloFormulario(this);
+            Helpers.UiTheme.EstilizarBotonSecundario(btnAddCat);
+            Helpers.UiTheme.EstilizarBotonSecundario(btnNuevo);
+            Helpers.UiTheme.EstilizarBotonPrimario(btnGuardar);
+            Helpers.UiTheme.EstilizarBotonPeligro(btnDesactivar);
         }
 
         public FrmPlatillos(HotelAppContext app) : this()

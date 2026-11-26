@@ -108,10 +108,13 @@ namespace Hotel.WindowsForms.Helpers
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("SISTEMA DE GESTIÓN HOTELERA - REPORTE EJECUTIVO")
-                            .FontSize(15).Bold().FontColor(Colors.Blue.Darken3);
-                        col.Item().Text($"Generado: {DateTime.Now:dd/MM/yyyy HH:mm}")
-                            .FontSize(9).FontColor(Colors.Grey.Darken1);
+                        col.Item().Text("Hotel Costa Dorada")
+                            .FontSize(17).Bold().FontColor("#1F352E");
+                        col.Item().Text("Reporte operativo y financiero · Guanacaste, Costa Rica")
+                            .FontSize(9.5f).FontColor("#6D675E");
+                        col.Item().PaddingTop(4).LineHorizontal(1).LineColor("#E4DFD6");
+                        col.Item().PaddingTop(4).Text($"Emitido el {DateTime.Now:dd/MM/yyyy HH:mm}")
+                            .FontSize(8.5f).FontColor("#6D675E");
                     });
 
                     page.Content().PaddingVertical(12).Column(col =>
@@ -201,9 +204,14 @@ namespace Hotel.WindowsForms.Helpers
 
                     page.Header().Column(col =>
                     {
-                        col.Item().Text("COMPROBANTE / FACTURA DE ESTADÍA").FontSize(16).Bold().FontColor(Colors.Blue.Darken3);
-                        col.Item().Text($"Reserva: {cuenta.Codigo} | Habitación: {cuenta.HabitacionNumero} | Huésped: {cuenta.ClienteNombre}");
-                        col.Item().Text($"Fecha de emisión: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(9).FontColor(Colors.Grey.Darken1);
+                        col.Item().Text("Hotel Costa Dorada")
+                            .FontSize(17).Bold().FontColor("#1F352E");
+                        col.Item().Text("Comprobante de estadía · Guanacaste, Costa Rica")
+                            .FontSize(9.5f).FontColor("#6D675E");
+                        col.Item().PaddingTop(4).LineHorizontal(1).LineColor("#E4DFD6");
+                        col.Item().PaddingTop(6).Text($"Reserva {cuenta.Codigo} · Habitación {cuenta.HabitacionNumero} · Huésped: {cuenta.ClienteNombre}")
+                            .FontSize(10).FontColor("#23211E");
+                        col.Item().Text($"Fecha de emisión: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8.5f).FontColor("#6D675E");
                     });
 
                     page.Content().PaddingVertical(15).Column(col =>

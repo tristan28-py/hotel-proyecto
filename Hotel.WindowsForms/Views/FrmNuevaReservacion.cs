@@ -34,6 +34,12 @@ namespace Hotel.WindowsForms.Views
 
             UiTheme.EstilizarGrid(dgvMatriz);
             dgvMatriz.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
+
+            UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.EstilizarBotonPrimario(btnBuscarDisp);
+            UiTheme.EstilizarBotonPrimario(btnCrearReserva);
+            UiTheme.EstilizarBotonSecundario(btnRefrescarCli);
+            UiTheme.EstilizarBotonSecundario(btnCargarMatriz);
         }
 
         public FrmNuevaReservacion(HotelAppContext app) : this()
@@ -276,9 +282,13 @@ namespace Hotel.WindowsForms.Views
                     {
                         var dia = fila.Dias[i];
                         var cell = row.Cells[i + 2];
-                        cell.Value = dia.CodigoReservacion ?? dia.Estado;
-                        cell.Style.BackColor = UiTheme.ColorEstadoHabitacion(dia.Estado);
-                        cell.Style.ForeColor = Color.White;
+                        var (bg, fg, _) = UiTheme.ColoresEstado(dia.Estado);
+                        cell.Value = dia.CodigoReservacion ?? UiTheme.EtiquetaEstadoLegible(dia.Estado);
+                        cell.Style.BackColor = bg;
+                        cell.Style.ForeColor = fg;
+                        cell.Style.SelectionBackColor = bg;
+                        cell.Style.SelectionForeColor = fg;
+                        cell.Style.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
                     }
                 }
             }

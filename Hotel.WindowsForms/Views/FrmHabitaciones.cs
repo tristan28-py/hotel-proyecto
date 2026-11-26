@@ -17,10 +17,40 @@ namespace Hotel.WindowsForms.Views
             UiTheme.ConfigurarColumnas(dgvHabitaciones,
                 ("Numero", "Hab.", 12, 65, null),
                 ("Piso", "Piso", 10, 55, null),
-                ("TipoHabitacionNombre", "Tipo de Habitacion", 28, 140, null),
+                ("TipoHabitacionNombre", "Tipo de habitación", 28, 140, null),
                 ("EstadoOperativo", "Estado", 22, 115, null),
-                ("PrecioBasePorNoche", "Tarifa / Noche", 18, 100, "C2"),
+                ("PrecioBasePorNoche", "Tarifa / noche", 18, 100, "C2"),
                 ("Activa", "Activa", 10, 60, null));
+
+            UiTheme.AplicarEstiloFormulario(this);
+            lblTitulo.Text = "Habitaciones";
+            lblTitulo.Font = new Font("Georgia", 15.5f);
+            tabMapa.Text = "Mapa visual";
+            tabListado.Text = "Listado detallado";
+            lblSeleccion.Text = "Nueva habitación";
+            lblSeleccion.Font = new Font("Georgia", 11.5f);
+            lblNumero.Text = "Número:";
+            chkActiva.Text = "Habitación activa";
+            EstilizarLeyenda(lblLegDisponible, "Disponible");
+            EstilizarLeyenda(lblLegOcupada, "Ocupada");
+            EstilizarLeyenda(lblLegLimpieza, "EnLimpieza");
+            EstilizarLeyenda(lblLegReservada, "Reservada");
+            EstilizarLeyenda(lblLegMantenimiento, "EnMantenimiento");
+            UiTheme.EstilizarBotonSecundario(btnActualizar);
+            UiTheme.EstilizarBotonSecundario(btnNuevo);
+            UiTheme.EstilizarBotonPrimario(btnGuardar);
+            UiTheme.EstilizarBotonSecundario(btnEstadoRapido);
+            UiTheme.EstilizarBotonPeligro(btnDesactivar);
+        }
+
+        private static void EstilizarLeyenda(Label lbl, string estado)
+        {
+            var (fondo, texto, _) = UiTheme.ColoresEstado(estado);
+            lbl.BackColor = fondo;
+            lbl.ForeColor = texto;
+            lbl.Text = UiTheme.EtiquetaEstadoLegible(estado);
+            lbl.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+            lbl.Padding = new Padding(10, 4, 10, 4);
         }
 
         public FrmHabitaciones(HotelAppContext app) : this()
@@ -107,72 +137,102 @@ namespace Hotel.WindowsForms.Views
             flpMapa.Controls.Clear();
             foreach (var h in res.Data)
             {
-                Color acento = h.Activa ? UiTheme.ColorEstadoHabitacion(h.EstadoOperativo) : Color.DarkGray;
+                var (badgeBg, badgeFg, badgeDot) = h.Activa
+                    ? UiTheme.ColoresEstado(h.EstadoOperativo)
+                    : (UiTheme.SuperficieLino, UiTheme.TextoSuave, UiTheme.TextoSuave);
+                Image fotoHab = ImagenPlatilloHelper.ObtenerFotoSuite(
+                    h.TipoHabitacionNombre, h.Numero, h.TieneVistaMar, h.TieneJacuzzi);
 
                 var card = new Panel
                 {
-                    Width = 212,
-                    Height = 152,
+                    Width = 220,
+                    Height = 196,
                     Margin = new Padding(8),
                     BackColor = Color.White,
-                    BorderStyle = BorderStyle.FixedSingle,
                     Cursor = Cursors.Hand
                 };
+                UiTheme.EstilizarPanelTarjeta(card, h.Id == _idSeleccionado);
 
-                var barra = new Panel { Dock = DockStyle.Top, Height = 7, BackColor = acento };
-                var lblEstadoBadge = new Label
+                var pnlHeaderFoto = new Panel
                 {
-                    Text = h.EstadoOperativo.ToUpperInvariant(),
-                    BackColor = acento,
-                    ForeColor = Color.White,
-                    Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
-                    Location = new Point(12, 14),
-                    AutoSize = true,
-                    Padding = new Padding(8, 2, 8, 2)
+                    Location = new Point(1, 1),
+                    Size = new Size(218, 76),
+                    BackColor = UiTheme.SuperficieLino,
+                    Cursor = Cursors.Hand
                 };
+                UiTheme.HabilitarDoubleBuffer(pnlHeaderFoto);
+                pnlHeaderFoto.Paint += (_, pe) =>
+                {
+                    var g = pe.Graphics;
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                    UiTheme.DibujarImagenCover(g, fotoHab, new Rectangle(0, 0, pnlHeaderFoto.Width, pnlHeaderFoto.Height), radioSuperior: 9f);
+
+                    string estadoTxt = h.Activa ? UiTheme.EtiquetaEstadoLegible(h.EstadoOperativo) : "Inactiva";
+                    using var fB = new Font("Segoe UI", 7.75f, FontStyle.Bold);
+                    var sz = TextRenderer.MeasureText(estadoTxt, fB);
+                    var pill = new RectangleF(10, 10, sz.Width + 22, 22);
+                    using var pPath = UiTheme.CrearRutaRedondeada(pill, 11f);
+                    using var pBg = new SolidBrush(Color.FromArgb(242, badgeBg));
+                    g.FillPath(pBg, pPath);
+                    using var dotB = new SolidBrush(badgeDot);
+                    g.FillEllipse(dotB, pill.X + 8, pill.Y + 8, 6, 6);
+                    TextRenderer.DrawText(g, estadoTxt, fB, new Rectangle((int)pill.X + 16, (int)pill.Y, (int)pill.Width - 18, (int)pill.Height),
+                        badgeFg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                };
+
                 var lblNum = new Label
                 {
-                    Text = $"Hab. {h.Numero}",
-                    Font = new Font("Georgia", 13f, FontStyle.Bold),
-                    ForeColor = UiTheme.SidebarFondo,
-                    Location = new Point(12, 42),
-                    Size = new Size(186, 26),
+                    Text = $"Habitación {h.Numero}",
+                    Font = new Font("Georgia", 12f),
+                    ForeColor = UiTheme.TextoOscuro,
+                    Location = new Point(14, 86),
+                    Size = new Size(192, 24),
                     AutoEllipsis = true
                 };
                 var lblTipo = new Label
                 {
-                    Text = $"{h.TipoHabitacionNombre} - Piso {h.Piso}",
+                    Text = $"{h.TipoHabitacionNombre} · Piso {h.Piso}",
                     Font = new Font("Segoe UI", 8.5f),
                     ForeColor = UiTheme.TextoSuave,
-                    Location = new Point(12, 70),
-                    Size = new Size(186, 20),
+                    Location = new Point(14, 112),
+                    Size = new Size(192, 20),
                     AutoEllipsis = true
                 };
                 var lblTarifa = new Label
                 {
                     Text = $"{h.PrecioBasePorNoche:C2} / noche",
-                    Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                    ForeColor = UiTheme.DoradoHotel,
-                    Location = new Point(12, 94),
-                    Size = new Size(186, 22)
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                    ForeColor = UiTheme.TextoOscuro,
+                    Location = new Point(14, 138),
+                    Size = new Size(192, 22)
                 };
                 var extras = new List<string>();
-                if (h.TieneVistaMar) extras.Add("Vista Mar");
+                if (h.TieneVistaMar) extras.Add("Vista al mar");
                 if (h.TieneJacuzzi) extras.Add("Jacuzzi");
                 if (h.TieneFrigobar) extras.Add("Frigobar");
                 var lblExtras = new Label
                 {
-                    Text = extras.Count > 0 ? string.Join(" | ", extras) : "Estandar",
-                    Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                    ForeColor = Color.FromArgb(21, 128, 61),
-                    Location = new Point(12, 120),
-                    Size = new Size(186, 20),
+                    Text = extras.Count > 0 ? string.Join(" · ", extras) : "Estándar",
+                    Font = new Font("Segoe UI", 8f),
+                    ForeColor = UiTheme.TextoSuave,
+                    Location = new Point(14, 164),
+                    Size = new Size(192, 20),
                     AutoEllipsis = true
                 };
 
-                EventHandler onSelect = (_, _) => CargarEnFormulario(h);
+                EventHandler onSelect = (_, _) =>
+                {
+                    CargarEnFormulario(h);
+                    foreach (Control c in flpMapa.Controls)
+                    {
+                        if (c is Panel p)
+                            UiTheme.EstilizarPanelTarjeta(p, p == card);
+                    }
+                };
                 card.Click += onSelect;
-                foreach (Control child in new Control[] { barra, lblEstadoBadge, lblNum, lblTipo, lblTarifa, lblExtras })
+                foreach (Control child in new Control[] { pnlHeaderFoto, lblNum, lblTipo, lblTarifa, lblExtras })
                 {
                     child.Click += onSelect;
                     card.Controls.Add(child);

@@ -195,6 +195,17 @@ namespace Hotel.WindowsForms.Models
         public string? ReferenciaPagoAnticipo { get; set; }
     }
 
+    public class ModificarReservacionRequestModel
+    {
+        public int HabitacionId { get; set; }
+        public DateOnly FechaInicio { get; set; }
+        public DateOnly FechaFin { get; set; }
+        public TimeOnly? HoraLlegadaPactada { get; set; }
+        public int CantidadHuespedes { get; set; }
+        public string? Acompanantes { get; set; }
+        public string? Observaciones { get; set; }
+    }
+
     public class CheckInRequestModel
     {
         public int ReservacionId { get; set; }
@@ -240,6 +251,15 @@ namespace Hotel.WindowsForms.Models
     public class CrearPedidoRequestModel
     {
         public int ReservacionId { get; set; }
+        public DateTime FechaHoraDeseada { get; set; }
+        public bool EsRoomService { get; set; } = true;
+        public string? NumeroMesa { get; set; }
+        public string? InstruccionesEspeciales { get; set; }
+        public List<CrearPedidoItemModel> Items { get; set; } = new();
+    }
+
+    public class ModificarPedidoRequestModel
+    {
         public DateTime FechaHoraDeseada { get; set; }
         public bool EsRoomService { get; set; } = true;
         public string? NumeroMesa { get; set; }

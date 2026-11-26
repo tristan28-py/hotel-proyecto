@@ -137,6 +137,9 @@ namespace Hotel.WindowsForms.Controllers
         public Task<Result<ReservacionModel>> CrearAsync(CrearReservacionRequestModel req) =>
             _api.PostAsync<ReservacionModel>("api/reservaciones", req);
 
+        public Task<Result<ReservacionModel>> ModificarAsync(int id, ModificarReservacionRequestModel req) =>
+            _api.PutAsync<ReservacionModel>($"api/reservaciones/{id}", req);
+
         public Task<Result<ReservacionModel>> ConfirmarAsync(int id) =>
             _api.PostAsync<ReservacionModel>($"api/reservaciones/{id}/confirmar");
 
@@ -199,6 +202,9 @@ namespace Hotel.WindowsForms.Controllers
 
         public Task<Result<PedidoRestauranteModel>> CrearPedidoAsync(CrearPedidoRequestModel req) =>
             _api.PostAsync<PedidoRestauranteModel>("api/restaurante/pedidos", req);
+
+        public Task<Result<PedidoRestauranteModel>> ModificarPedidoAsync(int id, ModificarPedidoRequestModel req) =>
+            _api.PutAsync<PedidoRestauranteModel>($"api/restaurante/pedidos/{id}", req);
 
         public Task<Result<PedidoRestauranteModel>> CambiarEstadoPedidoAsync(int id, string estado) =>
             _api.PatchAsync<PedidoRestauranteModel>($"api/restaurante/pedidos/{id}/estado?estado={Uri.EscapeDataString(estado)}");

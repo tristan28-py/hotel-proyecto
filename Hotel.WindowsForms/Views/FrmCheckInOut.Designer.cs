@@ -44,6 +44,7 @@ namespace Hotel.WindowsForms.Views
             lblMetodo = new Label();
             lblMonto = new Label();
             grpCheckIn = new GroupBox();
+            btnEditarReserva = new Button();
             btnCancelar = new Button();
             btnCheckIn = new Button();
             btnConfirmar = new Button();
@@ -198,7 +199,7 @@ namespace Hotel.WindowsForms.Views
             grpCheckOut.Controls.Add(lblObsOut);
             grpCheckOut.Controls.Add(lblComp);
             grpCheckOut.Controls.Add(lblAjustes);
-            grpCheckOut.Location = new Point(12, 404);
+            grpCheckOut.Location = new Point(12, 438);
             grpCheckOut.Name = "grpCheckOut";
             grpCheckOut.Size = new Size(358, 146);
             grpCheckOut.TabIndex = 3;
@@ -284,7 +285,7 @@ namespace Hotel.WindowsForms.Views
             grpPago.Controls.Add(lblRef);
             grpPago.Controls.Add(lblMetodo);
             grpPago.Controls.Add(lblMonto);
-            grpPago.Location = new Point(12, 250);
+            grpPago.Location = new Point(12, 284);
             grpPago.Name = "grpPago";
             grpPago.Size = new Size(358, 146);
             grpPago.TabIndex = 2;
@@ -362,6 +363,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // grpCheckIn
             // 
+            grpCheckIn.Controls.Add(btnEditarReserva);
             grpCheckIn.Controls.Add(btnCancelar);
             grpCheckIn.Controls.Add(btnCheckIn);
             grpCheckIn.Controls.Add(btnConfirmar);
@@ -369,10 +371,25 @@ namespace Hotel.WindowsForms.Views
             grpCheckIn.Controls.Add(txtLlaves);
             grpCheckIn.Location = new Point(12, 128);
             grpCheckIn.Name = "grpCheckIn";
-            grpCheckIn.Size = new Size(358, 114);
+            grpCheckIn.Size = new Size(358, 148);
             grpCheckIn.TabIndex = 1;
             grpCheckIn.TabStop = false;
             grpCheckIn.Text = "1. Check-in y Estado de Reserva";
+            // 
+            // btnEditarReserva
+            // 
+            btnEditarReserva.BackColor = Color.FromArgb(200, 157, 84);
+            btnEditarReserva.FlatAppearance.BorderSize = 0;
+            btnEditarReserva.FlatStyle = FlatStyle.Flat;
+            btnEditarReserva.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            btnEditarReserva.ForeColor = Color.White;
+            btnEditarReserva.Location = new Point(10, 110);
+            btnEditarReserva.Name = "btnEditarReserva";
+            btnEditarReserva.Size = new Size(336, 28);
+            btnEditarReserva.TabIndex = 5;
+            btnEditarReserva.Text = "Editar Reserva (Fechas / Habitacion / Huespedes)";
+            btnEditarReserva.UseVisualStyleBackColor = false;
+            btnEditarReserva.Click += btnEditarReserva_Click;
             // 
             // btnCancelar
             // 
@@ -507,6 +524,7 @@ namespace Hotel.WindowsForms.Views
         private Label lblMetodo;
         private Label lblMonto;
         private GroupBox grpCheckIn;
+        private Button btnEditarReserva;
         private Button btnCancelar;
         private Button btnCheckIn;
         private Button btnConfirmar;

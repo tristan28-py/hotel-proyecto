@@ -35,6 +35,7 @@ namespace Hotel.WindowsForms.Views
             pnlComandas = new Panel();
             dgvComandas = new DataGridView();
             btnCancelarCmd = new Button();
+            btnEditarCmd = new Button();
             btnEntregado = new Button();
             btnCamino = new Button();
             btnCocina = new Button();
@@ -131,9 +132,9 @@ namespace Hotel.WindowsForms.Views
             btnLimpiarCarrito.FlatStyle = FlatStyle.Flat;
             btnLimpiarCarrito.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             btnLimpiarCarrito.ForeColor = Color.White;
-            btnLimpiarCarrito.Location = new Point(156, 294);
+            btnLimpiarCarrito.Location = new Point(130, 294);
             btnLimpiarCarrito.Name = "btnLimpiarCarrito";
-            btnLimpiarCarrito.Size = new Size(78, 34);
+            btnLimpiarCarrito.Size = new Size(104, 34);
             btnLimpiarCarrito.TabIndex = 8;
             btnLimpiarCarrito.Text = "Vaciar";
             btnLimpiarCarrito.UseVisualStyleBackColor = false;
@@ -162,6 +163,7 @@ namespace Hotel.WindowsForms.Views
             dgvCarrito.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvCarrito.Size = new Size(402, 130);
             dgvCarrito.TabIndex = 6;
+            dgvCarrito.CellDoubleClick += dgvCarrito_CellDoubleClick;
             // 
             // txtInstrucciones
             // 
@@ -229,6 +231,7 @@ namespace Hotel.WindowsForms.Views
             pnlComandas.BorderStyle = BorderStyle.FixedSingle;
             pnlComandas.Controls.Add(dgvComandas);
             pnlComandas.Controls.Add(btnCancelarCmd);
+            pnlComandas.Controls.Add(btnEditarCmd);
             pnlComandas.Controls.Add(btnEntregado);
             pnlComandas.Controls.Add(btnCamino);
             pnlComandas.Controls.Add(btnCocina);
@@ -252,7 +255,7 @@ namespace Hotel.WindowsForms.Views
             dgvComandas.ReadOnly = true;
             dgvComandas.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvComandas.Size = new Size(406, 184);
-            dgvComandas.TabIndex = 5;
+            dgvComandas.TabIndex = 6;
             // 
             // btnCancelarCmd
             // 
@@ -261,13 +264,28 @@ namespace Hotel.WindowsForms.Views
             btnCancelarCmd.FlatStyle = FlatStyle.Flat;
             btnCancelarCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnCancelarCmd.ForeColor = Color.White;
-            btnCancelarCmd.Location = new Point(332, 32);
+            btnCancelarCmd.Location = new Point(336, 32);
             btnCancelarCmd.Name = "btnCancelarCmd";
-            btnCancelarCmd.Size = new Size(84, 28);
-            btnCancelarCmd.TabIndex = 4;
+            btnCancelarCmd.Size = new Size(80, 28);
+            btnCancelarCmd.TabIndex = 5;
             btnCancelarCmd.Text = "Cancelar";
             btnCancelarCmd.UseVisualStyleBackColor = false;
             btnCancelarCmd.Click += btnCancelarCmd_Click;
+            // 
+            // btnEditarCmd
+            // 
+            btnEditarCmd.BackColor = Color.FromArgb(200, 157, 84);
+            btnEditarCmd.FlatAppearance.BorderSize = 0;
+            btnEditarCmd.FlatStyle = FlatStyle.Flat;
+            btnEditarCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            btnEditarCmd.ForeColor = Color.White;
+            btnEditarCmd.Location = new Point(256, 32);
+            btnEditarCmd.Name = "btnEditarCmd";
+            btnEditarCmd.Size = new Size(76, 28);
+            btnEditarCmd.TabIndex = 4;
+            btnEditarCmd.Text = "Editar";
+            btnEditarCmd.UseVisualStyleBackColor = false;
+            btnEditarCmd.Click += btnEditarCmd_Click;
             // 
             // btnEntregado
             // 
@@ -276,9 +294,9 @@ namespace Hotel.WindowsForms.Views
             btnEntregado.FlatStyle = FlatStyle.Flat;
             btnEntregado.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnEntregado.ForeColor = Color.White;
-            btnEntregado.Location = new Point(222, 32);
+            btnEntregado.Location = new Point(172, 32);
             btnEntregado.Name = "btnEntregado";
-            btnEntregado.Size = new Size(102, 28);
+            btnEntregado.Size = new Size(80, 28);
             btnEntregado.TabIndex = 3;
             btnEntregado.Text = "Entregado";
             btnEntregado.UseVisualStyleBackColor = false;
@@ -291,9 +309,9 @@ namespace Hotel.WindowsForms.Views
             btnCamino.FlatStyle = FlatStyle.Flat;
             btnCamino.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnCamino.ForeColor = Color.White;
-            btnCamino.Location = new Point(116, 32);
+            btnCamino.Location = new Point(90, 32);
             btnCamino.Name = "btnCamino";
-            btnCamino.Size = new Size(98, 28);
+            btnCamino.Size = new Size(78, 28);
             btnCamino.TabIndex = 2;
             btnCamino.Text = "EnCamino";
             btnCamino.UseVisualStyleBackColor = false;
@@ -308,7 +326,7 @@ namespace Hotel.WindowsForms.Views
             btnCocina.ForeColor = Color.Black;
             btnCocina.Location = new Point(10, 32);
             btnCocina.Name = "btnCocina";
-            btnCocina.Size = new Size(98, 28);
+            btnCocina.Size = new Size(76, 28);
             btnCocina.TabIndex = 1;
             btnCocina.Text = "EnCocina";
             btnCocina.UseVisualStyleBackColor = false;
@@ -369,6 +387,7 @@ namespace Hotel.WindowsForms.Views
         private Panel pnlComandas;
         private DataGridView dgvComandas;
         private Button btnCancelarCmd;
+        private Button btnEditarCmd;
         private Button btnEntregado;
         private Button btnCamino;
         private Button btnCocina;

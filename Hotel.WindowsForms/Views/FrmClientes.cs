@@ -12,6 +12,8 @@ namespace Hotel.WindowsForms.Views
         {
             InitializeComponent();
             cboTipoDoc.SelectedIndex = 0;
+            dtpFechaNacimiento.Value = DateTime.Today.AddYears(-25);
+            dtpFechaNacimiento.Checked = false;
             Helpers.UiTheme.ConfigurarColumnas(dgvClientes,
                 ("TipoDocumento", "Tipo", 12, 70, null),
                 ("NumeroDocumento", "Documento", 18, 100, null),
@@ -20,12 +22,19 @@ namespace Hotel.WindowsForms.Views
                 ("Telefono", "Telefono", 16, 95, null),
                 ("EsClienteFrecuente", "VIP", 14, 55, null));
             Helpers.UiTheme.ConfigurarColumnas(dgvHistorial,
-                ("Codigo", "Codigo", 20, 105, null),
+                ("Codigo", "Código", 20, 105, null),
                 ("HabitacionNumero", "Hab.", 12, 60, null),
                 ("FechaInicio", "Entrada", 18, 90, "dd/MM/yyyy"),
                 ("FechaFin", "Salida", 18, 90, "dd/MM/yyyy"),
                 ("Estado", "Estado", 16, 90, null),
                 ("CostoTotal", "Total", 16, 85, "C2"));
+
+            Helpers.UiTheme.AplicarEstiloFormulario(this);
+            lblTituloForm.Font = new Font("Georgia", 12f);
+            lblResumenHist.Text = "Historial de estadías del huésped";
+            Helpers.UiTheme.EstilizarBotonSecundario(btnBuscar);
+            Helpers.UiTheme.EstilizarBotonSecundario(btnNuevo);
+            Helpers.UiTheme.EstilizarBotonPrimario(btnGuardar);
         }
 
         public FrmClientes(HotelAppContext app) : this()
@@ -95,6 +104,16 @@ namespace Hotel.WindowsForms.Views
             txtTelefono.Text = c.Telefono;
             txtTelEmergencia.Text = c.TelefonoEmergencia ?? string.Empty;
             txtDireccion.Text = c.Direccion ?? string.Empty;
+            if (c.FechaNacimiento.HasValue)
+            {
+                dtpFechaNacimiento.Value = c.FechaNacimiento.Value.ToDateTime(TimeOnly.MinValue);
+                dtpFechaNacimiento.Checked = true;
+            }
+            else
+            {
+                dtpFechaNacimiento.Value = DateTime.Today.AddYears(-25);
+                dtpFechaNacimiento.Checked = false;
+            }
             txtPreferencias.Text = c.Preferencias ?? string.Empty;
             chkFrecuente.Checked = c.EsClienteFrecuente;
         }
@@ -111,6 +130,8 @@ namespace Hotel.WindowsForms.Views
             txtTelefono.Clear();
             txtTelEmergencia.Clear();
             txtDireccion.Clear();
+            dtpFechaNacimiento.Value = DateTime.Today.AddYears(-25);
+            dtpFechaNacimiento.Checked = false;
             txtPreferencias.Clear();
             chkFrecuente.Checked = false;
         }
@@ -130,6 +151,7 @@ namespace Hotel.WindowsForms.Views
                 Telefono = txtTelefono.Text.Trim(),
                 TelefonoEmergencia = txtTelEmergencia.Text.Trim(),
                 Direccion = txtDireccion.Text.Trim(),
+                FechaNacimiento = dtpFechaNacimiento.Checked ? DateOnly.FromDateTime(dtpFechaNacimiento.Value) : null,
                 Preferencias = txtPreferencias.Text.Trim(),
                 EsClienteFrecuente = chkFrecuente.Checked
             };

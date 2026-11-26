@@ -152,26 +152,26 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblCotizacionHuesped
             // 
-            lblCotizacionHuesped.BackColor = Color.FromArgb(247, 245, 240);
+            lblCotizacionHuesped.BackColor = Color.FromArgb(239, 236, 229);
             lblCotizacionHuesped.BorderStyle = BorderStyle.FixedSingle;
-            lblCotizacionHuesped.Font = new Font("Consolas", 9F);
+            lblCotizacionHuesped.Font = new Font("Segoe UI", 9F);
             lblCotizacionHuesped.Location = new Point(16, 54);
             lblCotizacionHuesped.Name = "lblCotizacionHuesped";
-            lblCotizacionHuesped.Padding = new Padding(8);
+            lblCotizacionHuesped.Padding = new Padding(10);
             lblCotizacionHuesped.Size = new Size(308, 190);
             lblCotizacionHuesped.TabIndex = 1;
-            lblCotizacionHuesped.Text = "Seleccione una suite del catalogo para ver el desglose de tarifa e impuestos.";
+            lblCotizacionHuesped.Text = "Seleccione una suite para ver el desglose de tarifa e impuestos.";
             // 
             // lblTituloResumen
             // 
             lblTituloResumen.AutoSize = true;
-            lblTituloResumen.Font = new Font("Georgia", 12F, FontStyle.Bold);
-            lblTituloResumen.ForeColor = Color.FromArgb(15, 30, 54);
+            lblTituloResumen.Font = new Font("Georgia", 12.5F);
+            lblTituloResumen.ForeColor = Color.FromArgb(35, 33, 30);
             lblTituloResumen.Location = new Point(16, 16);
             lblTituloResumen.Name = "lblTituloResumen";
-            lblTituloResumen.Size = new Size(197, 19);
+            lblTituloResumen.Size = new Size(197, 20);
             lblTituloResumen.TabIndex = 0;
-            lblTituloResumen.Text = "Resumen de tu Estadia";
+            lblTituloResumen.Text = "Resumen de tu estadía";
             // 
             // flpSuites
             // 
@@ -186,7 +186,8 @@ namespace Hotel.WindowsForms.Views
             // pnlFiltroFechas
             // 
             pnlFiltroFechas.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pnlFiltroFechas.BackColor = Color.FromArgb(15, 30, 54);
+            pnlFiltroFechas.BackColor = Color.White;
+            pnlFiltroFechas.BorderStyle = BorderStyle.FixedSingle;
             pnlFiltroFechas.Controls.Add(btnBuscarSuites);
             pnlFiltroFechas.Controls.Add(numHuespedes);
             pnlFiltroFechas.Controls.Add(lblHuespedes);
@@ -196,27 +197,27 @@ namespace Hotel.WindowsForms.Views
             pnlFiltroFechas.Controls.Add(lblEntrada);
             pnlFiltroFechas.Location = new Point(10, 10);
             pnlFiltroFechas.Name = "pnlFiltroFechas";
-            pnlFiltroFechas.Size = new Size(994, 50);
+            pnlFiltroFechas.Size = new Size(994, 52);
             pnlFiltroFechas.TabIndex = 0;
             // 
             // btnBuscarSuites
             // 
-            btnBuscarSuites.BackColor = Color.FromArgb(200, 157, 84);
+            btnBuscarSuites.BackColor = Color.FromArgb(31, 53, 46);
             btnBuscarSuites.FlatAppearance.BorderSize = 0;
             btnBuscarSuites.FlatStyle = FlatStyle.Flat;
-            btnBuscarSuites.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            btnBuscarSuites.ForeColor = Color.FromArgb(15, 30, 54);
+            btnBuscarSuites.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
+            btnBuscarSuites.ForeColor = Color.FromArgb(245, 242, 236);
             btnBuscarSuites.Location = new Point(564, 9);
             btnBuscarSuites.Name = "btnBuscarSuites";
-            btnBuscarSuites.Size = new Size(184, 32);
+            btnBuscarSuites.Size = new Size(184, 34);
             btnBuscarSuites.TabIndex = 6;
-            btnBuscarSuites.Text = "Ver Suites Disponibles";
+            btnBuscarSuites.Text = "Ver disponibilidad";
             btnBuscarSuites.UseVisualStyleBackColor = false;
             btnBuscarSuites.Click += btnBuscarSuites_Click;
             // 
             // numHuespedes
             // 
-            numHuespedes.Location = new Point(474, 13);
+            numHuespedes.Location = new Point(474, 14);
             numHuespedes.Maximum = new decimal(new int[] { 8, 0, 0, 0 });
             numHuespedes.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numHuespedes.Name = "numHuespedes";
@@ -227,18 +228,18 @@ namespace Hotel.WindowsForms.Views
             // lblHuespedes
             // 
             lblHuespedes.AutoSize = true;
-            lblHuespedes.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblHuespedes.ForeColor = Color.White;
-            lblHuespedes.Location = new Point(390, 16);
+            lblHuespedes.Font = new Font("Segoe UI", 9F);
+            lblHuespedes.ForeColor = Color.FromArgb(109, 103, 94);
+            lblHuespedes.Location = new Point(390, 17);
             lblHuespedes.Name = "lblHuespedes";
             lblHuespedes.Size = new Size(78, 15);
             lblHuespedes.TabIndex = 4;
-            lblHuespedes.Text = "Huespedes:";
+            lblHuespedes.Text = "Huéspedes";
             // 
             // dtpSalida
             // 
             dtpSalida.Format = DateTimePickerFormat.Short;
-            dtpSalida.Location = new Point(260, 13);
+            dtpSalida.Location = new Point(260, 14);
             dtpSalida.Name = "dtpSalida";
             dtpSalida.Size = new Size(116, 24);
             dtpSalida.TabIndex = 3;
@@ -246,18 +247,18 @@ namespace Hotel.WindowsForms.Views
             // lblSalida
             // 
             lblSalida.AutoSize = true;
-            lblSalida.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblSalida.ForeColor = Color.White;
-            lblSalida.Location = new Point(210, 16);
+            lblSalida.Font = new Font("Segoe UI", 9F);
+            lblSalida.ForeColor = Color.FromArgb(109, 103, 94);
+            lblSalida.Location = new Point(210, 17);
             lblSalida.Name = "lblSalida";
             lblSalida.Size = new Size(46, 15);
             lblSalida.TabIndex = 2;
-            lblSalida.Text = "Salida:";
+            lblSalida.Text = "Salida";
             // 
             // dtpEntrada
             // 
             dtpEntrada.Format = DateTimePickerFormat.Short;
-            dtpEntrada.Location = new Point(80, 13);
+            dtpEntrada.Location = new Point(80, 14);
             dtpEntrada.Name = "dtpEntrada";
             dtpEntrada.Size = new Size(116, 24);
             dtpEntrada.TabIndex = 1;
@@ -265,13 +266,13 @@ namespace Hotel.WindowsForms.Views
             // lblEntrada
             // 
             lblEntrada.AutoSize = true;
-            lblEntrada.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblEntrada.ForeColor = Color.White;
-            lblEntrada.Location = new Point(16, 16);
+            lblEntrada.Font = new Font("Segoe UI", 9F);
+            lblEntrada.ForeColor = Color.FromArgb(109, 103, 94);
+            lblEntrada.Location = new Point(16, 17);
             lblEntrada.Name = "lblEntrada";
             lblEntrada.Size = new Size(58, 15);
             lblEntrada.TabIndex = 0;
-            lblEntrada.Text = "Entrada:";
+            lblEntrada.Text = "Entrada";
             // 
             // tabMisReservas
             // 
@@ -316,7 +317,7 @@ namespace Hotel.WindowsForms.Views
             // lblMiFolio
             // 
             lblMiFolio.Dock = DockStyle.Top;
-            lblMiFolio.Font = new Font("Consolas", 9.5F);
+            lblMiFolio.Font = new Font("Segoe UI", 9.25F);
             lblMiFolio.Location = new Point(0, 0);
             lblMiFolio.Name = "lblMiFolio";
             lblMiFolio.Padding = new Padding(10);

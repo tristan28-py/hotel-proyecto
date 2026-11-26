@@ -12,11 +12,16 @@ namespace Hotel.WindowsForms.Views
         {
             InitializeComponent();
             Helpers.UiTheme.ConfigurarColumnas(dgvTipos,
-                ("Nombre", "Tipo de Habitacion", 26, 130, null),
+                ("Nombre", "Tipo de habitación", 26, 130, null),
                 ("CapacidadAdultos", "Adultos", 12, 65, null),
-                ("CapacidadNinos", "Ninos", 12, 60, null),
-                ("PrecioBasePorNoche", "Tarifa Base", 18, 95, "C2"),
-                ("Descripcion", "Descripcion", 32, 160, null));
+                ("CapacidadNinos", "Niños", 12, 60, null),
+                ("PrecioBasePorNoche", "Tarifa base", 18, 95, "C2"),
+                ("Descripcion", "Descripción", 32, 160, null));
+
+            Helpers.UiTheme.AplicarEstiloFormulario(this);
+            Helpers.UiTheme.EstilizarBotonSecundario(btnNuevo);
+            Helpers.UiTheme.EstilizarBotonPrimario(btnGuardar);
+            Helpers.UiTheme.EstilizarBotonPeligro(btnEliminar);
         }
 
         public FrmTipoHabitacion(HotelAppContext app) : this()

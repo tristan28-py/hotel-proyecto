@@ -64,7 +64,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // pnlMarca
             // 
-            pnlMarca.BackColor = Color.FromArgb(15, 30, 54);
+            pnlMarca.BackColor = Color.FromArgb(26, 44, 38);
             pnlMarca.Controls.Add(btnDemoCliente);
             pnlMarca.Controls.Add(btnDemoRecep);
             pnlMarca.Controls.Add(btnDemoAdmin);
@@ -76,116 +76,120 @@ namespace Hotel.WindowsForms.Views
             pnlMarca.Dock = DockStyle.Left;
             pnlMarca.Location = new Point(0, 0);
             pnlMarca.Name = "pnlMarca";
-            pnlMarca.Size = new Size(390, 610);
+            pnlMarca.Size = new Size(460, 636);
             pnlMarca.TabIndex = 0;
             // 
             // btnDemoCliente
             // 
-            btnDemoCliente.BackColor = Color.FromArgb(26, 49, 84);
-            btnDemoCliente.FlatAppearance.BorderColor = Color.FromArgb(200, 157, 84);
+            btnDemoCliente.BackColor = Color.FromArgb(31, 53, 46);
+            btnDemoCliente.FlatAppearance.BorderColor = Color.FromArgb(140, 160, 152);
             btnDemoCliente.FlatStyle = FlatStyle.Flat;
-            btnDemoCliente.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnDemoCliente.ForeColor = Color.White;
-            btnDemoCliente.Location = new Point(32, 504);
+            btnDemoCliente.Font = new Font("Segoe UI", 8.5F);
+            btnDemoCliente.ForeColor = Color.FromArgb(245, 242, 236);
+            btnDemoCliente.Location = new Point(304, 574);
             btnDemoCliente.Name = "btnDemoCliente";
-            btnDemoCliente.Size = new Size(322, 36);
+            btnDemoCliente.Size = new Size(122, 32);
             btnDemoCliente.TabIndex = 7;
-            btnDemoCliente.Text = "Cargar Huesped (cliente / cliente123)";
+            btnDemoCliente.Text = "Huésped";
             btnDemoCliente.UseVisualStyleBackColor = false;
             btnDemoCliente.Click += btnDemoCliente_Click;
             // 
             // btnDemoRecep
             // 
-            btnDemoRecep.BackColor = Color.FromArgb(26, 49, 84);
-            btnDemoRecep.FlatAppearance.BorderColor = Color.FromArgb(200, 157, 84);
+            btnDemoRecep.BackColor = Color.FromArgb(31, 53, 46);
+            btnDemoRecep.FlatAppearance.BorderColor = Color.FromArgb(140, 160, 152);
             btnDemoRecep.FlatStyle = FlatStyle.Flat;
-            btnDemoRecep.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnDemoRecep.ForeColor = Color.White;
-            btnDemoRecep.Location = new Point(32, 460);
+            btnDemoRecep.Font = new Font("Segoe UI", 8.5F);
+            btnDemoRecep.ForeColor = Color.FromArgb(245, 242, 236);
+            btnDemoRecep.Location = new Point(170, 574);
             btnDemoRecep.Name = "btnDemoRecep";
-            btnDemoRecep.Size = new Size(322, 36);
+            btnDemoRecep.Size = new Size(124, 32);
             btnDemoRecep.TabIndex = 6;
-            btnDemoRecep.Text = "Cargar Recepcion (recepcion / recep123)";
+            btnDemoRecep.Text = "Recepción";
             btnDemoRecep.UseVisualStyleBackColor = false;
             btnDemoRecep.Click += btnDemoRecep_Click;
             // 
             // btnDemoAdmin
             // 
-            btnDemoAdmin.BackColor = Color.FromArgb(200, 157, 84);
-            btnDemoAdmin.FlatAppearance.BorderSize = 0;
+            btnDemoAdmin.BackColor = Color.FromArgb(31, 53, 46);
+            btnDemoAdmin.FlatAppearance.BorderColor = Color.FromArgb(186, 150, 108);
             btnDemoAdmin.FlatStyle = FlatStyle.Flat;
-            btnDemoAdmin.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnDemoAdmin.ForeColor = Color.FromArgb(15, 30, 54);
-            btnDemoAdmin.Location = new Point(32, 416);
+            btnDemoAdmin.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            btnDemoAdmin.ForeColor = Color.FromArgb(245, 242, 236);
+            btnDemoAdmin.Location = new Point(34, 574);
             btnDemoAdmin.Name = "btnDemoAdmin";
-            btnDemoAdmin.Size = new Size(322, 36);
+            btnDemoAdmin.Size = new Size(126, 32);
             btnDemoAdmin.TabIndex = 5;
-            btnDemoAdmin.Text = "Cargar Administrador (admin / admin123)";
+            btnDemoAdmin.Text = "Administrador";
             btnDemoAdmin.UseVisualStyleBackColor = false;
             btnDemoAdmin.Click += btnDemoAdmin_Click;
             // 
             // lblAccesosDemo
             // 
             lblAccesosDemo.AutoSize = true;
-            lblAccesosDemo.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblAccesosDemo.ForeColor = Color.FromArgb(200, 157, 84);
-            lblAccesosDemo.Location = new Point(32, 388);
+            lblAccesosDemo.BackColor = Color.Transparent;
+            lblAccesosDemo.Font = new Font("Segoe UI", 8.25F);
+            lblAccesosDemo.ForeColor = Color.FromArgb(224, 218, 206);
+            lblAccesosDemo.Location = new Point(34, 550);
             lblAccesosDemo.Name = "lblAccesosDemo";
-            lblAccesosDemo.Size = new Size(176, 15);
+            lblAccesosDemo.Size = new Size(134, 15);
             lblAccesosDemo.TabIndex = 4;
-            lblAccesosDemo.Text = "CUENTAS DE DEMOSTRACION";
+            lblAccesosDemo.Text = "Cargar cuenta de prueba:";
             // 
             // lblDescripcionMarca
             // 
             lblDescripcionMarca.AutoSize = true;
-            lblDescripcionMarca.Font = new Font("Segoe UI", 10F);
-            lblDescripcionMarca.ForeColor = Color.FromArgb(203, 213, 225);
-            lblDescripcionMarca.Location = new Point(32, 200);
-            lblDescripcionMarca.MaximumSize = new Size(325, 0);
+            lblDescripcionMarca.BackColor = Color.Transparent;
+            lblDescripcionMarca.Font = new Font("Segoe UI", 9.5F);
+            lblDescripcionMarca.ForeColor = Color.FromArgb(236, 232, 224);
+            lblDescripcionMarca.Location = new Point(34, 480);
+            lblDescripcionMarca.MaximumSize = new Size(392, 0);
             lblDescripcionMarca.Name = "lblDescripcionMarca";
-            lblDescripcionMarca.Size = new Size(318, 95);
+            lblDescripcionMarca.Size = new Size(380, 48);
             lblDescripcionMarca.TabIndex = 3;
-            lblDescripcionMarca.Text = "Plataforma integral de reservaciones, recepcion en tiempo real, control de habitaciones, facturacion y servicio gastronomico para huespedes.";
+            lblDescripcionMarca.Text = "Reservaciones, recepción, habitaciones y cocina costera en un mismo espacio.";
             // 
             // pnlLineaDorada
             // 
-            pnlLineaDorada.BackColor = Color.FromArgb(200, 157, 84);
-            pnlLineaDorada.Location = new Point(32, 174);
+            pnlLineaDorada.BackColor = Color.FromArgb(196, 160, 118);
+            pnlLineaDorada.Location = new Point(34, 466);
             pnlLineaDorada.Name = "pnlLineaDorada";
-            pnlLineaDorada.Size = new Size(88, 4);
+            pnlLineaDorada.Size = new Size(48, 2);
             pnlLineaDorada.TabIndex = 2;
             // 
             // lblSubtituloMarca
             // 
             lblSubtituloMarca.AutoSize = true;
-            lblSubtituloMarca.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            lblSubtituloMarca.ForeColor = Color.FromArgb(200, 157, 84);
-            lblSubtituloMarca.Location = new Point(32, 140);
+            lblSubtituloMarca.BackColor = Color.Transparent;
+            lblSubtituloMarca.Font = new Font("Segoe UI", 9.25F);
+            lblSubtituloMarca.ForeColor = Color.FromArgb(232, 222, 206);
+            lblSubtituloMarca.Location = new Point(34, 438);
             lblSubtituloMarca.Name = "lblSubtituloMarca";
-            lblSubtituloMarca.Size = new Size(194, 19);
+            lblSubtituloMarca.Size = new Size(192, 17);
             lblSubtituloMarca.TabIndex = 1;
-            lblSubtituloMarca.Text = "RESORT & HOSPITALITY PMS";
+            lblSubtituloMarca.Text = "Playa Conchal · Guanacaste, Costa Rica";
             // 
             // lblNombreHotel
             // 
             lblNombreHotel.AutoSize = true;
-            lblNombreHotel.Font = new Font("Georgia", 21F, FontStyle.Bold);
+            lblNombreHotel.BackColor = Color.Transparent;
+            lblNombreHotel.Font = new Font("Georgia", 24F);
             lblNombreHotel.ForeColor = Color.White;
-            lblNombreHotel.Location = new Point(28, 46);
+            lblNombreHotel.Location = new Point(30, 392);
             lblNombreHotel.Name = "lblNombreHotel";
-            lblNombreHotel.Size = new Size(256, 66);
+            lblNombreHotel.Size = new Size(310, 40);
             lblNombreHotel.TabIndex = 0;
-            lblNombreHotel.Text = "HOTEL\r\nCOSTA DORADA";
+            lblNombreHotel.Text = "Hotel Costa Dorada";
             // 
             // pnlDerecho
             // 
-            pnlDerecho.BackColor = Color.FromArgb(247, 245, 240);
+            pnlDerecho.BackColor = Color.White;
             pnlDerecho.Controls.Add(tabAuth);
             pnlDerecho.Dock = DockStyle.Fill;
-            pnlDerecho.Location = new Point(390, 0);
+            pnlDerecho.Location = new Point(460, 0);
             pnlDerecho.Name = "pnlDerecho";
-            pnlDerecho.Padding = new Padding(26);
-            pnlDerecho.Size = new Size(550, 610);
+            pnlDerecho.Padding = new Padding(32, 24, 32, 24);
+            pnlDerecho.Size = new Size(560, 636);
             pnlDerecho.TabIndex = 1;
             // 
             // tabAuth
@@ -218,23 +222,23 @@ namespace Hotel.WindowsForms.Views
             tabLogin.Padding = new Padding(16);
             tabLogin.Size = new Size(490, 529);
             tabLogin.TabIndex = 0;
-            tabLogin.Text = "Iniciar Sesion";
+            tabLogin.Text = "Iniciar sesión";
             // 
             // lblEstadoApi
             // 
             lblEstadoApi.AutoSize = true;
-            lblEstadoApi.Font = new Font("Segoe UI", 9F);
-            lblEstadoApi.ForeColor = Color.FromArgb(100, 116, 139);
-            lblEstadoApi.Location = new Point(36, 442);
+            lblEstadoApi.Font = new Font("Segoe UI", 8.75F);
+            lblEstadoApi.ForeColor = Color.FromArgb(109, 103, 94);
+            lblEstadoApi.Location = new Point(36, 444);
             lblEstadoApi.MaximumSize = new Size(416, 0);
             lblEstadoApi.Name = "lblEstadoApi";
             lblEstadoApi.Size = new Size(140, 15);
             lblEstadoApi.TabIndex = 8;
-            lblEstadoApi.Text = "Listo para iniciar sesion.";
+            lblEstadoApi.Text = "Ingrese sus credenciales para continuar.";
             // 
             // txtApiUrl
             // 
-            txtApiUrl.Location = new Point(36, 404);
+            txtApiUrl.Location = new Point(36, 406);
             txtApiUrl.Name = "txtApiUrl";
             txtApiUrl.Size = new Size(416, 24);
             txtApiUrl.TabIndex = 7;
@@ -243,26 +247,26 @@ namespace Hotel.WindowsForms.Views
             // lblApiUrl
             // 
             lblApiUrl.AutoSize = true;
-            lblApiUrl.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblApiUrl.ForeColor = Color.FromArgb(100, 116, 139);
-            lblApiUrl.Location = new Point(36, 380);
+            lblApiUrl.Font = new Font("Segoe UI", 8.5F);
+            lblApiUrl.ForeColor = Color.FromArgb(109, 103, 94);
+            lblApiUrl.Location = new Point(36, 384);
             lblApiUrl.Name = "lblApiUrl";
-            lblApiUrl.Size = new Size(165, 15);
+            lblApiUrl.Size = new Size(132, 15);
             lblApiUrl.TabIndex = 6;
-            lblApiUrl.Text = "Servidor API (Local o Azure):";
+            lblApiUrl.Text = "Dirección del servidor";
             // 
             // btnIngresar
             // 
-            btnIngresar.BackColor = Color.FromArgb(15, 30, 54);
+            btnIngresar.BackColor = Color.FromArgb(31, 53, 46);
             btnIngresar.FlatAppearance.BorderSize = 0;
             btnIngresar.FlatStyle = FlatStyle.Flat;
-            btnIngresar.Font = new Font("Segoe UI", 10.5F, FontStyle.Bold);
-            btnIngresar.ForeColor = Color.White;
+            btnIngresar.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
+            btnIngresar.ForeColor = Color.FromArgb(245, 242, 236);
             btnIngresar.Location = new Point(36, 290);
             btnIngresar.Name = "btnIngresar";
-            btnIngresar.Size = new Size(416, 46);
+            btnIngresar.Size = new Size(416, 44);
             btnIngresar.TabIndex = 5;
-            btnIngresar.Text = "Ingresar al Sistema";
+            btnIngresar.Text = "Entrar";
             btnIngresar.UseVisualStyleBackColor = false;
             btnIngresar.Click += btnIngresar_Click;
             // 
@@ -271,20 +275,20 @@ namespace Hotel.WindowsForms.Views
             txtPassword.Font = new Font("Segoe UI", 10.5F);
             txtPassword.Location = new Point(36, 224);
             txtPassword.Name = "txtPassword";
-            txtPassword.PasswordChar = '*';
+            txtPassword.PasswordChar = '•';
             txtPassword.Size = new Size(416, 26);
             txtPassword.TabIndex = 4;
             // 
             // lblPassword
             // 
             lblPassword.AutoSize = true;
-            lblPassword.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblPassword.ForeColor = Color.FromArgb(30, 41, 59);
+            lblPassword.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblPassword.ForeColor = Color.FromArgb(35, 33, 30);
             lblPassword.Location = new Point(36, 198);
             lblPassword.Name = "lblPassword";
             lblPassword.Size = new Size(80, 17);
             lblPassword.TabIndex = 3;
-            lblPassword.Text = "Contrasena:";
+            lblPassword.Text = "Contraseña";
             // 
             // txtUsuario
             // 
@@ -297,24 +301,24 @@ namespace Hotel.WindowsForms.Views
             // lblUsuario
             // 
             lblUsuario.AutoSize = true;
-            lblUsuario.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblUsuario.ForeColor = Color.FromArgb(30, 41, 59);
+            lblUsuario.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblUsuario.ForeColor = Color.FromArgb(35, 33, 30);
             lblUsuario.Location = new Point(36, 120);
             lblUsuario.Name = "lblUsuario";
             lblUsuario.Size = new Size(57, 17);
             lblUsuario.TabIndex = 1;
-            lblUsuario.Text = "Usuario:";
+            lblUsuario.Text = "Usuario";
             // 
             // lblBienvenida
             // 
             lblBienvenida.AutoSize = true;
-            lblBienvenida.Font = new Font("Georgia", 17F, FontStyle.Bold);
-            lblBienvenida.ForeColor = Color.FromArgb(15, 30, 54);
+            lblBienvenida.Font = new Font("Georgia", 17F);
+            lblBienvenida.ForeColor = Color.FromArgb(35, 33, 30);
             lblBienvenida.Location = new Point(34, 42);
             lblBienvenida.Name = "lblBienvenida";
-            lblBienvenida.Size = new Size(227, 27);
+            lblBienvenida.Size = new Size(200, 27);
             lblBienvenida.TabIndex = 0;
-            lblBienvenida.Text = "Bienvenido de nuevo";
+            lblBienvenida.Text = "Iniciar sesión";
             // 
             // tabRegistro
             // 
@@ -341,20 +345,20 @@ namespace Hotel.WindowsForms.Views
             tabRegistro.Padding = new Padding(16);
             tabRegistro.Size = new Size(490, 529);
             tabRegistro.TabIndex = 1;
-            tabRegistro.Text = "Crear Cuenta de Huesped";
+            tabRegistro.Text = "Crear cuenta";
             // 
             // btnRegistrar
             // 
-            btnRegistrar.BackColor = Color.FromArgb(200, 157, 84);
+            btnRegistrar.BackColor = Color.FromArgb(31, 53, 46);
             btnRegistrar.FlatAppearance.BorderSize = 0;
             btnRegistrar.FlatStyle = FlatStyle.Flat;
             btnRegistrar.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
-            btnRegistrar.ForeColor = Color.FromArgb(15, 30, 54);
+            btnRegistrar.ForeColor = Color.FromArgb(245, 242, 236);
             btnRegistrar.Location = new Point(28, 412);
             btnRegistrar.Name = "btnRegistrar";
             btnRegistrar.Size = new Size(424, 44);
             btnRegistrar.TabIndex = 15;
-            btnRegistrar.Text = "Registrarme y Entrar como Huesped";
+            btnRegistrar.Text = "Crear cuenta de huésped";
             btnRegistrar.UseVisualStyleBackColor = false;
             btnRegistrar.Click += btnRegistrar_Click;
             // 
@@ -362,7 +366,7 @@ namespace Hotel.WindowsForms.Views
             // 
             txtRegPass.Location = new Point(156, 354);
             txtRegPass.Name = "txtRegPass";
-            txtRegPass.PasswordChar = '*';
+            txtRegPass.PasswordChar = '•';
             txtRegPass.Size = new Size(296, 24);
             txtRegPass.TabIndex = 14;
             // 
@@ -426,7 +430,7 @@ namespace Hotel.WindowsForms.Views
             lblRegPass.Name = "lblRegPass";
             lblRegPass.Size = new Size(76, 15);
             lblRegPass.TabIndex = 6;
-            lblRegPass.Text = "Contrasena:";
+            lblRegPass.Text = "Contraseña:";
             // 
             // lblRegUser
             // 
@@ -446,7 +450,7 @@ namespace Hotel.WindowsForms.Views
             lblRegTel.Name = "lblRegTel";
             lblRegTel.Size = new Size(61, 15);
             lblRegTel.TabIndex = 4;
-            lblRegTel.Text = "Telefono:";
+            lblRegTel.Text = "Teléfono:";
             // 
             // lblRegEmail
             // 
@@ -493,14 +497,14 @@ namespace Hotel.WindowsForms.Views
             AcceptButton = btnIngresar;
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(940, 610);
+            ClientSize = new Size(1020, 636);
             Controls.Add(pnlDerecho);
             Controls.Add(pnlMarca);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             Name = "FrmLogin";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Hotel Costa Dorada - Inicio de Sesion";
+            Text = "Hotel Costa Dorada — Acceso";
             pnlMarca.ResumeLayout(false);
             pnlMarca.PerformLayout();
             pnlDerecho.ResumeLayout(false);

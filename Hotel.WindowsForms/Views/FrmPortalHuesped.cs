@@ -30,9 +30,16 @@ namespace Hotel.WindowsForms.Views
             UiTheme.ConfigurarColumnas(dgvMisPagos,
                 ("FechaPago", "Fecha", 26, 120, "dd/MM/yyyy HH:mm"),
                 ("Monto", "Monto", 18, 85, "C2"),
-                ("MetodoPago", "Metodo", 24, 110, null),
+                ("MetodoPago", "Método", 24, 110, null),
                 ("TipoComprobante", "Tipo", 14, 70, null),
                 ("NumeroComprobante", "Comprobante", 18, 100, null));
+
+            UiTheme.AplicarEstiloFormulario(this);
+            tabExplorar.Text = "Explorar suites";
+            tabMisReservas.Text = "Mis reservaciones";
+            UiTheme.EstilizarBotonPrimario(btnBuscarSuites, IconKind.Compass);
+            UiTheme.EstilizarBotonPrimario(btnConfirmarReserva, IconKind.CheckCircle);
+            btnConfirmarReserva.Text = "Confirmar reservación";
         }
 
         public FrmPortalHuesped(HotelAppContext app, int tabInicial = 0) : this()
@@ -155,70 +162,112 @@ namespace Hotel.WindowsForms.Views
             flpSuites.Controls.Clear();
             foreach (var h in res.Data)
             {
+                bool seleccionada = _suiteSeleccionada?.Id == h.Id;
+                Image fotoSuite = ImagenPlatilloHelper.ObtenerFotoSuite(
+                    h.TipoHabitacionNombre, h.Numero, h.TieneVistaMar, h.TieneJacuzzi);
+
                 var card = new Panel
                 {
-                    Width = 294,
-                    Height = 202,
+                    Width = 286,
+                    Height = 308,
                     BackColor = Color.White,
-                    Margin = new Padding(8),
-                    BorderStyle = BorderStyle.FixedSingle
+                    Margin = new Padding(6)
+                };
+                UiTheme.EstilizarPanelTarjeta(card, seleccionada);
+
+                var pnlFoto = new Panel
+                {
+                    Location = new Point(1, 1),
+                    Size = new Size(284, 140),
+                    BackColor = UiTheme.SuperficieLino
+                };
+                UiTheme.HabilitarDoubleBuffer(pnlFoto);
+                pnlFoto.Paint += (_, pe) =>
+                {
+                    var g = pe.Graphics;
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                    var rect = new Rectangle(0, 0, pnlFoto.Width, pnlFoto.Height);
+                    UiTheme.DibujarImagenCover(g, fotoSuite, rect, radioSuperior: 9f);
+
+                    var gradRect = new Rectangle(0, pnlFoto.Height - 54, pnlFoto.Width, 54);
+                    using var scrim = new System.Drawing.Drawing2D.LinearGradientBrush(
+                        gradRect, Color.FromArgb(0, 18, 28, 24), Color.FromArgb(165, 18, 28, 24), 90f);
+                    scrim.WrapMode = System.Drawing.Drawing2D.WrapMode.TileFlipXY;
+                    g.FillRectangle(scrim, gradRect);
+
+                    string tagHab = $"Hab. {h.Numero} · Piso {h.Piso}";
+                    using var fTag = new Font("Segoe UI", 8f, FontStyle.Bold);
+                    var szTag = TextRenderer.MeasureText(tagHab, fTag);
+                    var tagRect = new RectangleF(10, 10, szTag.Width + 14, 22);
+                    using var tagPath = UiTheme.CrearRutaRedondeada(tagRect, 11f);
+                    using var tagBg = new SolidBrush(Color.FromArgb(185, 22, 37, 32));
+                    g.FillPath(tagBg, tagPath);
+                    TextRenderer.DrawText(g, tagHab, fTag, Rectangle.Round(tagRect), Color.White,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+                    string tagPrecio = $"${h.PrecioBasePorNoche:N0} / noche";
+                    using var fPrecio = new Font("Segoe UI", 8.75f, FontStyle.Bold);
+                    var szP = TextRenderer.MeasureText(tagPrecio, fPrecio);
+                    var pRect = new RectangleF(pnlFoto.Width - szP.Width - 22, pnlFoto.Height - 32, szP.Width + 14, 24);
+                    using var pPath = UiTheme.CrearRutaRedondeada(pRect, 12f);
+                    using var pBg = new SolidBrush(Color.FromArgb(242, 255, 255, 255));
+                    g.FillPath(pBg, pPath);
+                    TextRenderer.DrawText(g, tagPrecio, fPrecio, Rectangle.Round(pRect), UiTheme.TextoOscuro,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 };
 
-                var barra = new Panel { Dock = DockStyle.Top, Height = 8, BackColor = UiTheme.DoradoHotel };
                 var lblTipo = new Label
                 {
-                    Text = $"{h.TipoHabitacionNombre} - Hab. {h.Numero}",
-                    Font = new Font("Georgia", 11f, FontStyle.Bold),
-                    ForeColor = UiTheme.SidebarFondo,
-                    Location = new Point(14, 18),
-                    Size = new Size(266, 24),
+                    Text = h.TipoHabitacionNombre ?? $"Habitación {h.Numero}",
+                    Font = new Font("Georgia", 11.75f),
+                    ForeColor = UiTheme.TextoOscuro,
+                    Location = new Point(14, 152),
+                    Size = new Size(258, 24),
                     AutoEllipsis = true
                 };
                 var lblCap = new Label
                 {
-                    Text = $"Piso {h.Piso} | Hasta {h.CapacidadAdultos} adultos y {h.CapacidadNinos} ninos",
+                    Text = $"Hasta {h.CapacidadAdultos} adultos · {h.CapacidadNinos} niños",
                     ForeColor = UiTheme.TextoSuave,
-                    Font = new Font("Segoe UI", 8.5f),
-                    Location = new Point(14, 46),
-                    Size = new Size(266, 20),
+                    Font = new Font("Segoe UI", 8.75f),
+                    Location = new Point(14, 179),
+                    Size = new Size(258, 20),
                     AutoEllipsis = true
                 };
 
                 var amenidades = new List<string>();
-                if (h.TieneVistaMar) amenidades.Add("Vista al Mar");
+                if (h.TieneVistaMar) amenidades.Add("Vista al mar");
                 if (h.TieneJacuzzi) amenidades.Add("Jacuzzi");
                 if (h.TieneWifi6) amenidades.Add("Wi-Fi 6");
                 if (h.TieneFrigobar) amenidades.Add("Frigobar");
 
                 var lblAmen = new Label
                 {
-                    Text = amenidades.Count > 0 ? string.Join(" | ", amenidades) : "Comodidades estandar",
-                    ForeColor = Color.FromArgb(21, 128, 61),
-                    Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                    Location = new Point(14, 70),
-                    Size = new Size(266, 36),
+                    Text = amenidades.Count > 0 ? string.Join(" · ", amenidades) : "Comodidades esenciales",
+                    ForeColor = UiTheme.Primario,
+                    Font = new Font("Segoe UI", 8.5f),
+                    Location = new Point(14, 203),
+                    Size = new Size(258, 34),
                     AutoEllipsis = true
-                };
-
-                var lblPrecio = new Label
-                {
-                    Text = $"{h.PrecioBasePorNoche:C2} / noche",
-                    ForeColor = UiTheme.SidebarFondo,
-                    Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-                    Location = new Point(14, 114),
-                    Size = new Size(266, 26)
                 };
 
                 var btnSel = new Button
                 {
-                    Text = "Cotizar y Seleccionar",
-                    Location = new Point(14, 150),
-                    Size = new Size(266, 36)
+                    Text = seleccionada ? "Suite seleccionada" : "Cotizar y seleccionar",
+                    Location = new Point(14, 252),
+                    Size = new Size(258, 38)
                 };
-                UiTheme.EstilizarBoton(btnSel, UiTheme.SidebarFondo);
-                btnSel.Click += async (_, _) => await SeleccionarSuiteAsync(h);
+                if (seleccionada) UiTheme.EstilizarBotonPrimario(btnSel, IconKind.CheckCircle);
+                else UiTheme.EstilizarBotonSecundario(btnSel);
+                btnSel.Click += async (_, _) =>
+                {
+                    await SeleccionarSuiteAsync(h);
+                    await BuscarSuitesAsync();
+                };
 
-                card.Controls.AddRange([btnSel, lblPrecio, lblAmen, lblCap, lblTipo, barra]);
+                card.Controls.AddRange([btnSel, lblAmen, lblCap, lblTipo, pnlFoto]);
                 flpSuites.Controls.Add(card);
             }
             flpSuites.ResumeLayout();

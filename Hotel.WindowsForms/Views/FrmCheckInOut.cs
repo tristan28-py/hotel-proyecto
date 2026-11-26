@@ -27,9 +27,20 @@ namespace Hotel.WindowsForms.Views
             UiTheme.ConfigurarColumnas(dgvPagos,
                 ("FechaPago", "Fecha", 24, 115, "dd/MM/yyyy HH:mm"),
                 ("Monto", "Monto", 18, 85, "C2"),
-                ("MetodoPago", "Metodo", 24, 110, null),
+                ("MetodoPago", "Método", 24, 110, null),
                 ("TipoComprobante", "Tipo", 14, 70, null),
                 ("NumeroComprobante", "Comprobante", 20, 100, null));
+
+            UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.EstilizarBotonSecundario(btnBuscar);
+            UiTheme.EstilizarBotonSecundario(btnConfirmar);
+            UiTheme.EstilizarBotonPrimario(btnCheckIn);
+            UiTheme.EstilizarBotonPeligro(btnCancelar);
+            UiTheme.EstilizarBotonSecundario(btnEditarReserva);
+            UiTheme.EstilizarBotonPrimario(btnPagar);
+            UiTheme.EstilizarBotonPrimario(btnCheckOut);
+            btnCheckOut.Text = "Finalizar check-out y emitir factura";
+            lblResumenFolio.Text = "Seleccione una reservación para consultar su folio.";
         }
 
         public FrmCheckInOut(HotelAppContext app) : this()
@@ -86,6 +97,29 @@ namespace Hotel.WindowsForms.Views
             var res = await _ctrl.CancelarAsync(_reservaSel.Id, "Cancelada desde recepcion");
             if (!res.Success) MessageBox.Show(res.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             else await BuscarAsync();
+        }
+
+        private async void btnEditarReserva_Click(object? sender, EventArgs e)
+        {
+            if (_app == null || _reservaSel == null)
+            {
+                MessageBox.Show("Seleccione una reservacion primero.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (_reservaSel.Estado is not ("PendientePago" or "Confirmada"))
+            {
+                MessageBox.Show(
+                    $"Solo se pueden editar reservaciones en estado 'PendientePago' o 'Confirmada'. Estado actual: '{_reservaSel.Estado}'.",
+                    "Edicion no permitida",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            using var dlg = new FrmEditarReservacion(_app, _reservaSel);
+            if (dlg.ShowDialog(this) == DialogResult.OK)
+                await BuscarAsync();
         }
 
         private async void btnCheckIn_Click(object? sender, EventArgs e)

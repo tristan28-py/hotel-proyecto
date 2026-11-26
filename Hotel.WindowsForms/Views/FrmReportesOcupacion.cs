@@ -30,9 +30,14 @@ namespace Hotel.WindowsForms.Views
                 ("Monto", "Monto", 16, 85, "C2"));
             UiTheme.ConfigurarColumnas(dgvPlatillosTop,
                 ("Nombre", "Platillo", 36, 160, null),
-                ("Categoria", "Categoria", 24, 115, null),
+                ("Categoria", "Categoría", 24, 115, null),
                 ("CantidadTotalSolicitada", "Cantidad", 18, 80, null),
-                ("MontoTotalGenerado", "Monto Generado", 22, 115, "C2"));
+                ("MontoTotalGenerado", "Monto generado", 22, 115, "C2"));
+
+            UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.EstilizarBotonPrimario(btnGenerar);
+            UiTheme.EstilizarBotonSecundario(btnExcel);
+            UiTheme.EstilizarBotonSecundario(btnPdf);
         }
 
         public FrmReportesOcupacion(HotelAppContext app) : this()
@@ -105,25 +110,44 @@ namespace Hotel.WindowsForms.Views
         private void pnlGrafico_Paint(object? sender, PaintEventArgs e)
         {
             var g = e.Graphics;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(Color.White);
-            using var fontTitulo = new Font("Segoe UI", 11, FontStyle.Bold);
-            using var fontLabel = new Font("Segoe UI", 8.5f);
-            g.DrawString($"Facturacion Mensual {numAnio.Value}", fontTitulo, Brushes.DarkSlateGray, 16, 10);
+
+            using var penBorde = new Pen(UiTheme.BordeSuave, 1f);
+            g.DrawRectangle(penBorde, 0, 0, pnlGrafico.Width - 1, pnlGrafico.Height - 1);
+
+            using var fontTitulo = new Font("Georgia", 11.5f);
+            using var fontLabel = new Font("Segoe UI", 8.25f);
+            using var fontValor = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+            using var bOscuro = new SolidBrush(UiTheme.TextoOscuro);
+            using var bSuave = new SolidBrush(UiTheme.TextoSuave);
+
+            g.DrawString($"Facturación mensual · {numAnio.Value}", fontTitulo, bOscuro, 18, 12);
 
             if (_mensual.Count == 0)
             {
-                g.DrawString("Sin datos registrados para el ano seleccionado.", fontLabel, Brushes.Gray, 16, 45);
+                g.DrawString("No hay reservaciones facturadas para el año seleccionado.", fontLabel, bSuave, 18, 48);
                 return;
             }
 
             decimal maxMonto = Math.Max(1m, _mensual.Max(m => m.TotalFacturado));
-            int areaX = 40;
-            int areaY = 42;
-            int areaW = Math.Max(200, pnlGrafico.Width - 80);
-            int areaH = Math.Max(80, pnlGrafico.Height - 85);
+            int areaX = 36;
+            int areaY = 48;
+            int areaW = Math.Max(200, pnlGrafico.Width - 72);
+            int areaH = Math.Max(70, pnlGrafico.Height - 92);
 
-            int barW = Math.Max(28, Math.Min(70, areaW / Math.Max(1, _mensual.Count) - 16));
+            // Líneas horizontales suaves de referencia
+            using var penGrid = new Pen(Color.FromArgb(238, 234, 226), 1f);
+            for (int step = 0; step <= 3; step++)
+            {
+                int gy = areaY + (areaH * step / 3);
+                g.DrawLine(penGrid, areaX, gy, areaX + areaW, gy);
+            }
+
+            int barW = Math.Max(28, Math.Min(64, areaW / Math.Max(1, _mensual.Count) - 18));
             using var brushBarra = new SolidBrush(UiTheme.Primario);
+            using var brushPico = new SolidBrush(UiTheme.DoradoHotel);
 
             for (int i = 0; i < _mensual.Count; i++)
             {
@@ -132,10 +156,11 @@ namespace Hotel.WindowsForms.Views
                 int x = areaX + i * (barW + 18);
                 int y = areaY + (areaH - h);
 
-                g.FillRectangle(brushBarra, x, y, barW, h);
-                g.DrawString(item.TotalFacturado.ToString("C0"), fontLabel, Brushes.Black, x, Math.Max(30, y - 16));
-                string mesCorto = item.MesNombre.Length > 3 ? item.MesNombre[..3].ToUpper() : item.MesNombre;
-                g.DrawString($"{mesCorto} ({item.CantidadReservaciones})", fontLabel, Brushes.DimGray, x, areaY + areaH + 6);
+                bool esPico = item.TotalFacturado == maxMonto && maxMonto > 0;
+                g.FillRectangle(esPico ? brushPico : brushBarra, x, y, barW, Math.Max(2, h));
+                g.DrawString(item.TotalFacturado.ToString("C0"), fontValor, bOscuro, x, Math.Max(32, y - 16));
+                string mesCorto = item.MesNombre.Length > 3 ? item.MesNombre[..3] : item.MesNombre;
+                g.DrawString($"{mesCorto} ({item.CantidadReservaciones})", fontLabel, bSuave, x, areaY + areaH + 6);
             }
         }
     }

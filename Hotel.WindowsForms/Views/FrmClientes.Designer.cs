@@ -30,6 +30,7 @@ namespace Hotel.WindowsForms.Views
             btnNuevo = new Button();
             chkFrecuente = new CheckBox();
             txtPreferencias = new TextBox();
+            dtpFechaNacimiento = new DateTimePicker();
             txtDireccion = new TextBox();
             txtTelEmergencia = new TextBox();
             txtTelefono = new TextBox();
@@ -40,6 +41,7 @@ namespace Hotel.WindowsForms.Views
             txtDoc = new TextBox();
             cboTipoDoc = new ComboBox();
             lblPreferencias = new Label();
+            lblFechaNacimiento = new Label();
             lblDireccion = new Label();
             lblTelEmergencia = new Label();
             lblTelefono = new Label();
@@ -167,6 +169,7 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(btnNuevo);
             pnlFormulario.Controls.Add(chkFrecuente);
             pnlFormulario.Controls.Add(txtPreferencias);
+            pnlFormulario.Controls.Add(dtpFechaNacimiento);
             pnlFormulario.Controls.Add(txtDireccion);
             pnlFormulario.Controls.Add(txtTelEmergencia);
             pnlFormulario.Controls.Add(txtTelefono);
@@ -177,6 +180,7 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(txtDoc);
             pnlFormulario.Controls.Add(cboTipoDoc);
             pnlFormulario.Controls.Add(lblPreferencias);
+            pnlFormulario.Controls.Add(lblFechaNacimiento);
             pnlFormulario.Controls.Add(lblDireccion);
             pnlFormulario.Controls.Add(lblTelEmergencia);
             pnlFormulario.Controls.Add(lblTelefono);
@@ -199,10 +203,10 @@ namespace Hotel.WindowsForms.Views
             btnGuardar.FlatStyle = FlatStyle.Flat;
             btnGuardar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnGuardar.ForeColor = Color.White;
-            btnGuardar.Location = new Point(138, 468);
+            btnGuardar.Location = new Point(138, 504);
             btnGuardar.Name = "btnGuardar";
             btnGuardar.Size = new Size(220, 36);
-            btnGuardar.TabIndex = 23;
+            btnGuardar.TabIndex = 25;
             btnGuardar.Text = "Guardar Cliente";
             btnGuardar.UseVisualStyleBackColor = false;
             btnGuardar.Click += btnGuardar_Click;
@@ -214,10 +218,10 @@ namespace Hotel.WindowsForms.Views
             btnNuevo.FlatStyle = FlatStyle.Flat;
             btnNuevo.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnNuevo.ForeColor = Color.White;
-            btnNuevo.Location = new Point(16, 468);
+            btnNuevo.Location = new Point(16, 504);
             btnNuevo.Name = "btnNuevo";
             btnNuevo.Size = new Size(112, 36);
-            btnNuevo.TabIndex = 22;
+            btnNuevo.TabIndex = 24;
             btnNuevo.Text = "Nuevo";
             btnNuevo.UseVisualStyleBackColor = false;
             btnNuevo.Click += btnNuevo_Click;
@@ -225,19 +229,29 @@ namespace Hotel.WindowsForms.Views
             // chkFrecuente
             // 
             chkFrecuente.AutoSize = true;
-            chkFrecuente.Location = new Point(138, 430);
+            chkFrecuente.Location = new Point(138, 466);
             chkFrecuente.Name = "chkFrecuente";
             chkFrecuente.Size = new Size(192, 19);
-            chkFrecuente.TabIndex = 21;
+            chkFrecuente.TabIndex = 23;
             chkFrecuente.Text = "Cliente Frecuente (10% desc.)";
             chkFrecuente.UseVisualStyleBackColor = true;
             // 
             // txtPreferencias
             // 
-            txtPreferencias.Location = new Point(138, 392);
+            txtPreferencias.Location = new Point(138, 428);
             txtPreferencias.Name = "txtPreferencias";
             txtPreferencias.Size = new Size(220, 23);
-            txtPreferencias.TabIndex = 20;
+            txtPreferencias.TabIndex = 22;
+            // 
+            // dtpFechaNacimiento
+            // 
+            dtpFechaNacimiento.Checked = false;
+            dtpFechaNacimiento.Format = DateTimePickerFormat.Short;
+            dtpFechaNacimiento.Location = new Point(138, 392);
+            dtpFechaNacimiento.Name = "dtpFechaNacimiento";
+            dtpFechaNacimiento.ShowCheckBox = true;
+            dtpFechaNacimiento.Size = new Size(220, 23);
+            dtpFechaNacimiento.TabIndex = 21;
             // 
             // txtDireccion
             // 
@@ -310,11 +324,21 @@ namespace Hotel.WindowsForms.Views
             // 
             lblPreferencias.AutoSize = true;
             lblPreferencias.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblPreferencias.Location = new Point(16, 395);
+            lblPreferencias.Location = new Point(16, 431);
             lblPreferencias.Name = "lblPreferencias";
             lblPreferencias.Size = new Size(84, 15);
-            lblPreferencias.TabIndex = 10;
+            lblPreferencias.TabIndex = 11;
             lblPreferencias.Text = "Preferencias:";
+            // 
+            // lblFechaNacimiento
+            // 
+            lblFechaNacimiento.AutoSize = true;
+            lblFechaNacimiento.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblFechaNacimiento.Location = new Point(16, 395);
+            lblFechaNacimiento.Name = "lblFechaNacimiento";
+            lblFechaNacimiento.Size = new Size(74, 15);
+            lblFechaNacimiento.TabIndex = 10;
+            lblFechaNacimiento.Text = "Fecha Nac.:";
             // 
             // lblDireccion
             // 
@@ -455,6 +479,7 @@ namespace Hotel.WindowsForms.Views
         private Button btnNuevo;
         private CheckBox chkFrecuente;
         private TextBox txtPreferencias;
+        private DateTimePicker dtpFechaNacimiento;
         private TextBox txtDireccion;
         private TextBox txtTelEmergencia;
         private TextBox txtTelefono;
@@ -465,6 +490,7 @@ namespace Hotel.WindowsForms.Views
         private TextBox txtDoc;
         private ComboBox cboTipoDoc;
         private Label lblPreferencias;
+        private Label lblFechaNacimiento;
         private Label lblDireccion;
         private Label lblTelEmergencia;
         private Label lblTelefono;

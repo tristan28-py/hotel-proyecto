@@ -15,10 +15,15 @@ namespace Hotel.WindowsForms.Views
             cboRol.SelectedIndex = 0;
             UiTheme.ConfigurarColumnas(dgvUsuarios,
                 ("Username", "Usuario", 22, 100, null),
-                ("NombreCompleto", "Nombre Completo", 36, 160, null),
+                ("NombreCompleto", "Nombre completo", 36, 160, null),
                 ("Rol", "Rol", 20, 100, null),
                 ("Activo", "Activo", 10, 60, null),
                 ("FechaCreacion", "Creado", 12, 95, "dd/MM/yyyy"));
+
+            UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.EstilizarBotonPrimario(btnCrear);
+            UiTheme.EstilizarBotonSecundario(btnActivar);
+            UiTheme.EstilizarBotonPeligro(btnDesactivar);
         }
 
         public FrmUsuarios(HotelAppContext app) : this()
