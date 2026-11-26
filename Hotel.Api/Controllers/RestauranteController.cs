@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = RolesAutenticados)]
     public class RestauranteController : ApiControllerBase
     {
         private readonly IRestauranteLN _ln;
@@ -170,7 +170,7 @@ namespace Hotel.Api.Controllers
             [FromQuery] DateOnly? desde = null,
             [FromQuery] DateOnly? hasta = null)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 int? miClienteId = ObtenerClienteId();
                 if (!miClienteId.HasValue)
@@ -201,14 +201,14 @@ namespace Hotel.Api.Controllers
         [HttpGet("pedidos/{id:int}")]
         public async Task<IActionResult> ObtenerPedido(int id)
         {
-            if (EsCliente() && !ObtenerClienteId().HasValue)
+            if (!EsStaff() && !ObtenerClienteId().HasValue)
                 return AccesoDenegado("Su cuenta de cliente no tiene un perfil de huésped vinculado.");
 
             var res = await _ln.ObtenerPedidoPorIdAsync(id);
             if (!res.Success)
                 return ToActionResult(res);
 
-            if (EsCliente() && res.Data != null)
+            if (!EsStaff() && res.Data != null)
             {
                 var denegado = await VerificarPropiedadReservacionAsync(
                     res.Data.ReservacionId,
@@ -225,7 +225,7 @@ namespace Hotel.Api.Controllers
         {
             int? clienteIdNotificacion = null;
 
-            if (EsCliente())
+            if (!EsStaff())
             {
                 var denegado = await VerificarPropiedadReservacionAsync(
                     request.ReservacionId,
@@ -254,7 +254,7 @@ namespace Hotel.Api.Controllers
         {
             int? clienteIdNotificacion = null;
 
-            if (EsCliente())
+            if (!EsStaff())
             {
                 var pedidoRes = await _ln.ObtenerPedidoPorIdAsync(id);
                 if (!pedidoRes.Success)
@@ -285,7 +285,7 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpPatch("pedidos/{id:int}/estado")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> CambiarEstadoPedido(int id, [FromQuery] string estado)
         {
             var res = await _ln.CambiarEstadoPedidoAsync(id, estado);
@@ -309,7 +309,7 @@ namespace Hotel.Api.Controllers
         {
             int? clienteIdNotificacion = null;
 
-            if (EsCliente())
+            if (!EsStaff())
             {
                 var pedidoRes = await _ln.ObtenerPedidoPorIdAsync(id);
                 if (!pedidoRes.Success)

@@ -53,6 +53,14 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Key) ||
 {
     throw new InvalidOperationException("JwtSettings:Key debe tener al menos 32 caracteres/bytes.");
 }
+if (builder.Environment.IsProduction() &&
+    (jwtSettings.Key.Contains("ReemplazarClaveSecretaEnProduccion", StringComparison.OrdinalIgnoreCase) ||
+     jwtSettings.Key.Contains("DevSecretKey", StringComparison.OrdinalIgnoreCase) ||
+     jwtSettings.Key.Contains("TU_CLAVE", StringComparison.OrdinalIgnoreCase)))
+{
+    throw new InvalidOperationException(
+        "JwtSettings:Key contiene un valor de plantilla inseguro para Production. Configure una clave secreta fuerte mediante la variable de entorno JwtSettings__Key o Azure Key Vault.");
+}
 if (string.IsNullOrWhiteSpace(jwtSettings.Issuer))
     throw new InvalidOperationException("JwtSettings:Issuer es obligatorio.");
 if (string.IsNullOrWhiteSpace(jwtSettings.Audience))

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = RolesAutenticados)]
     public class PagosController : ApiControllerBase
     {
         private readonly IPagoLN _ln;
@@ -28,7 +28,7 @@ namespace Hotel.Api.Controllers
         [HttpGet("reservacion/{reservacionId:int}")]
         public async Task<IActionResult> ListarPorReservacion(int reservacionId)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 var denegado = await VerificarPropiedadReservacionAsync(
                     reservacionId,
@@ -43,14 +43,14 @@ namespace Hotel.Api.Controllers
         [HttpGet("{id:int}/comprobante")]
         public async Task<IActionResult> ObtenerComprobante(int id)
         {
-            if (EsCliente() && !ObtenerClienteId().HasValue)
+            if (!EsStaff() && !ObtenerClienteId().HasValue)
                 return AccesoDenegado("Su cuenta de cliente no tiene un perfil de huésped vinculado.");
 
             var res = await _ln.ObtenerComprobanteAsync(id);
             if (!res.Success)
                 return ToActionResult(res);
 
-            if (EsCliente() && res.Data != null)
+            if (!EsStaff() && res.Data != null)
             {
                 var denegado = await VerificarPropiedadReservacionAsync(
                     res.Data.ReservacionId,
@@ -66,8 +66,9 @@ namespace Hotel.Api.Controllers
         public async Task<IActionResult> Registrar([FromBody] ETPago dto)
         {
             int? clienteIdNotificacion = null;
+            bool esStaff = EsStaff();
 
-            if (EsCliente())
+            if (!esStaff)
             {
                 var denegado = await VerificarPropiedadReservacionAsync(
                     dto.ReservacionId,
@@ -78,7 +79,7 @@ namespace Hotel.Api.Controllers
                 clienteIdNotificacion = ObtenerClienteId();
             }
 
-            var res = await _ln.RegistrarPagoAsync(dto, permitirEfectivo: !EsCliente());
+            var res = await _ln.RegistrarPagoAsync(dto, permitirEfectivo: esStaff);
             if (res.Success)
             {
                 if (!clienteIdNotificacion.HasValue)

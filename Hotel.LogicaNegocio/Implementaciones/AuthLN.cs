@@ -265,53 +265,91 @@ namespace Hotel.LogicaNegocio.Implementaciones
             if (rolCanonico == null)
                 return Result<ETUsuario>.Fail("Rol inválido. Use Administrador, Recepcionista o Cliente.", 400);
 
-            int? clienteIdFinal = null;
-            if (rolCanonico == RolUsuarioConst.Cliente)
+            if (rolCanonico == RolUsuarioConst.Cliente &&
+                (!request.ClienteId.HasValue || request.ClienteId.Value <= 0))
             {
-                if (!request.ClienteId.HasValue || request.ClienteId.Value <= 0)
-                    return Result<ETUsuario>.Fail(
-                        "Un usuario con rol Cliente debe especificar un ClienteId válido.", 400);
-
-                var existeCli = await _uow.TCliente.ContarAsync(c => c.Id == request.ClienteId.Value);
-                if (!existeCli.Success)
-                    return Result<ETUsuario>.Fail(existeCli.Error, existeCli.StatusCode);
-                if ((existeCli.Data ?? 0) == 0)
-                    return Result<ETUsuario>.Fail("El cliente especificado no existe.", 404);
-
-                var cliYaVinculado = await _uow.TUsuario.ContarAsync(u =>
-                    u.ClienteId == request.ClienteId.Value && u.Activo);
-                if (!cliYaVinculado.Success)
-                    return Result<ETUsuario>.Fail(cliYaVinculado.Error, cliYaVinculado.StatusCode);
-                if ((cliYaVinculado.Data ?? 0) > 0)
-                    return Result<ETUsuario>.Fail(
-                        "El cliente especificado ya tiene un usuario activo vinculado.", 409);
-
-                clienteIdFinal = request.ClienteId.Value;
+                return Result<ETUsuario>.Fail(
+                    "Un usuario con rol Cliente debe especificar un ClienteId válido.", 400);
             }
 
             string userNorm = request.Username.Trim().ToLowerInvariant();
-            var dup = await _uow.TUsuario.ContarAsync(u => u.Username.ToLower() == userNorm);
-            if (!dup.Success)
-                return Result<ETUsuario>.Fail(dup.Error, dup.StatusCode);
-            if ((dup.Data ?? 0) > 0)
-                return Result<ETUsuario>.Fail("Ese nombre de usuario ya existe.", 409);
+            string nombreCompletoLimpio = request.NombreCompleto.Trim();
 
-            var usuario = new Usuario
+            await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
+            try
             {
-                Username = userNorm,
-                PasswordHash = SeguridadHelper.HashPassword(request.Password),
-                NombreCompleto = request.NombreCompleto.Trim(),
-                Rol = rolCanonico,
-                ClienteId = clienteIdFinal,
-                Activo = true,
-                FechaCreacion = _reloj.UtcNow
-            };
+                int? clienteIdFinal = null;
+                if (rolCanonico == RolUsuarioConst.Cliente)
+                {
+                    int clienteId = request.ClienteId!.Value;
 
-            var ins = await _uow.TUsuario.InsertarAsync(usuario);
-            if (!ins.Success)
-                return Result<ETUsuario>.Fail(ins.Error, ins.StatusCode);
+                    var existeCli = await _uow.TCliente.ContarAsync(c => c.Id == clienteId);
+                    if (!existeCli.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail(existeCli.Error, existeCli.StatusCode);
+                    }
+                    if ((existeCli.Data ?? 0) == 0)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail("El cliente especificado no existe.", 404);
+                    }
 
-            return Result<ETUsuario>.Ok(_mapper.Map<ETUsuario>(ins.Data), 201);
+                    var cliYaVinculado = await _uow.TUsuario.ContarAsync(u =>
+                        u.ClienteId == clienteId && u.Activo);
+                    if (!cliYaVinculado.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail(cliYaVinculado.Error, cliYaVinculado.StatusCode);
+                    }
+                    if ((cliYaVinculado.Data ?? 0) > 0)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail(
+                            "El cliente especificado ya tiene un usuario activo vinculado.", 409);
+                    }
+
+                    clienteIdFinal = clienteId;
+                }
+
+                var dup = await _uow.TUsuario.ContarAsync(u => u.Username.ToLower() == userNorm);
+                if (!dup.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETUsuario>.Fail(dup.Error, dup.StatusCode);
+                }
+                if ((dup.Data ?? 0) > 0)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETUsuario>.Fail("Ese nombre de usuario ya existe.", 409);
+                }
+
+                var usuario = new Usuario
+                {
+                    Username = userNorm,
+                    PasswordHash = SeguridadHelper.HashPassword(request.Password),
+                    NombreCompleto = nombreCompletoLimpio,
+                    Rol = rolCanonico,
+                    ClienteId = clienteIdFinal,
+                    Activo = true,
+                    FechaCreacion = _reloj.UtcNow
+                };
+
+                var ins = await _uow.TUsuario.InsertarAsync(usuario);
+                if (!ins.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETUsuario>.Fail(ins.Error, ins.StatusCode);
+                }
+
+                await _uow.CompletarTranAsync();
+                return Result<ETUsuario>.Ok(_mapper.Map<ETUsuario>(ins.Data), 201);
+            }
+            catch
+            {
+                await RollbackSeguroAsync();
+                return Result<ETUsuario>.Fail("No se pudo crear el usuario.", 500);
+            }
         }
 
         public async Task<Result<ETUsuario>> CambiarEstadoAsync(int usuarioId, bool activo, int? actorUsuarioId = null)
@@ -322,50 +360,81 @@ namespace Hotel.LogicaNegocio.Implementaciones
             if (actorUsuarioId.HasValue && actorUsuarioId.Value == usuarioId && !activo)
                 return Result<ETUsuario>.Fail("Un administrador no puede desactivar su propia cuenta.", 409);
 
-            var res = await _uow.TUsuario.ObtenerEntidadAsync(u => u.Id == usuarioId);
-            if (!res.Success)
-                return Result<ETUsuario>.Fail(res.Error, res.StatusCode);
-            if (res.Data == null)
-                return Result<ETUsuario>.Fail("Usuario no encontrado.", 404);
-
-            var usuario = res.Data;
-
-            if (!activo &&
-                string.Equals(usuario.Rol, RolUsuarioConst.Administrador, StringComparison.OrdinalIgnoreCase))
+            await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
+            try
             {
-                var otrosAdmins = await _uow.TUsuario.ContarAsync(u =>
-                    u.Id != usuarioId &&
-                    u.Activo &&
-                    u.Rol == RolUsuarioConst.Administrador);
-                if (!otrosAdmins.Success)
-                    return Result<ETUsuario>.Fail(otrosAdmins.Error, otrosAdmins.StatusCode);
-                if ((otrosAdmins.Data ?? 0) == 0)
-                    return Result<ETUsuario>.Fail(
-                        "No se puede desactivar el último administrador activo del sistema.", 409);
-            }
+                var res = await _uow.TUsuario.ObtenerEntidadAsync(u => u.Id == usuarioId);
+                if (!res.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETUsuario>.Fail(res.Error, res.StatusCode);
+                }
+                if (res.Data == null)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETUsuario>.Fail("Usuario no encontrado.", 404);
+                }
 
-            if (activo &&
-                !usuario.Activo &&
-                string.Equals(usuario.Rol, RolUsuarioConst.Cliente, StringComparison.OrdinalIgnoreCase) &&
-                usuario.ClienteId.HasValue)
+                var usuario = res.Data;
+
+                if (!activo &&
+                    string.Equals(usuario.Rol, RolUsuarioConst.Administrador, StringComparison.OrdinalIgnoreCase))
+                {
+                    var otrosAdmins = await _uow.TUsuario.ContarAsync(u =>
+                        u.Id != usuarioId &&
+                        u.Activo &&
+                        u.Rol == RolUsuarioConst.Administrador);
+                    if (!otrosAdmins.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail(otrosAdmins.Error, otrosAdmins.StatusCode);
+                    }
+                    if ((otrosAdmins.Data ?? 0) == 0)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail(
+                            "No se puede desactivar el último administrador activo del sistema.", 409);
+                    }
+                }
+
+                if (activo &&
+                    !usuario.Activo &&
+                    string.Equals(usuario.Rol, RolUsuarioConst.Cliente, StringComparison.OrdinalIgnoreCase) &&
+                    usuario.ClienteId.HasValue)
+                {
+                    var otroUsuarioActivo = await _uow.TUsuario.ContarAsync(u =>
+                        u.Id != usuarioId &&
+                        u.ClienteId == usuario.ClienteId.Value &&
+                        u.Activo);
+                    if (!otroUsuarioActivo.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail(otroUsuarioActivo.Error, otroUsuarioActivo.StatusCode);
+                    }
+                    if ((otroUsuarioActivo.Data ?? 0) > 0)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<ETUsuario>.Fail(
+                            "El cliente ya tiene otro usuario activo vinculado.", 409);
+                    }
+                }
+
+                usuario.Activo = activo;
+                var upd = await _uow.TUsuario.ModificarAsync(usuario);
+                if (!upd.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<ETUsuario>.Fail(upd.Error, upd.StatusCode);
+                }
+
+                await _uow.CompletarTranAsync();
+                return Result<ETUsuario>.Ok(_mapper.Map<ETUsuario>(upd.Data));
+            }
+            catch
             {
-                var otroUsuarioActivo = await _uow.TUsuario.ContarAsync(u =>
-                    u.Id != usuarioId &&
-                    u.ClienteId == usuario.ClienteId.Value &&
-                    u.Activo);
-                if (!otroUsuarioActivo.Success)
-                    return Result<ETUsuario>.Fail(otroUsuarioActivo.Error, otroUsuarioActivo.StatusCode);
-                if ((otroUsuarioActivo.Data ?? 0) > 0)
-                    return Result<ETUsuario>.Fail(
-                        "El cliente ya tiene otro usuario activo vinculado.", 409);
+                await RollbackSeguroAsync();
+                return Result<ETUsuario>.Fail("No se pudo actualizar el estado del usuario.", 500);
             }
-
-            usuario.Activo = activo;
-            var upd = await _uow.TUsuario.ModificarAsync(usuario);
-            if (!upd.Success)
-                return Result<ETUsuario>.Fail(upd.Error, upd.StatusCode);
-
-            return Result<ETUsuario>.Ok(_mapper.Map<ETUsuario>(upd.Data));
         }
 
         public async Task<bool> EsUsuarioActivoAsync(int usuarioId)
@@ -425,6 +494,10 @@ namespace Hotel.LogicaNegocio.Implementaciones
             catch
             {
                 // Ignorar fallos secundarios de rollback para no enmascarar el error principal
+            }
+            finally
+            {
+                _uow.DiscardChanges();
             }
         }
     }

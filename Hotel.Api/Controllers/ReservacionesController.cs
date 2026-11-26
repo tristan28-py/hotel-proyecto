@@ -1,6 +1,5 @@
 using Hotel.Api.Hubs;
 using Hotel.Dominio.EntidadesTipadas;
-using Hotel.Dominio.Enums;
 using Hotel.Dominio.InterfazLN;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = RolesAutenticados)]
     public class ReservacionesController : ApiControllerBase
     {
         private readonly IReservacionLN _ln;
@@ -29,7 +28,7 @@ namespace Hotel.Api.Controllers
             [FromQuery] DateOnly? desde = null,
             [FromQuery] DateOnly? hasta = null)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 int? miClienteId = ObtenerClienteId();
                 if (!miClienteId.HasValue)
@@ -44,14 +43,14 @@ namespace Hotel.Api.Controllers
         [HttpGet("{id:int}")]
         public async Task<IActionResult> Obtener(int id)
         {
-            if (EsCliente() && !ObtenerClienteId().HasValue)
+            if (!EsStaff() && !ObtenerClienteId().HasValue)
                 return AccesoDenegado("Su cuenta de cliente no tiene un perfil de huésped vinculado.");
 
             var res = await _ln.ObtenerPorIdAsync(id);
             if (!res.Success)
                 return ToActionResult(res);
 
-            if (EsCliente() && res.Data != null && res.Data.ClienteId != ObtenerClienteId()!.Value)
+            if (!EsStaff() && res.Data != null && res.Data.ClienteId != ObtenerClienteId()!.Value)
                 return AccesoDenegado("No tiene permisos para consultar esta reservación.");
 
             return ToActionResult(res);
@@ -60,14 +59,14 @@ namespace Hotel.Api.Controllers
         [HttpGet("codigo/{codigo}")]
         public async Task<IActionResult> ObtenerPorCodigo(string codigo)
         {
-            if (EsCliente() && !ObtenerClienteId().HasValue)
+            if (!EsStaff() && !ObtenerClienteId().HasValue)
                 return AccesoDenegado("Su cuenta de cliente no tiene un perfil de huésped vinculado.");
 
             var res = await _ln.ObtenerPorCodigoAsync(codigo);
             if (!res.Success)
                 return ToActionResult(res);
 
-            if (EsCliente() && res.Data != null && res.Data.ClienteId != ObtenerClienteId()!.Value)
+            if (!EsStaff() && res.Data != null && res.Data.ClienteId != ObtenerClienteId()!.Value)
                 return AccesoDenegado("No tiene permisos para consultar esta reservación.");
 
             return ToActionResult(res);
@@ -76,7 +75,7 @@ namespace Hotel.Api.Controllers
         [HttpGet("{id:int}/estado-cuenta")]
         public async Task<IActionResult> ObtenerEstadoCuenta(int id)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 var denegado = await VerificarPropiedadReservacionAsync(id, "No tiene permisos para consultar el estado de cuenta de esta reservación.");
                 if (denegado != null)
@@ -93,12 +92,12 @@ namespace Hotel.Api.Controllers
             ToActionResult(await _ln.ObtenerMatrizOcupacionAsync(
                 fechaInicio,
                 fechaFin,
-                anonimizarHuespedes: EsCliente()));
+                anonimizarHuespedes: !EsStaff()));
 
         [HttpPost("cotizar")]
         public async Task<IActionResult> Cotizar([FromBody] CotizacionRequestDTO request)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 int? miClienteId = ObtenerClienteId();
                 if (!miClienteId.HasValue)
@@ -116,7 +115,8 @@ namespace Hotel.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> Crear([FromBody] CrearReservacionRequestDTO request)
         {
-            if (EsCliente())
+            bool esStaff = EsStaff();
+            if (!esStaff)
             {
                 int? miClienteId = ObtenerClienteId();
                 if (!miClienteId.HasValue)
@@ -128,7 +128,7 @@ namespace Hotel.Api.Controllers
                 request.ClienteId = miClienteId.Value;
             }
 
-            var res = await _ln.CrearReservacionAsync(request, permitirEfectivo: !EsCliente());
+            var res = await _ln.CrearReservacionAsync(request, permitirEfectivo: esStaff);
             if (res.Success)
             {
                 await NotificarCambiosReservaAsync(
@@ -143,7 +143,7 @@ namespace Hotel.Api.Controllers
         [HttpPut("{id:int}")]
         public async Task<IActionResult> Modificar(int id, [FromBody] ModificarReservacionRequestDTO request)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 var denegado = await VerificarPropiedadReservacionAsync(id, "No tiene permisos para modificar esta reservación.");
                 if (denegado != null)
@@ -163,7 +163,7 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpPost("{id:int}/confirmar")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> Confirmar(int id)
         {
             var res = await _ln.ConfirmarReservacionAsync(id);
@@ -181,7 +181,7 @@ namespace Hotel.Api.Controllers
         [HttpPost("{id:int}/cancelar")]
         public async Task<IActionResult> Cancelar(int id, [FromQuery] string? motivo = null)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 var denegado = await VerificarPropiedadReservacionAsync(id, "No tiene permisos para cancelar esta reservación.");
                 if (denegado != null)
@@ -201,7 +201,7 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpPost("checkin")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> CheckIn([FromBody] CheckInRequestDTO request)
         {
             var res = await _ln.RegistrarCheckInAsync(request);
@@ -217,7 +217,7 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpPost("checkout")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> CheckOut([FromBody] CheckOutRequestDTO request)
         {
             var res = await _ln.RegistrarCheckOutAsync(request);

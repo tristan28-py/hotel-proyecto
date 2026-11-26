@@ -10,6 +10,12 @@ namespace Hotel.Api.Controllers
     [ApiController]
     public abstract class ApiControllerBase : ControllerBase
     {
+        protected const string RolesAutenticados =
+            $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista},{RolUsuarioConst.Cliente}";
+
+        protected const string RolesStaff =
+            $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}";
+
         protected IActionResult ToActionResult<T>(Result<T> result)
         {
             if (result.Success)
@@ -64,6 +70,13 @@ namespace Hotel.Api.Controllers
             return int.TryParse(valor, NumberStyles.Integer, CultureInfo.InvariantCulture, out int clienteId) && clienteId > 0
                 ? clienteId
                 : null;
+        }
+
+        protected bool EsStaff()
+        {
+            string rol = ObtenerRol();
+            return string.Equals(rol, RolUsuarioConst.Administrador, StringComparison.OrdinalIgnoreCase) ||
+                   string.Equals(rol, RolUsuarioConst.Recepcionista, StringComparison.OrdinalIgnoreCase);
         }
 
         protected bool EsCliente() =>

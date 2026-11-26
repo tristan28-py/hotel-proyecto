@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = RolesAutenticados)]
     public class HabitacionesController : ApiControllerBase
     {
         private readonly IHabitacionLN _ln;
@@ -100,7 +100,7 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpPatch("{id:int}/estado")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> CambiarEstado(int id, [FromQuery] string estado)
         {
             var res = await _ln.CambiarEstadoOperativoAsync(id, estado);

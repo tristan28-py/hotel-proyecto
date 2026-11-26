@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = RolesAutenticados)]
     public class TiposHabitacionController : ApiControllerBase
     {
         private readonly ITipoHabitacionLN _ln;

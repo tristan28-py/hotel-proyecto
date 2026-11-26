@@ -1,5 +1,4 @@
 using Hotel.Dominio.EntidadesTipadas;
-using Hotel.Dominio.Enums;
 using Hotel.Dominio.InterfazLN;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = RolesAutenticados)]
     public class ClientesController : ApiControllerBase
     {
         private readonly IClienteLN _ln;
@@ -18,7 +17,7 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpGet]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> Listar([FromQuery] string? buscar = null)
         {
             var res = string.IsNullOrWhiteSpace(buscar)
@@ -30,7 +29,7 @@ namespace Hotel.Api.Controllers
         [HttpGet("{id:int}")]
         public async Task<IActionResult> Obtener(int id)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 int? miClienteId = ObtenerClienteId();
                 if (!miClienteId.HasValue || miClienteId.Value != id)
@@ -43,7 +42,7 @@ namespace Hotel.Api.Controllers
         [HttpGet("{id:int}/historial")]
         public async Task<IActionResult> ObtenerHistorial(int id)
         {
-            if (EsCliente())
+            if (!EsStaff())
             {
                 int? miClienteId = ObtenerClienteId();
                 if (!miClienteId.HasValue || miClienteId.Value != id)
@@ -54,12 +53,12 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpPost]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> Crear([FromBody] ETCliente dto) =>
             ToActionResult(await _ln.InsertarAsync(dto));
 
         [HttpPut("{id:int}")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> Actualizar(int id, [FromBody] ETCliente dto)
         {
             dto.Id = id;

@@ -1,5 +1,4 @@
 using Hotel.Api.Servicios;
-using Hotel.Dominio.Enums;
 using Hotel.Dominio.InterfazLN;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
-    [Authorize]
+    [Authorize(Roles = RolesAutenticados)]
     public class ReportesController : ApiControllerBase
     {
         private readonly IReporteLN _ln;
@@ -20,31 +19,31 @@ namespace Hotel.Api.Controllers
         }
 
         [HttpGet("dashboard")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> Dashboard() =>
             ToActionResult(await _ln.ObtenerDashboardKpisAsync());
 
         [HttpGet("ocupacion-mensual/{anio:int}")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> OcupacionMensual(int anio) =>
             ToActionResult(await _ln.ObtenerResumenMensualAsync(anio));
 
         [HttpGet("ocupacion-periodo")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> OcupacionPeriodo(
             [FromQuery] DateOnly fechaInicio,
             [FromQuery] DateOnly fechaFin) =>
             ToActionResult(await _ln.ObtenerOcupacionPeriodoAsync(fechaInicio, fechaFin));
 
         [HttpGet("ingresos")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> Ingresos(
             [FromQuery] DateOnly fechaInicio,
             [FromQuery] DateOnly fechaFin) =>
             ToActionResult(await _ln.ObtenerReporteIngresosAsync(fechaInicio, fechaFin));
 
         [HttpGet("platillos-top")]
-        [Authorize(Roles = $"{RolUsuarioConst.Administrador},{RolUsuarioConst.Recepcionista}")]
+        [Authorize(Roles = RolesStaff)]
         public async Task<IActionResult> PlatillosTop(
             [FromQuery] int top = 10,
             [FromQuery] DateOnly? fechaInicio = null,
@@ -56,8 +55,9 @@ namespace Hotel.Api.Controllers
         {
             string rol = ObtenerRol();
             int? clienteId = null;
+            bool esStaff = EsStaff();
 
-            if (EsCliente())
+            if (!esStaff)
             {
                 clienteId = ObtenerClienteId();
                 if (!clienteId.HasValue)
@@ -66,7 +66,7 @@ namespace Hotel.Api.Controllers
 
             var recientes = _registroActividad.ObtenerRecientes(
                 cantidad: maxEventos,
-                clienteId: EsCliente() ? clienteId : null);
+                clienteId: esStaff ? null : clienteId);
 
             return ToActionResult(await _ln.ObtenerContextoOperativoAsync(rol, clienteId, recientes));
         }
