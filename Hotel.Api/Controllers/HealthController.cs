@@ -1,24 +1,25 @@
-using Hotel.AccesoDatos.Contexto;
+using Hotel.Dominio.InterfazAD;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Hotel.Api.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [AllowAnonymous]
     public class HealthController : ControllerBase
     {
-        private readonly HotelContext _context;
+        private readonly IUnidadTrabajoEF _uow;
 
-        public HealthController(HotelContext context)
+        public HealthController(IUnidadTrabajoEF uow)
         {
-            _context = context;
+            _uow = uow;
         }
 
         [HttpGet]
         public async Task<IActionResult> Get()
         {
-            bool dbOk = await _context.Database.CanConnectAsync();
+            bool dbOk = await _uow.PuedeConectarAsync();
             return Ok(new
             {
                 Servicio = "Hotel.Api",

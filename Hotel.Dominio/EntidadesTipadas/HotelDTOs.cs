@@ -318,6 +318,8 @@ namespace Hotel.Dominio.EntidadesTipadas
         public string NombreCompleto { get; set; } = string.Empty;
         public string Rol { get; set; } = string.Empty;
         public int? ClienteId { get; set; }
+        public string Token { get; set; } = string.Empty;
+        public DateTime ExpiraUtc { get; set; }
     }
 
     public class RegistroHuespedRequestDTO

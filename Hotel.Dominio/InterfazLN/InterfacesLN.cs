@@ -125,6 +125,7 @@ namespace Hotel.Dominio.InterfazLN
         Task<Result<LoginResponseDTO>> RegistrarHuespedAsync(RegistroHuespedRequestDTO request);
         Task<Result<IEnumerable<ETUsuario>>> ListarUsuariosAsync();
         Task<Result<ETUsuario>> CrearUsuarioAsync(CrearUsuarioRequestDTO request);
-        Task<Result<ETUsuario>> CambiarEstadoAsync(int usuarioId, bool activo);
+        Task<Result<ETUsuario>> CambiarEstadoAsync(int usuarioId, bool activo, int? actorUsuarioId = null);
+        Task<bool> EsUsuarioActivoAsync(int usuarioId);
     }
 }

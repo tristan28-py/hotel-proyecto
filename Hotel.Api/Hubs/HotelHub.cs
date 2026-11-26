@@ -79,7 +79,8 @@ namespace Hotel.Api.Hubs
             int? entidadId,
             string resumen,
             string? usuario = null,
-            string? rol = null);
+            string? rol = null,
+            bool incluirDashboard = false);
 
         Task NotificarOperacionClienteAsync(
             string[] eventos,
@@ -118,7 +119,8 @@ namespace Hotel.Api.Hubs
             int? entidadId,
             string resumen,
             string? usuario = null,
-            string? rol = null)
+            string? rol = null,
+            bool incluirDashboard = false)
         {
             if (string.IsNullOrWhiteSpace(evento))
                 return;
@@ -160,6 +162,12 @@ namespace Hotel.Api.Hubs
 
                 await _hubContext.Clients.Group(GruposSignalR.Catalogo)
                     .SendAsync(evento, payloadCatalogo);
+
+                if (incluirDashboard)
+                {
+                    await _hubContext.Clients.Group(GruposSignalR.Staff)
+                        .SendAsync(EventosTiempoReal.DashboardActualizado, new { Modulo = modulo, Accion = accion, EntidadId = entidadId, Fecha = fechaUtc });
+                }
             }
 
             await _hubContext.Clients.Group(GruposSignalR.Staff)
