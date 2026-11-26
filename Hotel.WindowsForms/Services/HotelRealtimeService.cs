@@ -14,13 +14,17 @@ namespace Hotel.WindowsForms.Services
         public event Action? ReservacionesActualizadas;
         public event Action? RestauranteActualizado;
 
-        public async Task ConectarAsync(string apiBaseUrl)
+        public async Task ConectarAsync(string apiBaseUrl, string? jwtToken = null)
         {
             await DesconectarAsync();
 
             string hubUrl = apiBaseUrl.TrimEnd('/') + "/hubs/hotel";
+            string? tokenNormalizado = string.IsNullOrWhiteSpace(jwtToken) ? null : jwtToken.Trim();
             _connection = new HubConnectionBuilder()
-                .WithUrl(hubUrl)
+                .WithUrl(hubUrl, options =>
+                {
+                    options.AccessTokenProvider = () => Task.FromResult(tokenNormalizado);
+                })
                 .WithAutomaticReconnect()
                 .Build();
 

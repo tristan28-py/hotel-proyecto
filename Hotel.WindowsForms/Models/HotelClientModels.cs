@@ -255,6 +255,7 @@ namespace Hotel.WindowsForms.Models
         public int HabitacionesReservadas { get; set; }
         public int HabitacionesEnLimpieza { get; set; }
         public int HabitacionesEnMantenimiento { get; set; }
+        public int HabitacionesBloqueadas { get; set; }
         public decimal PorcentajeOcupacion { get; set; }
         public int LlegadasPendientesHoy { get; set; }
         public int SalidasProgramadasHoy { get; set; }
@@ -341,6 +342,8 @@ namespace Hotel.WindowsForms.Models
         public string NombreCompleto { get; set; } = string.Empty;
         public string Rol { get; set; } = string.Empty;
         public int? ClienteId { get; set; }
+        public string Token { get; set; } = string.Empty;
+        public DateTime ExpiraUtc { get; set; }
     }
 
     public class RegistroHuespedRequestModel

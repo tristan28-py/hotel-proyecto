@@ -42,14 +42,28 @@ namespace Hotel.WindowsForms.Views
             txtPassword.Text = "cliente123";
         }
 
+        private bool IntentarActualizarUrlApi()
+        {
+            if (_app == null) return false;
+            if (_app.Api.ActualizarBaseUrl(txtApiUrl.Text.Trim()))
+                return true;
+
+            lblEstadoApi.Text = "URL de API inválida.";
+            MessageBox.Show(
+                "La URL de la API no es válida. Use una dirección completa http:// o https:// (por ejemplo, http://localhost:5295).",
+                "URL de servidor inválida",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return false;
+        }
+
         private async void btnIngresar_Click(object? sender, EventArgs e)
         {
             if (_app == null || _authCtrl == null) return;
+            if (!IntentarActualizarUrlApi()) return;
 
             btnIngresar.Enabled = false;
             lblEstadoApi.Text = "Validando credenciales en el servidor...";
-
-            _app.Api.ActualizarBaseUrl(txtApiUrl.Text.Trim());
 
             var res = await _authCtrl.LoginAsync(new LoginRequestModel
             {
@@ -72,9 +86,9 @@ namespace Hotel.WindowsForms.Views
         private async void btnRegistrar_Click(object? sender, EventArgs e)
         {
             if (_app == null || _authCtrl == null) return;
+            if (!IntentarActualizarUrlApi()) return;
 
             btnRegistrar.Enabled = false;
-            _app.Api.ActualizarBaseUrl(txtApiUrl.Text.Trim());
 
             var res = await _authCtrl.RegistrarHuespedAsync(new RegistroHuespedRequestModel
             {
@@ -103,15 +117,21 @@ namespace Hotel.WindowsForms.Views
         private void AbrirPrincipal(LoginResponseModel sesion)
         {
             if (_app == null) return;
-            _app.SesionActual = sesion;
+            _app.IniciarSesion(sesion);
             txtPassword.Clear();
             lblEstadoApi.Text = "Sesion iniciada.";
 
             Hide();
-            using var frmPrincipal = new FrmPrincipal(_app);
-            frmPrincipal.ShowDialog();
-            _app.SesionActual = null;
-            Show();
+            try
+            {
+                using var frmPrincipal = new FrmPrincipal(_app);
+                frmPrincipal.ShowDialog();
+            }
+            finally
+            {
+                _app.CerrarSesion();
+                Show();
+            }
         }
     }
 }

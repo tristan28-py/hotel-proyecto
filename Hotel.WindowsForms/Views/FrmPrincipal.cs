@@ -91,7 +91,13 @@ namespace Hotel.WindowsForms.Views
         private async void FrmPrincipal_FormClosing(object? sender, FormClosingEventArgs e)
         {
             if (_app != null)
+            {
+                _app.Realtime.EstadoConexionCambiado -= OnEstadoRealtime;
+                _app.Realtime.DashboardActualizado -= OnDashboardRealtime;
+                _app.Realtime.ReservacionesActualizadas -= OnDashboardRealtime;
+                _app.Realtime.HabitacionesActualizadas -= OnDashboardRealtime;
                 await _app.Realtime.DisposeAsync();
+            }
         }
 
         private void OnEstadoRealtime(bool conectado)
@@ -231,7 +237,7 @@ namespace Hotel.WindowsForms.Views
             bool saludOk = await _app.Api.VerificarSaludAsync();
             if (saludOk)
             {
-                await _app.Realtime.ConectarAsync(_app.Api.BaseUrl);
+                await _app.Realtime.ConectarAsync(_app.Api.BaseUrl, _app.SesionActual?.Token);
                 await CargarDashboardAsync();
             }
             else

@@ -15,6 +15,19 @@ namespace Hotel.WindowsForms.Controllers
             Api = new HotelApiClient(apiBaseUrl);
             Realtime = new HotelRealtimeService();
         }
+
+        public void IniciarSesion(LoginResponseModel sesion)
+        {
+            ArgumentNullException.ThrowIfNull(sesion);
+            SesionActual = sesion;
+            Api.EstablecerToken(sesion.Token);
+        }
+
+        public void CerrarSesion()
+        {
+            SesionActual = null;
+            Api.LimpiarToken();
+        }
     }
 
     public class AuthMvcController
