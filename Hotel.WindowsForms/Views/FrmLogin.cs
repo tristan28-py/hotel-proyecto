@@ -75,8 +75,11 @@ namespace Hotel.WindowsForms.Views
 
             if (!res.Success || res.Data == null)
             {
-                lblEstadoApi.Text = res.Error;
-                MessageBox.Show(res.Error, "Acceso denegado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                string error = string.IsNullOrWhiteSpace(res.Error)
+                    ? "No se pudo validar el acceso con el servidor."
+                    : res.Error;
+                lblEstadoApi.Text = error;
+                MessageBox.Show(error, "Acceso denegado", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -106,7 +109,10 @@ namespace Hotel.WindowsForms.Views
 
             if (!res.Success || res.Data == null)
             {
-                MessageBox.Show(res.Error, "No se pudo completar el registro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                string error = string.IsNullOrWhiteSpace(res.Error)
+                    ? "No se pudo completar el registro en el servidor."
+                    : res.Error;
+                MessageBox.Show(error, "No se pudo completar el registro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 

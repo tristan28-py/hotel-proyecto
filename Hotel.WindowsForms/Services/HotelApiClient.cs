@@ -13,8 +13,8 @@ namespace Hotel.WindowsForms.Services
             PropertyNameCaseInsensitive = true
         };
 
-        private HttpClient _http;
-        private string? _token;
+        private volatile HttpClient _http;
+        private volatile string? _token;
 
         public string BaseUrl { get; private set; }
 
@@ -27,7 +27,7 @@ namespace Hotel.WindowsForms.Services
             }
 
             BaseUrl = normalizada;
-            _http = CrearHttpClient(baseUri!, _token);
+            _http = CrearHttpClient(baseUri!);
         }
 
         public bool ActualizarBaseUrl(string nuevaUrl)
@@ -38,7 +38,7 @@ namespace Hotel.WindowsForms.Services
             if (string.Equals(normalizada, BaseUrl, StringComparison.OrdinalIgnoreCase))
                 return true;
 
-            HttpClient nuevoHttp = CrearHttpClient(baseUri!, _token);
+            HttpClient nuevoHttp = CrearHttpClient(baseUri!);
             HttpClient anterior = _http;
             _http = nuevoHttp;
             BaseUrl = normalizada;
@@ -48,21 +48,34 @@ namespace Hotel.WindowsForms.Services
 
         public void EstablecerToken(string? token)
         {
-            _token = string.IsNullOrWhiteSpace(token) ? null : token.Trim();
-            AplicarHeaderAutorizacion(_http, _token);
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                _token = null;
+                return;
+            }
+
+            string trimmed = token.Trim();
+            if (ContieneCaracteresInvalidosHeader(trimmed) ||
+                !AuthenticationHeaderValue.TryParse($"Bearer {trimmed}", out _))
+            {
+                _token = null;
+                return;
+            }
+
+            _token = trimmed;
         }
 
         public void LimpiarToken()
         {
             _token = null;
-            AplicarHeaderAutorizacion(_http, null);
         }
 
         public async Task<bool> VerificarSaludAsync()
         {
             try
             {
-                using var res = await _http.GetAsync("api/health");
+                HttpClient client = _http;
+                using var res = await client.GetAsync("api/health");
                 return res.IsSuccessStatusCode;
             }
             catch
@@ -71,20 +84,75 @@ namespace Hotel.WindowsForms.Services
             }
         }
 
-        public async Task<Result<T>> GetAsync<T>(string endpoint)
+        public Task<Result<T>> GetAsync<T>(string endpoint) =>
+            EnviarAsync<T>(
+                HttpMethod.Get,
+                endpoint,
+                body: null,
+                mensajeTimeout: "Tiempo de espera agotado al conectar con el servidor.",
+                prefijoErrorRed: "No se pudo conectar con la API");
+
+        public Task<Result<T>> PostAsync<T>(string endpoint, object? body = null) =>
+            EnviarAsync<T>(
+                HttpMethod.Post,
+                endpoint,
+                body,
+                mensajeTimeout: "Tiempo de espera agotado al enviar datos al servidor.",
+                prefijoErrorRed: "Error de red con la API");
+
+        public Task<Result<T>> PutAsync<T>(string endpoint, object body) =>
+            EnviarAsync<T>(
+                HttpMethod.Put,
+                endpoint,
+                body,
+                mensajeTimeout: "Tiempo de espera agotado al actualizar datos en el servidor.",
+                prefijoErrorRed: "Error de red con la API");
+
+        public Task<Result<T>> PatchAsync<T>(string endpoint) =>
+            EnviarAsync<T>(
+                HttpMethod.Patch,
+                endpoint,
+                body: null,
+                mensajeTimeout: "Tiempo de espera agotado al actualizar el estado en el servidor.",
+                prefijoErrorRed: "Error de red con la API");
+
+        public Task<Result<T>> DeleteAsync<T>(string endpoint) =>
+            EnviarAsync<T>(
+                HttpMethod.Delete,
+                endpoint,
+                body: null,
+                mensajeTimeout: "Tiempo de espera agotado al eliminar datos en el servidor.",
+                prefijoErrorRed: "Error de red con la API");
+
+        private async Task<Result<T>> EnviarAsync<T>(
+            HttpMethod method,
+            string endpoint,
+            object? body,
+            string mensajeTimeout,
+            string prefijoErrorRed)
         {
             try
             {
-                using var response = await _http.GetAsync(endpoint.TrimStart('/'));
+                HttpClient client = _http;
+                string? token = _token;
+
+                using var request = new HttpRequestMessage(method, endpoint.TrimStart('/'));
+                if (!string.IsNullOrWhiteSpace(token))
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+                if (body != null)
+                    request.Content = JsonContent.Create(body, body.GetType(), mediaType: null, options: JsonOptions);
+
+                using var response = await client.SendAsync(request);
                 return await DeserializarRespuestaAsync<T>(response);
             }
             catch (TaskCanceledException)
             {
-                return Result<T>.Fail("Tiempo de espera agotado al conectar con el servidor.", 408);
+                return Result<T>.Fail(mensajeTimeout, 408);
             }
             catch (HttpRequestException ex)
             {
-                return Result<T>.Fail($"No se pudo conectar con la API ({BaseUrl}): {ex.Message}", 503);
+                return Result<T>.Fail($"{prefijoErrorRed} ({BaseUrl}): {ex.Message}", 503);
             }
             catch (Exception ex)
             {
@@ -92,109 +160,22 @@ namespace Hotel.WindowsForms.Services
             }
         }
 
-        public async Task<Result<T>> PostAsync<T>(string endpoint, object? body = null)
-        {
-            try
-            {
-                using HttpResponseMessage response = body == null
-                    ? await _http.PostAsync(endpoint.TrimStart('/'), null)
-                    : await _http.PostAsJsonAsync(endpoint.TrimStart('/'), body, JsonOptions);
-                return await DeserializarRespuestaAsync<T>(response);
-            }
-            catch (TaskCanceledException)
-            {
-                return Result<T>.Fail("Tiempo de espera agotado al enviar datos al servidor.", 408);
-            }
-            catch (HttpRequestException ex)
-            {
-                return Result<T>.Fail($"Error de red con la API ({BaseUrl}): {ex.Message}", 503);
-            }
-            catch (Exception ex)
-            {
-                return Result<T>.Fail($"Error inesperado: {ex.Message}", 500);
-            }
-        }
-
-        public async Task<Result<T>> PutAsync<T>(string endpoint, object body)
-        {
-            try
-            {
-                using var response = await _http.PutAsJsonAsync(endpoint.TrimStart('/'), body, JsonOptions);
-                return await DeserializarRespuestaAsync<T>(response);
-            }
-            catch (TaskCanceledException)
-            {
-                return Result<T>.Fail("Tiempo de espera agotado al actualizar datos en el servidor.", 408);
-            }
-            catch (HttpRequestException ex)
-            {
-                return Result<T>.Fail($"Error de red con la API ({BaseUrl}): {ex.Message}", 503);
-            }
-            catch (Exception ex)
-            {
-                return Result<T>.Fail($"Error inesperado: {ex.Message}", 500);
-            }
-        }
-
-        public async Task<Result<T>> PatchAsync<T>(string endpoint)
-        {
-            try
-            {
-                using var request = new HttpRequestMessage(HttpMethod.Patch, endpoint.TrimStart('/'));
-                using var response = await _http.SendAsync(request);
-                return await DeserializarRespuestaAsync<T>(response);
-            }
-            catch (TaskCanceledException)
-            {
-                return Result<T>.Fail("Tiempo de espera agotado al actualizar el estado en el servidor.", 408);
-            }
-            catch (HttpRequestException ex)
-            {
-                return Result<T>.Fail($"Error de red con la API ({BaseUrl}): {ex.Message}", 503);
-            }
-            catch (Exception ex)
-            {
-                return Result<T>.Fail($"Error inesperado: {ex.Message}", 500);
-            }
-        }
-
-        public async Task<Result<T>> DeleteAsync<T>(string endpoint)
-        {
-            try
-            {
-                using var response = await _http.DeleteAsync(endpoint.TrimStart('/'));
-                return await DeserializarRespuestaAsync<T>(response);
-            }
-            catch (TaskCanceledException)
-            {
-                return Result<T>.Fail("Tiempo de espera agotado al eliminar datos en el servidor.", 408);
-            }
-            catch (HttpRequestException ex)
-            {
-                return Result<T>.Fail($"Error de red con la API ({BaseUrl}): {ex.Message}", 503);
-            }
-            catch (Exception ex)
-            {
-                return Result<T>.Fail($"Error inesperado: {ex.Message}", 500);
-            }
-        }
-
-        private static HttpClient CrearHttpClient(Uri baseUri, string? token)
-        {
-            var client = new HttpClient
+        private static HttpClient CrearHttpClient(Uri baseUri) =>
+            new()
             {
                 BaseAddress = baseUri,
                 Timeout = TimeSpan.FromSeconds(25)
             };
-            AplicarHeaderAutorizacion(client, token);
-            return client;
-        }
 
-        private static void AplicarHeaderAutorizacion(HttpClient client, string? token)
+        private static bool ContieneCaracteresInvalidosHeader(string valor)
         {
-            client.DefaultRequestHeaders.Authorization = string.IsNullOrWhiteSpace(token)
-                ? null
-                : new AuthenticationHeaderValue("Bearer", token);
+            foreach (char c in valor)
+            {
+                if (char.IsWhiteSpace(c) || char.IsControl(c))
+                    return true;
+            }
+
+            return false;
         }
 
         private static bool TryNormalizarBaseUrl(string? url, out Uri? baseUri, out string normalizada)
@@ -294,7 +275,7 @@ namespace Hotel.WindowsForms.Services
             }
 
             return response.IsSuccessStatusCode
-                ? Result<T>.Ok(default!, statusCode)
+                ? Result<T>.Fail($"Respuesta inesperada del servidor (HTTP {statusCode}): {RecortarMensaje(raw)}", statusCode)
                 : Result<T>.Fail($"Error HTTP {statusCode}: {RecortarMensaje(raw)}", statusCode);
         }
 
