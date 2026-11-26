@@ -31,6 +31,9 @@ namespace Hotel.WindowsForms.Services
                 await _gate.WaitAsync(ct);
                 gateAdquirido = true;
 
+                if (ct.IsCancellationRequested || !EsVersionActual(version))
+                    return;
+
                 await DesconectarInternoAsync();
 
                 if (ct.IsCancellationRequested || !EsVersionActual(version))
@@ -142,6 +145,9 @@ namespace Hotel.WindowsForms.Services
             await _gate.WaitAsync();
             try
             {
+                if (!EsVersionActual(version))
+                    return;
+
                 bool habiaConexion = await DesconectarInternoAsync();
                 if ((habiaConexion || canceloEnVuelo) && EsVersionActual(version))
                     EstadoConexionCambiado?.Invoke(false);

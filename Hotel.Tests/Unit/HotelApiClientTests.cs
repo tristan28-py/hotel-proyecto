@@ -583,9 +583,12 @@ namespace Hotel.Tests.Unit
                 using var splitMinimo = new SplitContainer
                 {
                     Orientation = Orientation.Vertical,
-                    Size = new Size(4, 200),
+                    Panel1MinSize = 0,
+                    Panel2MinSize = 0,
                     SplitterWidth = 4
                 };
+                splitMinimo.Size = new Size(4, 200);
+                Assert.True(splitMinimo.Width <= splitMinimo.SplitterWidth, $"Se esperaba Width <= SplitterWidth pero Width={splitMinimo.Width}, SplitterWidth={splitMinimo.SplitterWidth}");
                 Assert.Null(Record.Exception(() => UiTheme.AjustarSplitSeguro(splitMinimo, 100, 50, 50)));
 
                 // 4. Caso Panel1Collapsed = true
