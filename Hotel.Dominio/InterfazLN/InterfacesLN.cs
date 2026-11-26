@@ -14,7 +14,14 @@ namespace Hotel.Dominio.InterfazLN
 
     public interface IHabitacionLN
     {
-        Task<Result<IEnumerable<ETHabitacion>>> ListarAsync(bool soloActivas = false);
+        Task<Result<IEnumerable<ETHabitacion>>> ListarAsync(
+            bool soloActivas = false,
+            int? tipoHabitacionId = null,
+            string? estado = null,
+            int? capacidadMinima = null,
+            decimal? tarifaMin = null,
+            decimal? tarifaMax = null,
+            string? ordenarPor = null);
         Task<Result<ETHabitacion>> ObtenerPorIdAsync(int id);
         Task<Result<ETHabitacion>> InsertarAsync(ETHabitacion dto);
         Task<Result<ETHabitacion>> ModificarAsync(ETHabitacion dto);
@@ -24,7 +31,9 @@ namespace Hotel.Dominio.InterfazLN
             DateOnly fechaInicio,
             DateOnly fechaFin,
             int cantidadHuespedes,
-            int? tipoHabitacionId = null);
+            int? tipoHabitacionId = null,
+            decimal? tarifaMin = null,
+            decimal? tarifaMax = null);
     }
 
     public interface IClienteLN
@@ -50,6 +59,7 @@ namespace Hotel.Dominio.InterfazLN
         Task<Result<ETReservacion>> ObtenerPorCodigoAsync(string codigo);
         Task<Result<CotizacionResponseDTO>> CotizarAsync(CotizacionRequestDTO request);
         Task<Result<ETReservacion>> CrearReservacionAsync(CrearReservacionRequestDTO request);
+        Task<Result<ETReservacion>> ModificarReservacionAsync(int reservacionId, ModificarReservacionRequestDTO request);
         Task<Result<ETReservacion>> ConfirmarReservacionAsync(int reservacionId);
         Task<Result<ETReservacion>> CancelarReservacionAsync(int reservacionId, string? motivo = null);
         Task<Result<ETReservacion>> RegistrarCheckInAsync(CheckInRequestDTO request);
@@ -78,6 +88,7 @@ namespace Hotel.Dominio.InterfazLN
             string? estado = null,
             DateOnly? fecha = null);
         Task<Result<ETPedidoRestaurante>> CrearPedidoAsync(CrearPedidoRestauranteRequestDTO request);
+        Task<Result<ETPedidoRestaurante>> ModificarPedidoAsync(int pedidoId, ModificarPedidoRestauranteRequestDTO request);
         Task<Result<ETPedidoRestaurante>> CambiarEstadoPedidoAsync(int pedidoId, string nuevoEstado);
         Task<Result<ETPedidoRestaurante>> CancelarPedidoAsync(int pedidoId);
     }
