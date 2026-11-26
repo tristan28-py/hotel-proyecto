@@ -132,6 +132,21 @@ namespace Hotel.Tests
             Assert.False(resSinRef.Success);
             Assert.Equal(400, resSinRef.StatusCode);
 
+            // MontoAnticipoPagado sub-centavo (0.001m -> redondea a 0.00m) -> 400 antes del CHECK SQL
+            var resAnticipoSubCentavo = await ln.CrearReservacionAsync(new CrearReservacionRequestDTO
+            {
+                ClienteId = cliente.Id,
+                HabitacionId = hab101.Id,
+                FechaInicio = hoy.AddDays(2),
+                FechaFin = hoy.AddDays(4),
+                CantidadHuespedes = 1,
+                ConfirmarConAnticipo = true,
+                MontoAnticipoPagado = 0.001m,
+                MetodoPagoAnticipo = MetodoPagoConst.Efectivo
+            });
+            Assert.False(resAnticipoSubCentavo.Success);
+            Assert.Equal(400, resAnticipoSubCentavo.StatusCode);
+
             // Efectivo con permitirEfectivo = false (rol Cliente) -> 403
             var resClienteEfectivo = await ln.CrearReservacionAsync(
                 new CrearReservacionRequestDTO
@@ -720,7 +735,33 @@ namespace Hotel.Tests
             Assert.False(coTotalNegativo.Success);
             Assert.Equal(400, coTotalNegativo.StatusCode);
 
-            // 3. MontoPagoFinal negativo (o 0) -> 400
+            // 2b. AjustesCheckOut fuera del límite permitido (±100_000m) -> 400
+            var coAjusteFueraLimitePos = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
+            {
+                ReservacionId = reservaId,
+                AjustesCheckOut = 100_000.01m
+            });
+            Assert.False(coAjusteFueraLimitePos.Success);
+            Assert.Equal(400, coAjusteFueraLimitePos.StatusCode);
+
+            var coAjusteFueraLimiteNeg = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
+            {
+                ReservacionId = reservaId,
+                AjustesCheckOut = -100_000.01m
+            });
+            Assert.False(coAjusteFueraLimiteNeg.Success);
+            Assert.Equal(400, coAjusteFueraLimiteNeg.StatusCode);
+
+            // 2c. Ajuste negativo con totalGeneral >= 0m (232 + 20 - 200 = 52.00) pero menor que pagadoActual (100.00) -> saldo negativo -> 400
+            var coSaldoNegativoPorAjuste = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
+            {
+                ReservacionId = reservaId,
+                AjustesCheckOut = -200.00m
+            });
+            Assert.False(coSaldoNegativoPorAjuste.Success);
+            Assert.Equal(400, coSaldoNegativoPorAjuste.StatusCode);
+
+            // 3. MontoPagoFinal negativo, cero o sub-centavo (0.001m -> 0.00m) -> 400
             var coPagoNegativo = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
             {
                 ReservacionId = reservaId,
@@ -729,6 +770,24 @@ namespace Hotel.Tests
             });
             Assert.False(coPagoNegativo.Success);
             Assert.Equal(400, coPagoNegativo.StatusCode);
+
+            var coPagoCero = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
+            {
+                ReservacionId = reservaId,
+                MontoPagoFinal = 0m,
+                MetodoPagoFinal = MetodoPagoConst.Efectivo
+            });
+            Assert.False(coPagoCero.Success);
+            Assert.Equal(400, coPagoCero.StatusCode);
+
+            var coPagoSubCentavo = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
+            {
+                ReservacionId = reservaId,
+                MontoPagoFinal = 0.001m,
+                MetodoPagoFinal = MetodoPagoConst.Efectivo
+            });
+            Assert.False(coPagoSubCentavo.Success);
+            Assert.Equal(400, coPagoSubCentavo.StatusCode);
 
             // 4. Saldo pendiente de exactamente un centavo (0.01m) -> 400 (sin tolerancia)
             var coUnCentavo = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
@@ -1260,6 +1319,20 @@ namespace Hotel.Tests
             Assert.False(coFallo.Success);
             Assert.Equal(500, coFallo.StatusCode);
             Assert.True(uowFallo.Rollbacks >= 2);
+
+            // 4. Excepción secundaria dentro de RollbackAsync no escapa y DiscardChanges sigue ejecutándose
+            await using var uowBaseSecundario = fixture.CrearUnidadTrabajoAdicional();
+            var uowRollbackFalla = new UnidadTrabajoFalloContarStub(uowBaseSecundario)
+            {
+                LanzarEnRollback = true
+            };
+            var lnRollbackFalla = new ReservacionLN(uowRollbackFalla, fixture.Mapper, fixture.Reloj, fixture.Opciones);
+
+            var confConRollbackRoto = await lnRollbackFalla.ConfirmarReservacionAsync(crearPendiente.Data.Id);
+            Assert.False(confConRollbackRoto.Success);
+            Assert.Equal(500, confConRollbackRoto.StatusCode);
+            Assert.Equal(1, uowRollbackFalla.Rollbacks);
+            Assert.Equal(1, uowRollbackFalla.DiscardCalls);
         }
 
         [Fact]
@@ -1300,6 +1373,8 @@ namespace Hotel.Tests
                 TipoComprobante = TipoComprobanteConst.Recibo,
                 NumeroComprobante = $"REC-{reservaId:D4}-2"
             });
+            await fixture.Context.SaveChangesAsync();
+            fixture.Context.ChangeTracker.Clear();
 
             var ciRes = await ln.RegistrarCheckInAsync(new CheckInRequestDTO
             {
@@ -1588,6 +1663,8 @@ namespace Hotel.Tests
         {
             private readonly IUnidadTrabajoEF _inner;
             public int Rollbacks { get; private set; }
+            public int DiscardCalls { get; private set; }
+            public bool LanzarEnRollback { get; set; }
 
             public UnidadTrabajoFalloContarStub(IUnidadTrabajoEF inner) => _inner = inner;
 
@@ -1609,8 +1686,14 @@ namespace Hotel.Tests
             public void CompletarTran() => _inner.CompletarTran();
             public Task CompletarTranAsync() => _inner.CompletarTranAsync();
             public void Rollback() { Rollbacks++; _inner.Rollback(); }
-            public Task RollbackAsync() { Rollbacks++; return _inner.RollbackAsync(); }
-            public void DiscardChanges() => _inner.DiscardChanges();
+            public async Task RollbackAsync()
+            {
+                Rollbacks++;
+                await _inner.RollbackAsync();
+                if (LanzarEnRollback)
+                    throw new InvalidOperationException("Conexión abortada durante el rollback.");
+            }
+            public void DiscardChanges() { DiscardCalls++; _inner.DiscardChanges(); }
             public void CerrarConexion() => _inner.CerrarConexion();
             public Task<bool> PuedeConectarAsync() => _inner.PuedeConectarAsync();
             public void Dispose() { }

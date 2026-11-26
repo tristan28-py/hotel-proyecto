@@ -1539,6 +1539,10 @@ namespace Hotel.LogicaNegocio.Implementaciones
             {
                 await _uow.RollbackAsync();
             }
+            catch
+            {
+                // Ignorar si la conexión o transacción ya fue abortada durante un fallo de persistencia
+            }
             finally
             {
                 try
