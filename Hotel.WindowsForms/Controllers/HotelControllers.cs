@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hotel.Utilitario;
 using Hotel.WindowsForms.Models;
 using Hotel.WindowsForms.Services;
@@ -8,7 +9,7 @@ namespace Hotel.WindowsForms.Controllers
     {
         public HotelApiClient Api { get; }
         public HotelRealtimeService Realtime { get; }
-        public LoginResponseModel? SesionActual { get; set; }
+        public LoginResponseModel? SesionActual { get; private set; }
 
         public HotelAppContext(string apiBaseUrl)
         {
@@ -68,8 +69,24 @@ namespace Hotel.WindowsForms.Controllers
         public Task<Result<bool>> EliminarTipoAsync(int id) =>
             _api.DeleteAsync<bool>($"api/tiposhabitacion/{id}");
 
-        public Task<Result<List<HabitacionModel>>> ListarHabitacionesAsync(bool soloActivas = false) =>
-            _api.GetAsync<List<HabitacionModel>>($"api/habitaciones?soloActivas={soloActivas}");
+        public Task<Result<List<HabitacionModel>>> ListarHabitacionesAsync(
+            bool soloActivas = false,
+            int? tipoHabitacionId = null,
+            string? estado = null,
+            int? capacidadMinima = null,
+            decimal? tarifaMin = null,
+            decimal? tarifaMax = null,
+            string? ordenarPor = null)
+        {
+            var qs = new List<string> { $"soloActivas={soloActivas}" };
+            if (tipoHabitacionId.HasValue) qs.Add($"tipoHabitacionId={tipoHabitacionId.Value}");
+            if (!string.IsNullOrWhiteSpace(estado)) qs.Add($"estado={Uri.EscapeDataString(estado)}");
+            if (capacidadMinima.HasValue) qs.Add($"capacidadMinima={capacidadMinima.Value}");
+            if (tarifaMin.HasValue) qs.Add($"tarifaMin={tarifaMin.Value.ToString(CultureInfo.InvariantCulture)}");
+            if (tarifaMax.HasValue) qs.Add($"tarifaMax={tarifaMax.Value.ToString(CultureInfo.InvariantCulture)}");
+            if (!string.IsNullOrWhiteSpace(ordenarPor)) qs.Add($"ordenarPor={Uri.EscapeDataString(ordenarPor)}");
+            return _api.GetAsync<List<HabitacionModel>>($"api/habitaciones?{string.Join("&", qs)}");
+        }
 
         public Task<Result<HabitacionModel>> CrearHabitacionAsync(HabitacionModel dto) =>
             _api.PostAsync<HabitacionModel>("api/habitaciones", dto);
@@ -83,11 +100,24 @@ namespace Hotel.WindowsForms.Controllers
         public Task<Result<bool>> DesactivarHabitacionAsync(int id) =>
             _api.DeleteAsync<bool>($"api/habitaciones/{id}");
 
-        public Task<Result<List<HabitacionModel>>> BuscarDisponiblesAsync(DateOnly inicio, DateOnly fin, int huespedes, int? tipoId = null)
+        public Task<Result<List<HabitacionModel>>> BuscarDisponiblesAsync(
+            DateOnly inicio,
+            DateOnly fin,
+            int huespedes,
+            int? tipoId = null,
+            decimal? tarifaMin = null,
+            decimal? tarifaMax = null)
         {
-            string url = $"api/habitaciones/disponibles?fechaInicio={inicio:yyyy-MM-dd}&fechaFin={fin:yyyy-MM-dd}&huespedes={huespedes}";
-            if (tipoId.HasValue) url += $"&tipoHabitacionId={tipoId.Value}";
-            return _api.GetAsync<List<HabitacionModel>>(url);
+            var qs = new List<string>
+            {
+                $"fechaInicio={inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+                $"fechaFin={fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+                $"huespedes={huespedes}"
+            };
+            if (tipoId.HasValue) qs.Add($"tipoHabitacionId={tipoId.Value}");
+            if (tarifaMin.HasValue) qs.Add($"tarifaMin={tarifaMin.Value.ToString(CultureInfo.InvariantCulture)}");
+            if (tarifaMax.HasValue) qs.Add($"tarifaMax={tarifaMax.Value.ToString(CultureInfo.InvariantCulture)}");
+            return _api.GetAsync<List<HabitacionModel>>($"api/habitaciones/disponibles?{string.Join("&", qs)}");
         }
     }
 
@@ -119,14 +149,21 @@ namespace Hotel.WindowsForms.Controllers
         private readonly HotelApiClient _api;
         public ReservacionesMvcController(HotelApiClient api) => _api = api;
 
-        public Task<Result<List<ReservacionModel>>> BuscarAsync(string? buscar = null, string? estado = null, DateOnly? desde = null, DateOnly? hasta = null, int? clienteId = null)
+        public Task<Result<List<ReservacionModel>>> BuscarAsync(
+            string? buscar = null,
+            string? estado = null,
+            DateOnly? desde = null,
+            DateOnly? hasta = null,
+            int? clienteId = null,
+            int? habitacionId = null)
         {
             var qs = new List<string>();
             if (!string.IsNullOrWhiteSpace(buscar)) qs.Add($"buscar={Uri.EscapeDataString(buscar)}");
             if (clienteId.HasValue) qs.Add($"clienteId={clienteId.Value}");
+            if (habitacionId.HasValue) qs.Add($"habitacionId={habitacionId.Value}");
             if (!string.IsNullOrWhiteSpace(estado)) qs.Add($"estado={Uri.EscapeDataString(estado)}");
-            if (desde.HasValue) qs.Add($"desde={desde.Value:yyyy-MM-dd}");
-            if (hasta.HasValue) qs.Add($"hasta={hasta.Value:yyyy-MM-dd}");
+            if (desde.HasValue) qs.Add($"desde={desde.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            if (hasta.HasValue) qs.Add($"hasta={hasta.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
             string url = qs.Count > 0 ? $"api/reservaciones?{string.Join("&", qs)}" : "api/reservaciones";
             return _api.GetAsync<List<ReservacionModel>>(url);
         }
@@ -163,8 +200,12 @@ namespace Hotel.WindowsForms.Controllers
         public Task<Result<PagoModel>> RegistrarPagoAsync(PagoModel pago) =>
             _api.PostAsync<PagoModel>("api/pagos", pago);
 
+        public Task<Result<ComprobantePagoModel>> ObtenerComprobanteAsync(int pagoId) =>
+            _api.GetAsync<ComprobantePagoModel>($"api/pagos/{pagoId}/comprobante");
+
         public Task<Result<List<MatrizOcupacionHabitacionModel>>> ObtenerMatrizAsync(DateOnly inicio, DateOnly fin) =>
-            _api.GetAsync<List<MatrizOcupacionHabitacionModel>>($"api/reservaciones/matriz-ocupacion?fechaInicio={inicio:yyyy-MM-dd}&fechaFin={fin:yyyy-MM-dd}");
+            _api.GetAsync<List<MatrizOcupacionHabitacionModel>>(
+                $"api/reservaciones/matriz-ocupacion?fechaInicio={inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&fechaFin={fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
     }
 
     public class RestauranteMvcController
@@ -178,6 +219,12 @@ namespace Hotel.WindowsForms.Controllers
         public Task<Result<CategoriaPlatilloModel>> GuardarCategoriaAsync(CategoriaPlatilloModel dto) =>
             _api.PostAsync<CategoriaPlatilloModel>("api/restaurante/categorias", dto);
 
+        public Task<Result<CategoriaPlatilloModel>> ActualizarCategoriaAsync(CategoriaPlatilloModel dto) =>
+            _api.PutAsync<CategoriaPlatilloModel>($"api/restaurante/categorias/{dto.Id}", dto);
+
+        public Task<Result<bool>> DesactivarCategoriaAsync(int id) =>
+            _api.DeleteAsync<bool>($"api/restaurante/categorias/{id}");
+
         public Task<Result<List<PlatilloModel>>> ListarPlatillosAsync(int? categoriaId = null, bool soloDisponibles = false)
         {
             string url = $"api/restaurante/platillos?soloDisponibles={soloDisponibles}";
@@ -188,14 +235,29 @@ namespace Hotel.WindowsForms.Controllers
         public Task<Result<PlatilloModel>> GuardarPlatilloAsync(PlatilloModel dto) =>
             _api.PostAsync<PlatilloModel>("api/restaurante/platillos", dto);
 
+        public Task<Result<PlatilloModel>> ActualizarPlatilloAsync(PlatilloModel dto) =>
+            _api.PutAsync<PlatilloModel>($"api/restaurante/platillos/{dto.Id}", dto);
+
         public Task<Result<bool>> DesactivarPlatilloAsync(int id) =>
             _api.DeleteAsync<bool>($"api/restaurante/platillos/{id}");
 
-        public Task<Result<List<PedidoRestauranteModel>>> ListarPedidosAsync(int? reservacionId = null, string? estado = null)
+        public Task<Result<List<PedidoRestauranteModel>>> ListarPedidosAsync(
+            int? reservacionId = null,
+            string? estado = null,
+            DateOnly? fecha = null,
+            int? clienteId = null,
+            int? habitacionId = null,
+            DateOnly? desde = null,
+            DateOnly? hasta = null)
         {
             var qs = new List<string>();
             if (reservacionId.HasValue) qs.Add($"reservacionId={reservacionId.Value}");
             if (!string.IsNullOrWhiteSpace(estado)) qs.Add($"estado={Uri.EscapeDataString(estado)}");
+            if (fecha.HasValue) qs.Add($"fecha={fecha.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            if (clienteId.HasValue) qs.Add($"clienteId={clienteId.Value}");
+            if (habitacionId.HasValue) qs.Add($"habitacionId={habitacionId.Value}");
+            if (desde.HasValue) qs.Add($"desde={desde.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            if (hasta.HasValue) qs.Add($"hasta={hasta.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
             string url = qs.Count > 0 ? $"api/restaurante/pedidos?{string.Join("&", qs)}" : "api/restaurante/pedidos";
             return _api.GetAsync<List<PedidoRestauranteModel>>(url);
         }
@@ -224,10 +286,26 @@ namespace Hotel.WindowsForms.Controllers
         public Task<Result<List<ResumenMensualOcupacionModel>>> ObtenerOcupacionMensualAsync(int anio) =>
             _api.GetAsync<List<ResumenMensualOcupacionModel>>($"api/reportes/ocupacion-mensual/{anio}");
 
-        public Task<Result<ReporteIngresosModel>> ObtenerIngresosAsync(DateOnly inicio, DateOnly fin) =>
-            _api.GetAsync<ReporteIngresosModel>($"api/reportes/ingresos?fechaInicio={inicio:yyyy-MM-dd}&fechaFin={fin:yyyy-MM-dd}");
+        public Task<Result<ReporteOcupacionPeriodoModel>> ObtenerOcupacionPeriodoAsync(DateOnly inicio, DateOnly fin) =>
+            _api.GetAsync<ReporteOcupacionPeriodoModel>(
+                $"api/reportes/ocupacion-periodo?fechaInicio={inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&fechaFin={fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
 
-        public Task<Result<List<PlatilloMasSolicitadoModel>>> ObtenerPlatillosTopAsync(int top = 10) =>
-            _api.GetAsync<List<PlatilloMasSolicitadoModel>>($"api/reportes/platillos-top?top={top}");
+        public Task<Result<ReporteIngresosModel>> ObtenerIngresosAsync(DateOnly inicio, DateOnly fin) =>
+            _api.GetAsync<ReporteIngresosModel>(
+                $"api/reportes/ingresos?fechaInicio={inicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&fechaFin={fin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+
+        public Task<Result<List<PlatilloMasSolicitadoModel>>> ObtenerPlatillosTopAsync(
+            int top = 10,
+            DateOnly? fechaInicio = null,
+            DateOnly? fechaFin = null)
+        {
+            var qs = new List<string> { $"top={top}" };
+            if (fechaInicio.HasValue) qs.Add($"fechaInicio={fechaInicio.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            if (fechaFin.HasValue) qs.Add($"fechaFin={fechaFin.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
+            return _api.GetAsync<List<PlatilloMasSolicitadoModel>>($"api/reportes/platillos-top?{string.Join("&", qs)}");
+        }
+
+        public Task<Result<ContextoOperativoModel>> ObtenerContextoOperativoAsync(int maxEventos = 25) =>
+            _api.GetAsync<ContextoOperativoModel>($"api/reportes/contexto-operativo?maxEventos={maxEventos}");
     }
 }

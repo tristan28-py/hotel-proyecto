@@ -1,5 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace Hotel.WindowsForms.Helpers
 {
@@ -38,12 +39,16 @@ namespace Hotel.WindowsForms.Helpers
         {
             "Disponible" or "Confirmada" or "Entregado" or "Completada" =>
                 (Color.FromArgb(230, 242, 236), Color.FromArgb(26, 84, 60), Color.FromArgb(45, 122, 89)),
-            "Ocupada" or "Cancelada" or "Cancelado" =>
+            "Ocupada" or "Cancelada" or "Cancelado" or "Critica" or "Crítica" =>
                 (Color.FromArgb(249, 232, 230), Color.FromArgb(139, 50, 44), Color.FromArgb(184, 71, 63)),
-            "EnLimpieza" or "PendientePago" or "Recibido" or "EnCocina" =>
+            "EnLimpieza" or "PendientePago" or "Recibido" or "EnCocina" or "Alerta" =>
                 (Color.FromArgb(251, 241, 220), Color.FromArgb(132, 85, 22), Color.FromArgb(192, 125, 36)),
-            "Reservada" or "EnCurso" or "EnCamino" =>
+            "Reservada" or "EnCurso" or "EnCamino" or "Info" =>
                 (Color.FromArgb(230, 238, 242), Color.FromArgb(38, 75, 94), Color.FromArgb(58, 111, 138)),
+            "Bloqueada" =>
+                (Color.FromArgb(242, 232, 240), Color.FromArgb(104, 52, 92), Color.FromArgb(138, 74, 122)),
+            "Inactiva" =>
+                (Color.FromArgb(235, 234, 231), Color.FromArgb(108, 105, 100), Color.FromArgb(148, 144, 138)),
             _ =>
                 (Color.FromArgb(239, 236, 230), Color.FromArgb(89, 83, 74), Color.FromArgb(122, 114, 103))
         };
@@ -56,6 +61,11 @@ namespace Hotel.WindowsForms.Helpers
             "EnCurso" => "En curso",
             "EnCocina" => "En cocina",
             "EnCamino" => "En camino",
+            "Bloqueada" => "Bloqueada",
+            "Inactiva" => "Inactiva",
+            "Critica" => "Crítica",
+            "Alerta" => "Alerta",
+            "Info" => "Info",
             _ => estado ?? string.Empty
         };
 
@@ -328,11 +338,14 @@ namespace Hotel.WindowsForms.Helpers
             g.DrawPath(borderPen, cardPath);
         }
 
-        public static void EstilizarTabControl(TabControl tab)
+        public static void EstilizarTabControl(TabControl tab) =>
+            EstilizarTabControl(tab, 206);
+
+        public static void EstilizarTabControl(TabControl tab, int anchoTab)
         {
             tab.DrawMode = TabDrawMode.OwnerDrawFixed;
             tab.SizeMode = TabSizeMode.Fixed;
-            tab.ItemSize = new Size(206, 38);
+            tab.ItemSize = new Size(Math.Max(90, anchoTab), 38);
             tab.Padding = new Point(14, 6);
             tab.DrawItem -= TabControl_DrawItem;
             tab.DrawItem += TabControl_DrawItem;
@@ -360,7 +373,7 @@ namespace Hotel.WindowsForms.Helpers
                 g.FillRectangle(activeBrush, bounds.Left + 8, bounds.Bottom - 3, bounds.Width - 16, 3);
             }
 
-            var font = new Font("Segoe UI", 9.25f, selected ? FontStyle.Bold : FontStyle.Regular);
+            using var font = new Font("Segoe UI", 9.25f, selected ? FontStyle.Bold : FontStyle.Regular);
             Color fg = selected ? Primario : TextoSuave;
             TextRenderer.DrawText(
                 g,
@@ -435,7 +448,7 @@ namespace Hotel.WindowsForms.Helpers
         {
             if (sender is not DataGridView grid || e.RowIndex < 0 || e.ColumnIndex < 0) return;
             string colName = grid.Columns[e.ColumnIndex].DataPropertyName;
-            if (colName is not ("Estado" or "EstadoOperativo" or "EstadoPedido")) return;
+            if (colName is not ("Estado" or "EstadoOperativo" or "EstadoOperativoActual" or "EstadoPedido" or "Severidad")) return;
 
             string raw = e.Value?.ToString() ?? string.Empty;
             if (string.IsNullOrEmpty(raw)) return;
@@ -606,6 +619,146 @@ namespace Hotel.WindowsForms.Helpers
         {
             using var path = CrearRutaRedondeada(new RectangleF(0, 0, ctrl.Width, ctrl.Height), radio);
             ctrl.Region = new Region(path);
+        }
+
+        private static readonly ConditionalWeakTable<FlowLayoutPanel, BarraFiltrosBinding> _barrasFiltros = new();
+
+        private sealed class BarraFiltrosBinding
+        {
+            private readonly FlowLayoutPanel _flp;
+            private Control? _parentActual;
+
+            public BarraFiltrosBinding(FlowLayoutPanel flp)
+            {
+                _flp = flp;
+                _flp.ParentChanged += OnParentChanged;
+                _flp.Disposed += OnDisposed;
+                VincularParent(_flp.Parent);
+            }
+
+            public void ActualizarMaximo()
+            {
+                if (_flp.IsDisposed || _parentActual == null || _parentActual.IsDisposed)
+                    return;
+
+                int anchoDisponible = Math.Max(200, _parentActual.ClientSize.Width - _parentActual.Padding.Horizontal);
+                var nuevoMax = new Size(anchoDisponible, 0);
+                if (_flp.MaximumSize != nuevoMax)
+                    _flp.MaximumSize = nuevoMax;
+            }
+
+            private void VincularParent(Control? nuevoParent)
+            {
+                if (ReferenceEquals(_parentActual, nuevoParent))
+                {
+                    ActualizarMaximo();
+                    return;
+                }
+
+                if (_parentActual != null)
+                    _parentActual.Resize -= OnParentResize;
+
+                _parentActual = nuevoParent;
+
+                if (_parentActual != null)
+                {
+                    _parentActual.Resize += OnParentResize;
+                    ActualizarMaximo();
+                }
+            }
+
+            private void OnParentChanged(object? sender, EventArgs e) =>
+                VincularParent(_flp.Parent);
+
+            private void OnParentResize(object? sender, EventArgs e) =>
+                ActualizarMaximo();
+
+            private void OnDisposed(object? sender, EventArgs e)
+            {
+                _flp.ParentChanged -= OnParentChanged;
+                _flp.Disposed -= OnDisposed;
+                if (_parentActual != null)
+                {
+                    _parentActual.Resize -= OnParentResize;
+                    _parentActual = null;
+                }
+            }
+        }
+
+        public static void ConfigurarBarraFiltros(FlowLayoutPanel flp)
+        {
+            ArgumentNullException.ThrowIfNull(flp);
+
+            HabilitarDoubleBuffer(flp);
+            flp.Dock = DockStyle.Top;
+            flp.AutoSize = true;
+            flp.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            flp.WrapContents = true;
+            flp.FlowDirection = FlowDirection.LeftToRight;
+            flp.BackColor = SuperficieLino;
+            flp.Padding = new Padding(12, 8, 12, 8);
+
+            var binding = _barrasFiltros.GetValue(flp, panel => new BarraFiltrosBinding(panel));
+            binding.ActualizarMaximo();
+        }
+
+        public static void LimpiarControlesConDispose(Control contenedor)
+        {
+            ArgumentNullException.ThrowIfNull(contenedor);
+
+            contenedor.SuspendLayout();
+            try
+            {
+                Control[] hijos = contenedor.Controls.Cast<Control>().ToArray();
+                contenedor.Controls.Clear();
+                foreach (Control hijo in hijos)
+                {
+                    if (!hijo.IsDisposed)
+                        hijo.Dispose();
+                }
+            }
+            finally
+            {
+                contenedor.ResumeLayout(true);
+            }
+        }
+
+        public static void AjustarSplitSeguro(SplitContainer split, int distanciaDeseada, int min1, int min2)
+        {
+            ArgumentNullException.ThrowIfNull(split);
+            if (split.IsDisposed || split.Panel1Collapsed || split.Panel2Collapsed)
+                return;
+
+            int total = split.Orientation == Orientation.Vertical ? split.Width : split.Height;
+            int disponible = total - split.SplitterWidth;
+            if (disponible <= 0)
+                return;
+
+            int reqMin1 = Math.Max(0, min1);
+            int reqMin2 = Math.Max(0, min2);
+            int effMin1;
+            int effMin2;
+
+            if ((long)reqMin1 + reqMin2 <= disponible)
+            {
+                effMin1 = reqMin1;
+                effMin2 = reqMin2;
+            }
+            else
+            {
+                long suma = (long)reqMin1 + reqMin2;
+                effMin1 = (int)(disponible * (long)reqMin1 / suma);
+                effMin2 = disponible - effMin1;
+            }
+
+            int maxDistancia = Math.Max(effMin1, disponible - effMin2);
+            int distanciaFinal = Math.Clamp(distanciaDeseada, effMin1, maxDistancia);
+
+            split.Panel1MinSize = 0;
+            split.Panel2MinSize = 0;
+            split.SplitterDistance = distanciaFinal;
+            split.Panel1MinSize = effMin1;
+            split.Panel2MinSize = effMin2;
         }
     }
 }

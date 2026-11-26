@@ -82,6 +82,7 @@ namespace Hotel.WindowsForms.Models
         public string? LlavesAsignadas { get; set; }
         public string? Observaciones { get; set; }
         public DateTime FechaCreacion { get; set; }
+        public byte[]? RowVersion { get; set; }
     }
 
     public class PagoModel
@@ -173,6 +174,7 @@ namespace Hotel.WindowsForms.Models
         public decimal RecargoTemporada { get; set; }
         public decimal RecargoPersonasExtra { get; set; }
         public decimal DescuentoCliente { get; set; }
+        public decimal PorcentajeIva { get; set; }
         public decimal Impuestos { get; set; }
         public decimal CostoTotal { get; set; }
         public decimal MontoAnticipoRequerido { get; set; }
@@ -204,6 +206,7 @@ namespace Hotel.WindowsForms.Models
         public int CantidadHuespedes { get; set; }
         public string? Acompanantes { get; set; }
         public string? Observaciones { get; set; }
+        public byte[]? RowVersion { get; set; }
     }
 
     public class CheckInRequestModel
@@ -212,6 +215,7 @@ namespace Hotel.WindowsForms.Models
         public string? Acompanantes { get; set; }
         public string LlavesAsignadas { get; set; } = string.Empty;
         public string? Observaciones { get; set; }
+        public byte[]? RowVersion { get; set; }
     }
 
     public class CheckOutRequestModel
@@ -223,6 +227,7 @@ namespace Hotel.WindowsForms.Models
         public string? MetodoPagoFinal { get; set; }
         public string? ReferenciaPagoFinal { get; set; }
         public string TipoComprobante { get; set; } = "Factura";
+        public byte[]? RowVersion { get; set; }
     }
 
     public class EstadoCuentaModel
@@ -238,8 +243,26 @@ namespace Hotel.WindowsForms.Models
         public decimal TotalGeneral { get; set; }
         public decimal TotalPagado { get; set; }
         public decimal SaldoPendiente { get; set; }
+        public string? NumeroFacturaFinal { get; set; }
         public List<PagoModel> Pagos { get; set; } = new();
         public List<PedidoRestauranteModel> Pedidos { get; set; } = new();
+    }
+
+    public class ComprobantePagoModel
+    {
+        public PagoModel Pago { get; set; } = new();
+        public int ReservacionId { get; set; }
+        public string CodigoReservacion { get; set; } = string.Empty;
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string ClienteDocumento { get; set; } = string.Empty;
+        public string HabitacionNumero { get; set; } = string.Empty;
+        public decimal CostoHospedaje { get; set; }
+        public decimal TotalRestaurante { get; set; }
+        public decimal AjustesCheckOut { get; set; }
+        public decimal TotalGeneral { get; set; }
+        public decimal TotalPagadoAcumulado { get; set; }
+        public decimal SaldoRestante { get; set; }
+        public List<PedidoRestauranteModel> ConsumosRestaurante { get; set; } = new();
     }
 
     public class CrearPedidoItemModel
@@ -276,11 +299,96 @@ namespace Hotel.WindowsForms.Models
         public int HabitacionesEnLimpieza { get; set; }
         public int HabitacionesEnMantenimiento { get; set; }
         public int HabitacionesBloqueadas { get; set; }
+        public int HabitacionesInactivas { get; set; }
         public decimal PorcentajeOcupacion { get; set; }
         public int LlegadasPendientesHoy { get; set; }
         public int SalidasProgramadasHoy { get; set; }
         public decimal IngresosDelMes { get; set; }
         public int PedidosActivosCocina { get; set; }
+    }
+
+    public class OcupacionDiaResumenModel
+    {
+        public DateOnly Fecha { get; set; }
+        public int Ocupadas { get; set; }
+        public int Reservadas { get; set; }
+        public int Disponibles { get; set; }
+        public int FueraDeServicio { get; set; }
+    }
+
+    public class OcupacionHabitacionResumenModel
+    {
+        public int HabitacionId { get; set; }
+        public string Numero { get; set; } = string.Empty;
+        public int Piso { get; set; }
+        public string TipoHabitacion { get; set; } = string.Empty;
+        public string EstadoOperativoActual { get; set; } = string.Empty;
+        public bool Activa { get; set; }
+        public int NochesOcupadas { get; set; }
+        public int NochesReservadas { get; set; }
+        public int NochesDisponibles { get; set; }
+        public int NochesFueraDeServicio { get; set; }
+        public decimal PorcentajeOcupacion { get; set; }
+    }
+
+    public class ReporteOcupacionPeriodoModel
+    {
+        public DateOnly FechaInicio { get; set; }
+        public DateOnly FechaFin { get; set; }
+        public int DiasPeriodo { get; set; }
+        public int TotalHabitaciones { get; set; }
+        public int HabitacionesActivas { get; set; }
+        public int HabitacionesFueraDeServicio { get; set; }
+        public int HabitacionesOperativas { get; set; }
+        public int NochesOcupadas { get; set; }
+        public int NochesReservadas { get; set; }
+        public int NochesLibres { get; set; }
+        public int NochesFueraDeServicio { get; set; }
+        public int NochesDisponiblesTotales { get; set; }
+        public decimal PorcentajeOcupacionPeriodo { get; set; }
+        public decimal PorcentajeCompromisoPeriodo { get; set; }
+        public List<OcupacionDiaResumenModel> ResumenPorDia { get; set; } = new();
+        public List<OcupacionHabitacionResumenModel> DetallePorHabitacion { get; set; } = new();
+    }
+
+    public class EventoOperativoModel
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Evento { get; set; } = string.Empty;
+        public string Modulo { get; set; } = string.Empty;
+        public string Accion { get; set; } = string.Empty;
+        public int? EntidadId { get; set; }
+        public int? ClienteId { get; set; }
+        public string Resumen { get; set; } = string.Empty;
+        public string? Usuario { get; set; }
+        public string? Rol { get; set; }
+        public DateTime FechaUtc { get; set; }
+        public object? Datos { get; set; }
+    }
+
+    public class AlertaOperativaModel
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public string Severidad { get; set; } = "Info";
+        public string Titulo { get; set; } = string.Empty;
+        public string Mensaje { get; set; } = string.Empty;
+        public int Cantidad { get; set; }
+        public string? Modulo { get; set; }
+    }
+
+    public class ContextoOperativoModel
+    {
+        public DateTime GeneradoUtc { get; set; }
+        public DateOnly FechaHotel { get; set; }
+        public string Rol { get; set; } = string.Empty;
+        public int? ClienteId { get; set; }
+        public DashboardKpiModel? Kpis { get; set; }
+        public List<AlertaOperativaModel> Alertas { get; set; } = new();
+        public List<ReservacionModel> ReservacionesCliente { get; set; } = new();
+        public List<PedidoRestauranteModel> PedidosActivosCliente { get; set; } = new();
+        public decimal SaldoPendienteCliente { get; set; }
+        public List<EventoOperativoModel> EventosRecientes { get; set; } = new();
+        public List<string> AccionesSugeridas { get; set; } = new();
     }
 
     public class MatrizOcupacionDiaModel

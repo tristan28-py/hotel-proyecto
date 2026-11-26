@@ -22,7 +22,9 @@ namespace Hotel.WindowsForms.Helpers
         Clock,
         TrendingUp,
         Sparkles,
-        CheckCircle
+        CheckCircle,
+        MessageCircle,
+        Send
     }
 
     public static class VectorIcons
@@ -228,6 +230,26 @@ namespace Hotel.WindowsForms.Helpers
                         new PointF(x + 7.2f * u, y + 10.2f * u),
                         new PointF(x + 11.2f * u, y + 5.8f * u)
                     ]);
+                    break;
+
+                case IconKind.MessageCircle:
+                    using (var bubblePath = new GraphicsPath())
+                    {
+                        bubblePath.AddArc(x + 2.4f * u, y + 2f * u, 11.2f * u, 11.2f * u, 160f, 310f);
+                        bubblePath.AddLine(x + 6.08f * u, y + 12.86f * u, x + 2.2f * u, y + 13.8f * u);
+                        bubblePath.CloseFigure();
+                        g.DrawPath(pen, bubblePath);
+                    }
+                    break;
+
+                case IconKind.Send:
+                    g.DrawPolygon(pen, [
+                        new PointF(x + 14f * u, y + 2f * u),
+                        new PointF(x + 9.6f * u, y + 14f * u),
+                        new PointF(x + 7.2f * u, y + 8.8f * u),
+                        new PointF(x + 2f * u, y + 6.4f * u)
+                    ]);
+                    g.DrawLine(pen, x + 14f * u, y + 2f * u, x + 7.2f * u, y + 8.8f * u);
                     break;
             }
 

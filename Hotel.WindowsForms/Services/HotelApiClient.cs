@@ -46,23 +46,27 @@ namespace Hotel.WindowsForms.Services
             return true;
         }
 
-        public void EstablecerToken(string? token)
+        public static bool EsTokenValidoParaHeader(string? token)
         {
             if (string.IsNullOrWhiteSpace(token))
-            {
-                _token = null;
-                return;
-            }
+                return false;
 
             string trimmed = token.Trim();
-            if (ContieneCaracteresInvalidosHeader(trimmed) ||
-                !AuthenticationHeaderValue.TryParse($"Bearer {trimmed}", out _))
+            if (ContieneCaracteresInvalidosHeader(trimmed))
+                return false;
+
+            return AuthenticationHeaderValue.TryParse($"Bearer {trimmed}", out _);
+        }
+
+        public void EstablecerToken(string? token)
+        {
+            if (!EsTokenValidoParaHeader(token))
             {
                 _token = null;
                 return;
             }
 
-            _token = trimmed;
+            _token = token!.Trim();
         }
 
         public void LimpiarToken()
@@ -171,7 +175,7 @@ namespace Hotel.WindowsForms.Services
         {
             foreach (char c in valor)
             {
-                if (char.IsWhiteSpace(c) || char.IsControl(c))
+                if (!char.IsAscii(c) || char.IsWhiteSpace(c) || char.IsControl(c))
                     return true;
             }
 

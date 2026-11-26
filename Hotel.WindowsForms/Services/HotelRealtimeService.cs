@@ -1,3 +1,4 @@
+using Hotel.WindowsForms.Models;
 using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Hotel.WindowsForms.Services
@@ -13,14 +14,15 @@ namespace Hotel.WindowsForms.Services
         public event Action? HabitacionesActualizadas;
         public event Action? ReservacionesActualizadas;
         public event Action? RestauranteActualizado;
+        public event Action<EventoOperativoModel>? EventoOperativoRegistrado;
 
         public async Task ConectarAsync(string apiBaseUrl, string? jwtToken = null)
         {
             await DesconectarAsync();
 
             string hubUrl = apiBaseUrl.TrimEnd('/') + "/hubs/hotel";
-            string? tokenNormalizado = string.IsNullOrWhiteSpace(jwtToken) ? null : jwtToken.Trim();
-            _connection = new HubConnectionBuilder()
+            string? tokenNormalizado = HotelApiClient.EsTokenValidoParaHeader(jwtToken) ? jwtToken!.Trim() : null;
+            HubConnection nuevaConexion = new HubConnectionBuilder()
                 .WithUrl(hubUrl, options =>
                 {
                     options.AccessTokenProvider = () => Task.FromResult(tokenNormalizado);
@@ -28,45 +30,62 @@ namespace Hotel.WindowsForms.Services
                 .WithAutomaticReconnect()
                 .Build();
 
-            _connection.On<object>("DashboardActualizado", _ => DashboardActualizado?.Invoke());
-            _connection.On<object>("HabitacionesActualizadas", _ => HabitacionesActualizadas?.Invoke());
-            _connection.On<object>("ReservacionesActualizadas", _ => ReservacionesActualizadas?.Invoke());
-            _connection.On<object>("RestauranteActualizado", _ => RestauranteActualizado?.Invoke());
+            nuevaConexion.On<object>("DashboardActualizado", _ => DashboardActualizado?.Invoke());
+            nuevaConexion.On<object>("HabitacionesActualizadas", _ => HabitacionesActualizadas?.Invoke());
+            nuevaConexion.On<object>("ReservacionesActualizadas", _ => ReservacionesActualizadas?.Invoke());
+            nuevaConexion.On<object>("RestauranteActualizado", _ => RestauranteActualizado?.Invoke());
+            nuevaConexion.On<EventoOperativoModel>("EventoOperativoRegistrado", ev =>
+            {
+                if (ev != null)
+                    EventoOperativoRegistrado?.Invoke(ev);
+            });
 
-            _connection.Reconnecting += _ =>
+            nuevaConexion.Reconnecting += _ =>
             {
-                EstadoConexionCambiado?.Invoke(false);
+                if (ReferenceEquals(_connection, nuevaConexion))
+                    EstadoConexionCambiado?.Invoke(false);
                 return Task.CompletedTask;
             };
-            _connection.Reconnected += _ =>
+            nuevaConexion.Reconnected += _ =>
             {
-                EstadoConexionCambiado?.Invoke(true);
+                if (ReferenceEquals(_connection, nuevaConexion))
+                    EstadoConexionCambiado?.Invoke(true);
                 return Task.CompletedTask;
             };
-            _connection.Closed += _ =>
+            nuevaConexion.Closed += _ =>
             {
-                EstadoConexionCambiado?.Invoke(false);
+                if (ReferenceEquals(_connection, nuevaConexion))
+                    EstadoConexionCambiado?.Invoke(false);
                 return Task.CompletedTask;
             };
+
+            HubConnection? anterior = Interlocked.Exchange(ref _connection, nuevaConexion);
+            if (anterior != null)
+            {
+                try { await anterior.StopAsync(); } catch { }
+                try { await anterior.DisposeAsync(); } catch { }
+            }
 
             try
             {
-                await _connection.StartAsync();
-                EstadoConexionCambiado?.Invoke(true);
+                await nuevaConexion.StartAsync();
+                if (ReferenceEquals(_connection, nuevaConexion))
+                    EstadoConexionCambiado?.Invoke(true);
             }
             catch
             {
-                EstadoConexionCambiado?.Invoke(false);
+                if (ReferenceEquals(_connection, nuevaConexion))
+                    EstadoConexionCambiado?.Invoke(false);
             }
         }
 
         public async Task DesconectarAsync()
         {
-            if (_connection != null)
+            HubConnection? conn = Interlocked.Exchange(ref _connection, null);
+            if (conn != null)
             {
-                try { await _connection.StopAsync(); } catch { }
-                try { await _connection.DisposeAsync(); } catch { }
-                _connection = null;
+                try { await conn.StopAsync(); } catch { }
+                try { await conn.DisposeAsync(); } catch { }
                 EstadoConexionCambiado?.Invoke(false);
             }
         }

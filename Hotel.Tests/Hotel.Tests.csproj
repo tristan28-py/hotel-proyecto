@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -25,6 +26,7 @@
     <ProjectReference Include="..\Hotel.AccesoDatos\Hotel.AccesoDatos.csproj" />
     <ProjectReference Include="..\Hotel.LogicaNegocio\Hotel.LogicaNegocio.csproj" />
     <ProjectReference Include="..\Hotel.Api\Hotel.Api.csproj" />
+    <ProjectReference Include="..\Hotel.WindowsForms\Hotel.WindowsForms.csproj" />
   </ItemGroup>
 
 </Project>
