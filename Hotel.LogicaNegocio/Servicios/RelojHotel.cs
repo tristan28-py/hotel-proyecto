@@ -32,14 +32,13 @@ namespace Hotel.LogicaNegocio.Servicios
             if (fechaHora.Kind == DateTimeKind.Utc)
                 return fechaHora;
 
-            if (fechaHora.Kind == DateTimeKind.Local && _zonaHoraria.Equals(TimeZoneInfo.Local))
+            if (fechaHora.Kind == DateTimeKind.Local)
                 return fechaHora.ToUniversalTime();
 
-            DateTime sinTipo = DateTime.SpecifyKind(fechaHora, DateTimeKind.Unspecified);
-            if (_zonaHoraria.IsInvalidTime(sinTipo))
-                sinTipo = sinTipo.AddHours(1);
+            if (_zonaHoraria.IsInvalidTime(fechaHora))
+                fechaHora = fechaHora.AddHours(1);
 
-            return TimeZoneInfo.ConvertTimeToUtc(sinTipo, _zonaHoraria);
+            return TimeZoneInfo.ConvertTimeToUtc(fechaHora, _zonaHoraria);
         }
 
         public DateOnly ConvertirUtcAFechaHotel(DateTime fechaUtc) =>

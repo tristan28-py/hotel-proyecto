@@ -53,8 +53,10 @@ namespace Hotel.Tests.Infraestructura
             if (fechaHora.Kind == DateTimeKind.Utc)
                 return fechaHora;
 
-            DateTime sinTipo = DateTime.SpecifyKind(fechaHora, DateTimeKind.Unspecified);
-            return TimeZoneInfo.ConvertTimeToUtc(sinTipo, ZonaCostaRica);
+            if (fechaHora.Kind == DateTimeKind.Local)
+                return fechaHora.ToUniversalTime();
+
+            return TimeZoneInfo.ConvertTimeToUtc(fechaHora, ZonaCostaRica);
         }
 
         public DateOnly ConvertirUtcAFechaHotel(DateTime fechaUtc) =>

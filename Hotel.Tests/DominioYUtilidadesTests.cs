@@ -161,6 +161,11 @@ namespace Hotel.Tests
             Assert.Equal(new DateTime(2026, 6, 15, 6, 0, 0, DateTimeKind.Utc), inicioUtc);
             Assert.Equal(new DateTime(2026, 6, 16, 6, 0, 0, DateTimeKind.Utc), finExclusivoUtc);
 
+            var localSistema = new DateTime(2026, 6, 15, 14, 0, 0, DateTimeKind.Local);
+            DateTime localFalsoConvertido = relojFalso.ConvertirLocalAUtc(localSistema);
+            Assert.Equal(DateTimeKind.Utc, localFalsoConvertido.Kind);
+            Assert.Equal(localSistema.ToUniversalTime(), localFalsoConvertido);
+
             Assert.Throws<ArgumentException>(() =>
                 relojFalso.RangoLocalAUtc(new DateOnly(2026, 6, 16), new DateOnly(2026, 6, 15)));
 
@@ -168,6 +173,67 @@ namespace Hotel.Tests
             IRelojHotel relojFallback = new RelojHotel(new OpcionesHotel { TimeZoneId = "Zona/Inexistente_XYZ" });
             Assert.Equal(DateTimeKind.Utc, relojFallback.UtcNow.Kind);
             Assert.Equal(DateOnly.FromDateTime(relojFallback.LocalNow), relojFallback.HoyHotel);
+        }
+
+        [Theory]
+        [InlineData("Central America Standard Time")]
+        [InlineData("America/Costa_Rica")]
+        public void RelojHotel_Produccion_ConvierteUtcLocalYRangoEnZonaCostaRica(string timeZoneId)
+        {
+            IRelojHotel reloj = new RelojHotel(new OpcionesHotel { TimeZoneId = timeZoneId });
+
+            // 2026-06-16 03:30 UTC == 2026-06-15 21:30 Costa Rica (UTC-6)
+            var utc = new DateTime(2026, 6, 16, 3, 30, 0, DateTimeKind.Utc);
+            var utcSinTipo = new DateTime(2026, 6, 16, 3, 30, 0, DateTimeKind.Unspecified);
+
+            Assert.Equal(new DateOnly(2026, 6, 15), reloj.ConvertirUtcAFechaHotel(utc));
+            Assert.Equal(new TimeOnly(21, 30), reloj.ConvertirUtcAHoraHotel(utc));
+            Assert.Equal(new DateOnly(2026, 6, 15), reloj.ConvertirUtcAFechaHotel(utcSinTipo));
+            Assert.Equal(new TimeOnly(21, 30), reloj.ConvertirUtcAHoraHotel(utcSinTipo));
+
+            // ConvertirLocalAUtc: Unspecified (hora de pared del hotel) -> UTC
+            var paredHotel = new DateTime(2026, 6, 15, 21, 30, 0, DateTimeKind.Unspecified);
+            DateTime desdePared = reloj.ConvertirLocalAUtc(paredHotel);
+            Assert.Equal(DateTimeKind.Utc, desdePared.Kind);
+            Assert.Equal(utc, desdePared);
+
+            // ConvertirLocalAUtc: Utc -> mismo instante UTC sin doble conversión
+            DateTime desdeUtc = reloj.ConvertirLocalAUtc(utc);
+            Assert.Equal(DateTimeKind.Utc, desdeUtc.Kind);
+            Assert.Equal(utc, desdeUtc);
+
+            // ConvertirLocalAUtc: Local del sistema -> ToUniversalTime() incondicional
+            var localSistema = new DateTime(2026, 6, 15, 14, 0, 0, DateTimeKind.Local);
+            DateTime desdeLocal = reloj.ConvertirLocalAUtc(localSistema);
+            Assert.Equal(DateTimeKind.Utc, desdeLocal.Kind);
+            Assert.Equal(localSistema.ToUniversalTime(), desdeLocal);
+
+            // RangoLocalAUtc en límite de medianoche UTC
+            var (inicioUtc, finExclusivoUtc) = reloj.RangoLocalAUtc(new DateOnly(2026, 6, 15), new DateOnly(2026, 6, 15));
+            Assert.Equal(DateTimeKind.Utc, inicioUtc.Kind);
+            Assert.Equal(DateTimeKind.Utc, finExclusivoUtc.Kind);
+            Assert.Equal(new DateTime(2026, 6, 15, 6, 0, 0, DateTimeKind.Utc), inicioUtc);
+            Assert.Equal(new DateTime(2026, 6, 16, 6, 0, 0, DateTimeKind.Utc), finExclusivoUtc);
+            Assert.True(utc >= inicioUtc && utc < finExclusivoUtc);
+
+            Assert.Throws<ArgumentException>(() =>
+                reloj.RangoLocalAUtc(new DateOnly(2026, 6, 16), new DateOnly(2026, 6, 15)));
+        }
+
+        [Fact]
+        public void RelojHotel_ConvertirLocalAUtc_ConDateTimeKindLocalNoDuplicaDesfaseCuandoZonaHotelDifiereDelHost()
+        {
+            // Usar una zona distinta a la del host (UTC vs UTC-6 o viceversa) para verificar conversión incondicional de DateTimeKind.Local
+            string zonaDistintaAlHost = TimeZoneInfo.Local.BaseUtcOffset == TimeSpan.Zero
+                ? "Central America Standard Time"
+                : TimeZoneInfo.Utc.Id;
+            IRelojHotel reloj = new RelojHotel(new OpcionesHotel { TimeZoneId = zonaDistintaAlHost });
+
+            var localSistema = new DateTime(2026, 6, 15, 14, 0, 0, DateTimeKind.Local);
+            DateTime convertido = reloj.ConvertirLocalAUtc(localSistema);
+
+            Assert.Equal(DateTimeKind.Utc, convertido.Kind);
+            Assert.Equal(localSistema.ToUniversalTime(), convertido);
         }
 
         [Fact]

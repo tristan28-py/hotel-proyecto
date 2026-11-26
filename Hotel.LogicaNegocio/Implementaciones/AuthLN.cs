@@ -26,13 +26,12 @@ namespace Hotel.LogicaNegocio.Implementaciones
                 return Result<LoginResponseDTO>.Fail("Debe ingresar usuario y contrasena.", 400);
 
             string userNorm = request.Username.Trim().ToLowerInvariant();
-            string hash = SeguridadHelper.HashPassword(request.Password);
 
             var res = await _uow.TUsuario.ObtenerEntidadAsync(u => u.Username.ToLower() == userNorm);
             if (!res.Success) return Result<LoginResponseDTO>.Fail(res.Error, res.StatusCode);
 
             var usuario = res.Data;
-            if (usuario == null || usuario.PasswordHash != hash)
+            if (usuario == null || !SeguridadHelper.VerifyPassword(request.Password, usuario.PasswordHash, out _))
                 return Result<LoginResponseDTO>.Fail("Usuario o contrasena incorrectos.", 401);
 
             if (!usuario.Activo)
