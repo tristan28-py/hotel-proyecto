@@ -96,6 +96,23 @@ namespace Hotel.Dominio.EntidadesTipadas
         public List<ETPedidoRestaurante> Pedidos { get; set; } = new();
     }
 
+    public class ComprobantePagoDTO
+    {
+        public ETPago Pago { get; set; } = new();
+        public int ReservacionId { get; set; }
+        public string CodigoReservacion { get; set; } = string.Empty;
+        public string ClienteNombre { get; set; } = string.Empty;
+        public string ClienteDocumento { get; set; } = string.Empty;
+        public string HabitacionNumero { get; set; } = string.Empty;
+        public decimal CostoHospedaje { get; set; }
+        public decimal TotalRestaurante { get; set; }
+        public decimal AjustesCheckOut { get; set; }
+        public decimal TotalGeneral { get; set; }
+        public decimal TotalPagadoAcumulado { get; set; }
+        public decimal SaldoRestante { get; set; }
+        public List<ETPedidoRestaurante> ConsumosRestaurante { get; set; } = new();
+    }
+
     public class CrearPedidoItemDTO
     {
         public int PlatilloId { get; set; }

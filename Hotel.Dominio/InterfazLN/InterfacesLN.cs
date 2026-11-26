@@ -74,22 +74,29 @@ namespace Hotel.Dominio.InterfazLN
     public interface IPagoLN
     {
         Task<Result<IEnumerable<ETPago>>> ListarPorReservacionAsync(int reservacionId);
-        Task<Result<ETPago>> RegistrarPagoAsync(ETPago dto);
+        Task<Result<ETPago>> RegistrarPagoAsync(ETPago dto, bool permitirEfectivo = true);
+        Task<Result<ComprobantePagoDTO>> ObtenerComprobanteAsync(int pagoId);
     }
 
     public interface IRestauranteLN
     {
         Task<Result<IEnumerable<ETCategoriaPlatillo>>> ListarCategoriasAsync(bool soloActivas = false);
         Task<Result<ETCategoriaPlatillo>> GuardarCategoriaAsync(ETCategoriaPlatillo dto);
+        Task<Result<bool>> DesactivarCategoriaAsync(int id);
 
         Task<Result<IEnumerable<ETPlatillo>>> ListarPlatillosAsync(int? categoriaId = null, bool soloDisponibles = false);
         Task<Result<ETPlatillo>> GuardarPlatilloAsync(ETPlatillo dto);
         Task<Result<bool>> DesactivarPlatilloAsync(int id);
 
+        Task<Result<ETPedidoRestaurante>> ObtenerPedidoPorIdAsync(int pedidoId);
         Task<Result<IEnumerable<ETPedidoRestaurante>>> ListarPedidosAsync(
             int? reservacionId = null,
             string? estado = null,
-            DateOnly? fecha = null);
+            DateOnly? fecha = null,
+            int? clienteId = null,
+            int? habitacionId = null,
+            DateOnly? desde = null,
+            DateOnly? hasta = null);
         Task<Result<ETPedidoRestaurante>> CrearPedidoAsync(CrearPedidoRestauranteRequestDTO request);
         Task<Result<ETPedidoRestaurante>> ModificarPedidoAsync(int pedidoId, ModificarPedidoRestauranteRequestDTO request);
         Task<Result<ETPedidoRestaurante>> CambiarEstadoPedidoAsync(int pedidoId, string nuevoEstado);
