@@ -625,7 +625,7 @@ namespace Hotel.WindowsForms.Views
 
         private void AplicarResumenCotizacion(CotizacionResponseModel c)
         {
-            decimal pctIva = c.PorcentajeIva > 0m ? c.PorcentajeIva * 100m : 13m;
+            decimal pctIva = Math.Max(0m, c.PorcentajeIva) * 100m;
             var lineas = new List<string>
             {
                 $"Suite {c.HabitacionNumero} ({c.TipoHabitacion})",

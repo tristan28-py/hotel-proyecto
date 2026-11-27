@@ -253,7 +253,7 @@ namespace Hotel.WindowsForms.Views
 
         private void AplicarResumenCotizacion(CotizacionResponseModel c)
         {
-            decimal pctIva = c.PorcentajeIva > 0m ? c.PorcentajeIva * 100m : 13m;
+            decimal pctIva = Math.Max(0m, c.PorcentajeIva) * 100m;
             lblCotizacion.Text =
                 $"Hab. {c.HabitacionNumero} ({c.TipoHabitacion}) | {c.Noches} noche(s) x {c.TarifaBasePorNoche:C2}\r\n" +
                 $"Subtotal: {c.SubtotalHospedaje:C2} | Temp.: +{c.RecargoTemporada:C2} | Extra: +{c.RecargoPersonasExtra:C2}\r\n" +

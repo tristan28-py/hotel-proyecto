@@ -1268,7 +1268,7 @@ namespace Hotel.Tests.Unit
         {
             EjecutarEnSta(() =>
             {
-                // 1. FrmNuevaReservacion: IVA dinámico + fallback 13% + invalidación al cambiar huéspedes
+                // 1. FrmNuevaReservacion: IVA dinámico + exento 0% + invalidación al cambiar huéspedes
                 var appNueva = new HotelAppContext("http://localhost:5295");
                 using (var frmNueva = new FrmNuevaReservacion(appNueva))
                 {
@@ -1303,7 +1303,7 @@ namespace Hotel.Tests.Unit
                     aplicarCot!.Invoke(frmNueva, new object[] { cot16 });
                     Assert.Contains("IVA (16%):", lblCot.Text);
 
-                    var cotFallback = new CotizacionResponseModel
+                    var cotExenta = new CotizacionResponseModel
                     {
                         HabitacionId = 1,
                         HabitacionNumero = "101",
@@ -1312,13 +1312,13 @@ namespace Hotel.Tests.Unit
                         TarifaBasePorNoche = 100m,
                         SubtotalHospedaje = 100m,
                         PorcentajeIva = 0m,
-                        Impuestos = 13m,
-                        CostoTotal = 113m,
-                        MontoAnticipoRequerido = 33.90m
+                        Impuestos = 0m,
+                        CostoTotal = 100m,
+                        MontoAnticipoRequerido = 30.00m
                     };
-                    campoCot.SetValue(frmNueva, cotFallback);
-                    aplicarCot.Invoke(frmNueva, new object[] { cotFallback });
-                    Assert.Contains("IVA (13%):", lblCot.Text);
+                    campoCot.SetValue(frmNueva, cotExenta);
+                    aplicarCot.Invoke(frmNueva, new object[] { cotExenta });
+                    Assert.Contains("IVA (0%):", lblCot.Text);
 
                     numHuespedes.Value = 3;
                     Assert.Null(campoCot.GetValue(frmNueva));
