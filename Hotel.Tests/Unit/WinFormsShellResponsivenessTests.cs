@@ -1041,6 +1041,522 @@ namespace Hotel.Tests.Unit
             });
         }
 
+        [Fact]
+        public void Task4_ModulosReservacionesYCheckInOut_RedimensionanYCumprenContratos()
+        {
+            EjecutarEnSta(() =>
+            {
+                var tamanos = new[]
+                {
+                    new Size(760, 520),
+                    new Size(1024, 680),
+                    new Size(1600, 960)
+                };
+
+                // 1. FrmNuevaReservacion
+                var appNueva = new HotelAppContext("http://localhost:5295");
+                using (var frmNueva = new FrmNuevaReservacion(appNueva))
+                {
+                    Assert.Equal(1, ContarSuscriptoresEvento(appNueva.Realtime, nameof(HotelRealtimeService.ReservacionesActualizadas)));
+
+                    frmNueva.CreateControl();
+                    _ = frmNueva.Handle;
+
+                    var splitAsistente = EncontrarControl<SplitContainer>(frmNueva, "splitAsistente");
+                    var calRangoFechas = EncontrarControl<MonthCalendar>(frmNueva, "calRangoFechas");
+                    var dtpEntrada = EncontrarControl<DateTimePicker>(frmNueva, "dtpEntrada");
+                    var dtpSalida = EncontrarControl<DateTimePicker>(frmNueva, "dtpSalida");
+                    var dtpHoraLlegada = EncontrarControl<DateTimePicker>(frmNueva, "dtpHoraLlegada");
+                    var pnlBuscador = EncontrarControl<FlowLayoutPanel>(frmNueva, "pnlBuscador");
+                    var pnlMatrizTop = EncontrarControl<FlowLayoutPanel>(frmNueva, "pnlMatrizTop");
+                    var pnlCardCotizacion = EncontrarControl<Panel>(frmNueva, "pnlCardCotizacion");
+                    var pnlCotizacion = EncontrarControl<Panel>(frmNueva, "pnlCotizacion");
+
+                    Assert.True(pnlBuscador.WrapContents);
+                    Assert.True(pnlMatrizTop.WrapContents);
+                    Assert.False(pnlCardCotizacion.AutoScroll);
+                    Assert.Same(pnlCardCotizacion, pnlCotizacion.Parent);
+                    Assert.Equal(BorderStyle.None, pnlCotizacion.BorderStyle);
+                    Assert.True(pnlCotizacion.AutoScroll);
+
+                    Assert.Equal(62, calRangoFechas.MaxSelectionCount);
+                    Assert.Equal(DateTimePickerFormat.Custom, dtpHoraLlegada.Format);
+                    Assert.Equal("HH:mm", dtpHoraLlegada.CustomFormat);
+                    Assert.Equal(15, dtpHoraLlegada.Value.Hour);
+                    Assert.Equal(0, dtpHoraLlegada.Value.Minute);
+                    Assert.True(calRangoFechas.Bottom <= dtpHoraLlegada.Top,
+                        $"calRangoFechas ({calRangoFechas.Bottom}) no debe solapar dtpHoraLlegada ({dtpHoraLlegada.Top})");
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmNueva.Size = tamano;
+                            frmNueva.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                        Assert.True(splitAsistente.Panel1.Width > 0 && splitAsistente.Panel2.Width > 0,
+                            $"FrmNuevaReservacion splitAsistente debe mantener ambos paneles > 0 en {tamano}");
+                    }
+
+                    // Sincronización bidireccional dtp -> cal y cal -> dtp sin recursión ni desajuste
+                    DateTime nuevaEntrada = DateTime.Today.AddDays(5);
+                    DateTime nuevaSalida = DateTime.Today.AddDays(9);
+                    dtpEntrada.Value = nuevaEntrada;
+                    dtpSalida.Value = nuevaSalida;
+                    Assert.Equal(nuevaEntrada, calRangoFechas.SelectionStart.Date);
+                    Assert.Equal(nuevaSalida, calRangoFechas.SelectionEnd.Date);
+
+                    DateTime calInicio = DateTime.Today.AddDays(12);
+                    DateTime calFin = DateTime.Today.AddDays(16);
+                    calRangoFechas.SelectionRange = new SelectionRange(calInicio, calFin);
+                    Assert.Equal(calInicio, dtpEntrada.Value.Date);
+                    Assert.Equal(calFin, dtpSalida.Value.Date);
+
+                    // Rango mayor a 62 días debe acotarse en MonthCalendar sin lanzar excepción
+                    var exRangoLargo = Record.Exception(() =>
+                    {
+                        dtpSalida.Value = calInicio.AddDays(90);
+                    });
+                    Assert.Null(exRangoLargo);
+                    Assert.Equal(calInicio, calRangoFechas.SelectionStart.Date);
+                    Assert.Equal(calInicio.AddDays(61), calRangoFechas.SelectionEnd.Date);
+                }
+                Assert.Equal(0, ContarSuscriptoresEvento(appNueva.Realtime, nameof(HotelRealtimeService.ReservacionesActualizadas)));
+
+                // 2. FrmEditarReservacion
+                var appEditar = new HotelAppContext("http://localhost:5295");
+                var muestraReserva = new ReservacionModel
+                {
+                    Id = 77,
+                    Codigo = "RES-2026-0077",
+                    ClienteId = 3,
+                    ClienteNombreCompleto = "Ana María Gómez",
+                    HabitacionId = 2,
+                    HabitacionNumero = "102",
+                    FechaInicio = DateOnly.FromDateTime(DateTime.Today.AddDays(2)),
+                    FechaFin = DateOnly.FromDateTime(DateTime.Today.AddDays(5)),
+                    HoraLlegadaPactada = new TimeOnly(16, 30),
+                    CantidadHuespedes = 2,
+                    Estado = "Confirmada",
+                    TotalPagado = 150m,
+                    RowVersion = new byte[] { 0, 0, 0, 0, 0, 0, 0, 7 }
+                };
+                using (var frmEditar = new FrmEditarReservacion(appEditar, muestraReserva))
+                {
+                    Assert.Equal(FormBorderStyle.Sizable, frmEditar.FormBorderStyle);
+                    Assert.Equal(new Size(560, 520), frmEditar.MinimumSize);
+
+                    frmEditar.CreateControl();
+                    _ = frmEditar.Handle;
+
+                    var pnlCard = EncontrarControl<Panel>(frmEditar, "pnlCardContenedor");
+                    var pnlContenedor = EncontrarControl<Panel>(frmEditar, "pnlContenedor");
+                    Assert.False(pnlCard.AutoScroll);
+                    Assert.Same(pnlCard, pnlContenedor.Parent);
+                    Assert.Equal(BorderStyle.None, pnlContenedor.BorderStyle);
+                    Assert.True(pnlContenedor.AutoScroll);
+
+                    foreach (var tamano in new[] { new Size(560, 520), new Size(720, 640), new Size(900, 760) })
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmEditar.Size = tamano;
+                            frmEditar.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                    }
+                }
+
+                // 3. FrmPortalHuesped
+                var appPortal = new HotelAppContext("http://localhost:5295");
+                using (var frmPortal = new FrmPortalHuesped(appPortal))
+                {
+                    Assert.Equal(1, ContarSuscriptoresEvento(appPortal.Realtime, nameof(HotelRealtimeService.ReservacionesActualizadas)));
+
+                    frmPortal.CreateControl();
+                    _ = frmPortal.Handle;
+
+                    var pnlFiltroFechas = EncontrarControl<FlowLayoutPanel>(frmPortal, "pnlFiltroFechas");
+                    var splitExplorar = EncontrarControl<SplitContainer>(frmPortal, "splitExplorar");
+                    var pnlCardResumen = EncontrarControl<Panel>(frmPortal, "pnlCardResumen");
+                    var pnlReservaResumen = EncontrarControl<Panel>(frmPortal, "pnlReservaResumen");
+
+                    Assert.True(pnlFiltroFechas.WrapContents);
+                    Assert.False(pnlCardResumen.AutoScroll);
+                    Assert.Same(pnlCardResumen, pnlReservaResumen.Parent);
+                    Assert.Equal(BorderStyle.None, pnlReservaResumen.BorderStyle);
+                    Assert.True(pnlReservaResumen.AutoScroll);
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmPortal.Size = tamano;
+                            frmPortal.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                        Assert.True(splitExplorar.Panel1.Width > 0 && splitExplorar.Panel2.Width > 0,
+                            $"FrmPortalHuesped splitExplorar debe mantener ambos paneles > 0 en {tamano}");
+                    }
+                }
+                Assert.Equal(0, ContarSuscriptoresEvento(appPortal.Realtime, nameof(HotelRealtimeService.ReservacionesActualizadas)));
+
+                // 4. FrmCheckInOut
+                var appCheck = new HotelAppContext("http://localhost:5295");
+                using (var frmCheck = new FrmCheckInOut(appCheck))
+                {
+                    Assert.Equal(1, ContarSuscriptoresEvento(appCheck.Realtime, nameof(HotelRealtimeService.ReservacionesActualizadas)));
+
+                    frmCheck.CreateControl();
+                    _ = frmCheck.Handle;
+
+                    var pnlBusqueda = EncontrarControl<FlowLayoutPanel>(frmCheck, "pnlBusqueda");
+                    var dtpDesde = EncontrarControl<DateTimePicker>(frmCheck, "dtpDesde");
+                    var dtpHasta = EncontrarControl<DateTimePicker>(frmCheck, "dtpHasta");
+                    var cboFiltroHabitacion = EncontrarControl<ComboBox>(frmCheck, "cboFiltroHabitacion");
+                    var cboComprobante = EncontrarControl<ComboBox>(frmCheck, "cboComprobante");
+                    var tabDetalleCuenta = EncontrarControl<TabControl>(frmCheck, "tabDetalleCuenta");
+                    var btnImprimirComprobante = EncontrarControl<Button>(frmCheck, "btnImprimirComprobante");
+                    var dgvPagos = EncontrarControl<DataGridView>(frmCheck, "dgvPagos");
+                    var dgvConsumos = EncontrarControl<DataGridView>(frmCheck, "dgvConsumos");
+                    var splitPrincipal = EncontrarControl<SplitContainer>(frmCheck, "splitPrincipal");
+                    var splitIzquierdo = EncontrarControl<SplitContainer>(frmCheck, "splitIzquierdo");
+                    var pnlCardOperaciones = EncontrarControl<Panel>(frmCheck, "pnlCardOperaciones");
+                    var pnlOperaciones = EncontrarControl<Panel>(frmCheck, "pnlOperaciones");
+
+                    Assert.True(pnlBusqueda.WrapContents);
+                    Assert.True(dtpDesde.ShowCheckBox);
+                    Assert.False(dtpDesde.Checked);
+                    Assert.True(dtpHasta.ShowCheckBox);
+                    Assert.False(dtpHasta.Checked);
+                    Assert.NotNull(cboFiltroHabitacion);
+                    Assert.Equal("Factura", cboComprobante.SelectedItem?.ToString());
+
+                    Assert.Equal(2, tabDetalleCuenta.TabPages.Count);
+                    Assert.Equal("Pagos y abonos", tabDetalleCuenta.TabPages[0].Text);
+                    Assert.Equal("Consumos de restaurante", tabDetalleCuenta.TabPages[1].Text);
+                    Assert.Same(tabDetalleCuenta.TabPages[0], EncontrarAncestro<TabPage>(btnImprimirComprobante));
+                    Assert.Same(tabDetalleCuenta.TabPages[0], EncontrarAncestro<TabPage>(dgvPagos));
+                    Assert.Same(tabDetalleCuenta.TabPages[1], EncontrarAncestro<TabPage>(dgvConsumos));
+
+                    Assert.False(pnlCardOperaciones.AutoScroll);
+                    Assert.Same(pnlCardOperaciones, pnlOperaciones.Parent);
+                    Assert.Equal(BorderStyle.None, pnlOperaciones.BorderStyle);
+                    Assert.True(pnlOperaciones.AutoScroll);
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmCheck.Size = tamano;
+                            frmCheck.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                        Assert.True(splitPrincipal.Panel1.Width > 0 && splitPrincipal.Panel2.Width > 0,
+                            $"FrmCheckInOut splitPrincipal debe mantener ambos paneles > 0 en {tamano}");
+                        Assert.True(splitIzquierdo.Panel1.Height > 0 && splitIzquierdo.Panel2.Height > 0,
+                            $"FrmCheckInOut splitIzquierdo debe mantener ambos paneles > 0 en {tamano}");
+                    }
+                }
+                Assert.Equal(0, ContarSuscriptoresEvento(appCheck.Realtime, nameof(HotelRealtimeService.ReservacionesActualizadas)));
+            });
+        }
+
+        [Fact]
+        public void Task4_CotizacionesFolioYTarjetasSuite_CumplenReglasNegocioYDispose()
+        {
+            EjecutarEnSta(() =>
+            {
+                // 1. FrmNuevaReservacion: IVA dinámico + fallback 13% + invalidación al cambiar huéspedes
+                var appNueva = new HotelAppContext("http://localhost:5295");
+                using (var frmNueva = new FrmNuevaReservacion(appNueva))
+                {
+                    frmNueva.CreateControl();
+                    _ = frmNueva.Handle;
+
+                    var lblCot = EncontrarControl<Label>(frmNueva, "lblCotizacion");
+                    var numHuespedes = EncontrarControl<NumericUpDown>(frmNueva, "numHuespedes");
+                    var aplicarCot = typeof(FrmNuevaReservacion).GetMethod(
+                        "AplicarResumenCotizacion",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var campoCot = typeof(FrmNuevaReservacion).GetField(
+                        "_cotizacionActual",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(aplicarCot);
+                    Assert.NotNull(campoCot);
+
+                    var cot16 = new CotizacionResponseModel
+                    {
+                        HabitacionId = 1,
+                        HabitacionNumero = "101",
+                        TipoHabitacion = "Suite Vista Mar",
+                        Noches = 2,
+                        TarifaBasePorNoche = 200m,
+                        SubtotalHospedaje = 400m,
+                        PorcentajeIva = 0.16m,
+                        Impuestos = 64m,
+                        CostoTotal = 464m,
+                        MontoAnticipoRequerido = 139.20m
+                    };
+                    campoCot!.SetValue(frmNueva, cot16);
+                    aplicarCot!.Invoke(frmNueva, new object[] { cot16 });
+                    Assert.Contains("IVA (16%):", lblCot.Text);
+
+                    var cotFallback = new CotizacionResponseModel
+                    {
+                        HabitacionId = 1,
+                        HabitacionNumero = "101",
+                        TipoHabitacion = "Suite Vista Mar",
+                        Noches = 1,
+                        TarifaBasePorNoche = 100m,
+                        SubtotalHospedaje = 100m,
+                        PorcentajeIva = 0m,
+                        Impuestos = 13m,
+                        CostoTotal = 113m,
+                        MontoAnticipoRequerido = 33.90m
+                    };
+                    campoCot.SetValue(frmNueva, cotFallback);
+                    aplicarCot.Invoke(frmNueva, new object[] { cotFallback });
+                    Assert.Contains("IVA (13%):", lblCot.Text);
+
+                    numHuespedes.Value = 3;
+                    Assert.Null(campoCot.GetValue(frmNueva));
+                }
+
+                // 2. FrmEditarReservacion: IVA dinámico
+                var appEditar = new HotelAppContext("http://localhost:5295");
+                using (var frmEditar = new FrmEditarReservacion(appEditar, new ReservacionModel { Id = 1, RowVersion = new byte[] { 1 } }))
+                {
+                    frmEditar.CreateControl();
+                    _ = frmEditar.Handle;
+
+                    var lblCot = EncontrarControl<Label>(frmEditar, "lblCotizacion");
+                    var aplicarCot = typeof(FrmEditarReservacion).GetMethod(
+                        "AplicarResumenCotizacion",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(aplicarCot);
+
+                    aplicarCot!.Invoke(frmEditar, new object[]
+                    {
+                        new CotizacionResponseModel
+                        {
+                            HabitacionNumero = "205",
+                            TipoHabitacion = "Deluxe",
+                            Noches = 3,
+                            TarifaBasePorNoche = 150m,
+                            SubtotalHospedaje = 450m,
+                            PorcentajeIva = 0.21m,
+                            Impuestos = 94.50m,
+                            CostoTotal = 544.50m,
+                            MontoAnticipoRequerido = 163.35m
+                        }
+                    });
+                    Assert.Contains("IVA (21%):", lblCot.Text);
+                }
+
+                // 3. FrmPortalHuesped: RecargoPersonasExtra condicional, IVA dinámico, tarjetas con Dispose y selección visual sin recargar
+                var appPortal = new HotelAppContext("http://localhost:5295");
+                using (var frmPortal = new FrmPortalHuesped(appPortal))
+                {
+                    frmPortal.CreateControl();
+                    _ = frmPortal.Handle;
+                    frmPortal.Size = new Size(1100, 700);
+                    frmPortal.PerformLayout();
+
+                    var lblCot = EncontrarControl<Label>(frmPortal, "lblCotizacionHuesped");
+                    var flpSuites = EncontrarControl<FlowLayoutPanel>(frmPortal, "flpSuites");
+                    var numHuespedes = EncontrarControl<NumericUpDown>(frmPortal, "numHuespedes");
+
+                    var aplicarCot = typeof(FrmPortalHuesped).GetMethod(
+                        "AplicarResumenCotizacion",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var renderizar = typeof(FrmPortalHuesped).GetMethod(
+                        "RenderizarSuites",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var actualizarSel = typeof(FrmPortalHuesped).GetMethod(
+                        "ActualizarSeleccionVisualTarjetas",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var campoCot = typeof(FrmPortalHuesped).GetField(
+                        "_cotizacionActual",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(aplicarCot);
+                    Assert.NotNull(renderizar);
+                    Assert.NotNull(actualizarSel);
+                    Assert.NotNull(campoCot);
+
+                    var cotSinExtra = new CotizacionResponseModel
+                    {
+                        HabitacionNumero = "301",
+                        TipoHabitacion = "Junior Suite",
+                        Noches = 2,
+                        TarifaBasePorNoche = 180m,
+                        SubtotalHospedaje = 360m,
+                        RecargoPersonasExtra = 0m,
+                        PorcentajeIva = 0.13m,
+                        Impuestos = 46.80m,
+                        CostoTotal = 406.80m,
+                        MontoAnticipoRequerido = 122.04m
+                    };
+                    aplicarCot!.Invoke(frmPortal, new object[] { cotSinExtra });
+                    Assert.DoesNotContain("Personas extra", lblCot.Text);
+                    Assert.Contains("IVA (13%):", lblCot.Text);
+
+                    var cotConExtra = new CotizacionResponseModel
+                    {
+                        HabitacionNumero = "301",
+                        TipoHabitacion = "Junior Suite",
+                        Noches = 2,
+                        TarifaBasePorNoche = 180m,
+                        SubtotalHospedaje = 360m,
+                        RecargoPersonasExtra = 50m,
+                        PorcentajeIva = 0.16m,
+                        Impuestos = 65.60m,
+                        CostoTotal = 475.60m,
+                        MontoAnticipoRequerido = 142.68m
+                    };
+                    campoCot!.SetValue(frmPortal, cotConExtra);
+                    aplicarCot.Invoke(frmPortal, new object[] { cotConExtra });
+                    Assert.Contains("Personas extra", lblCot.Text);
+                    Assert.Contains("IVA (16%):", lblCot.Text);
+
+                    numHuespedes.Value = 3;
+                    Assert.Null(campoCot.GetValue(frmPortal));
+
+                    var primera = new List<HabitacionModel>
+                    {
+                        new() { Id = 1, Numero = "101", Piso = 1, TipoHabitacionNombre = "Suite Mar", CapacidadAdultos = 2, CapacidadNinos = 1, PrecioBasePorNoche = 220m, TieneVistaMar = true },
+                        new() { Id = 2, Numero = "202", Piso = 2, TipoHabitacionNombre = "Suite Jardín", CapacidadAdultos = 2, CapacidadNinos = 0, PrecioBasePorNoche = 180m }
+                    };
+                    renderizar!.Invoke(frmPortal, new object[] { primera });
+                    var tarjetasIniciales = flpSuites.Controls.Cast<Control>().ToList();
+                    Assert.Equal(2, tarjetasIniciales.Count);
+
+                    var exDibujo = Record.Exception(() =>
+                    {
+                        using var bmp = new Bitmap(Math.Max(1, flpSuites.Width), Math.Max(1, flpSuites.Height));
+                        flpSuites.DrawToBitmap(bmp, new Rectangle(Point.Empty, flpSuites.Size));
+                    });
+                    Assert.Null(exDibujo);
+
+                    actualizarSel!.Invoke(frmPortal, new object?[] { 2 });
+                    Assert.Equal("CardHairline", tarjetasIniciales[0].Tag);
+                    Assert.Equal("CardSelected", tarjetasIniciales[1].Tag);
+
+                    renderizar.Invoke(frmPortal, new object[]
+                    {
+                        new List<HabitacionModel>
+                        {
+                            new() { Id = 3, Numero = "303", Piso = 3, TipoHabitacionNombre = "Presidencial", CapacidadAdultos = 4, CapacidadNinos = 2, PrecioBasePorNoche = 450m, TieneJacuzzi = true }
+                        }
+                    });
+                    Assert.Single(flpSuites.Controls);
+                    Assert.All(tarjetasIniciales, c => Assert.True(c.IsDisposed));
+                }
+
+                // 4. FrmCheckInOut: NumeroFacturaFinal en resumen, consumos de restaurante y filtro de habitación
+                var appCheck = new HotelAppContext("http://localhost:5295");
+                using (var frmCheck = new FrmCheckInOut(appCheck))
+                {
+                    frmCheck.CreateControl();
+                    _ = frmCheck.Handle;
+
+                    var lblResumen = EncontrarControl<Label>(frmCheck, "lblResumenFolio");
+                    var dgvPagos = EncontrarControl<DataGridView>(frmCheck, "dgvPagos");
+                    var dgvConsumos = EncontrarControl<DataGridView>(frmCheck, "dgvConsumos");
+                    var cboHabitacion = EncontrarControl<ComboBox>(frmCheck, "cboFiltroHabitacion");
+
+                    var mostrarCuenta = typeof(FrmCheckInOut).GetMethod(
+                        "MostrarEstadoCuenta",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var poblarHab = typeof(FrmCheckInOut).GetMethod(
+                        "PoblarFiltroHabitaciones",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var obtenerHabSel = typeof(FrmCheckInOut).GetMethod(
+                        "ObtenerHabitacionFiltroSeleccionada",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(mostrarCuenta);
+                    Assert.NotNull(poblarHab);
+                    Assert.NotNull(obtenerHabSel);
+
+                    poblarHab!.Invoke(frmCheck, new object[]
+                    {
+                        new List<HabitacionModel>
+                        {
+                            new() { Id = 15, Numero = "204", Piso = 2, TipoHabitacionNombre = "Deluxe" },
+                            new() { Id = 8, Numero = "101", Piso = 1, TipoHabitacionNombre = "Estándar" }
+                        }
+                    });
+                    Assert.Equal(3, cboHabitacion.Items.Count);
+                    Assert.Null(obtenerHabSel!.Invoke(frmCheck, null));
+                    cboHabitacion.SelectedIndex = 2;
+                    Assert.Equal(15, (int?)obtenerHabSel.Invoke(frmCheck, null));
+
+                    mostrarCuenta!.Invoke(frmCheck, new object[]
+                    {
+                        new EstadoCuentaModel
+                        {
+                            ReservacionId = 55,
+                            Codigo = "RES-2026-0055",
+                            ClienteNombre = "Carlos Mora",
+                            HabitacionNumero = "204",
+                            Estado = "Completada",
+                            CostoHospedaje = 400m,
+                            TotalRestaurante = 75m,
+                            AjustesCheckOut = 10m,
+                            TotalGeneral = 485m,
+                            TotalPagado = 485m,
+                            SaldoPendiente = 0m,
+                            NumeroFacturaFinal = "FAC-2026-0001",
+                            Pagos = new List<PagoModel>
+                            {
+                                new() { Id = 1, Monto = 485m, MetodoPago = "TarjetaCredito", TipoComprobante = "Factura", NumeroComprobante = "FAC-2026-0001", FechaPago = DateTime.UtcNow }
+                            },
+                            Pedidos = new List<PedidoRestauranteModel>
+                            {
+                                new()
+                                {
+                                    Id = 10,
+                                    FechaPedido = DateTime.UtcNow,
+                                    EstadoPedido = "Entregado",
+                                    EsRoomService = true,
+                                    Subtotal = 40m,
+                                    RecargoServicio = 5m,
+                                    Total = 45m,
+                                    Detalles = new List<DetallePedidoModel>
+                                    {
+                                        new() { PlatilloId = 1, PlatilloNombre = "Ceviche", Cantidad = 2, PrecioUnitario = 20m, Subtotal = 40m }
+                                    }
+                                },
+                                new()
+                                {
+                                    Id = 11,
+                                    FechaPedido = DateTime.UtcNow,
+                                    EstadoPedido = "Entregado",
+                                    EsRoomService = false,
+                                    NumeroMesa = "M-04",
+                                    Subtotal = 30m,
+                                    RecargoServicio = 0m,
+                                    Total = 30m,
+                                    Detalles = new List<DetallePedidoModel>
+                                    {
+                                        new() { PlatilloId = 2, PlatilloNombre = "Ensalada", Cantidad = 1, PrecioUnitario = 30m, Subtotal = 30m }
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    Assert.Contains("Factura final: FAC-2026-0001", lblResumen.Text);
+                    Assert.Equal(1, dgvPagos.Rows.Count);
+                    Assert.Equal(2, dgvConsumos.Rows.Count);
+                    Assert.Equal("Room Service", dgvConsumos.Rows[0].Cells["Servicio"].Value?.ToString());
+                    Assert.Equal("Mesa M-04", dgvConsumos.Rows[1].Cells["Servicio"].Value?.ToString());
+                    Assert.Contains("2x Ceviche", dgvConsumos.Rows[0].Cells["Detalle"].Value?.ToString());
+                }
+            });
+        }
+
         private static T? EncontrarAncestro<T>(Control control) where T : Control
         {
             Control? actual = control.Parent;

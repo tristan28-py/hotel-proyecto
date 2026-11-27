@@ -6,40 +6,81 @@ namespace Hotel.WindowsForms.Views
 {
     public partial class FrmNuevaReservacion : Form
     {
+        private const string ResumenCotizacionDefault =
+            "Seleccione fechas y una habitación disponible para calcular la cotización.";
+
         private readonly HotelAppContext? _app;
         private readonly HabitacionesMvcController? _habCtrl;
         private readonly ClientesMvcController? _cliCtrl;
         private readonly ReservacionesMvcController? _resCtrl;
+        private readonly Font _fontMatrizCelda = new("Segoe UI", 8.25f, FontStyle.Bold);
 
         private HabitacionModel? _habSeleccionada;
+        private CotizacionResponseModel? _cotizacionActual;
+        private bool _sincronizandoFechas;
+        private int _versionCotizacion;
+        private bool _suscritoTiempoReal;
+        private bool _refrescoEnCurso;
+        private bool _refrescoPendiente;
 
         public FrmNuevaReservacion()
         {
             InitializeComponent();
-            dtpEntrada.Value = DateTime.Today;
-            dtpSalida.Value = DateTime.Today.AddDays(2);
-            dtpMatrizDesde.Value = DateTime.Today;
-            dtpMatrizHasta.Value = DateTime.Today.AddDays(10);
-            cboMetodoPago.SelectedIndex = 0;
+
+            _sincronizandoFechas = true;
+            try
+            {
+                DateTime hoy = DateTime.Today;
+                DateTime salidaInicial = hoy.AddDays(2);
+                dtpEntrada.Value = hoy;
+                dtpSalida.Value = salidaInicial;
+                calRangoFechas.SelectionRange = new SelectionRange(hoy, salidaInicial);
+                dtpHoraLlegada.Value = hoy.AddHours(15);
+                dtpMatrizDesde.Value = hoy;
+                dtpMatrizHasta.Value = hoy.AddDays(10);
+                cboMetodoPago.SelectedIndex = 0;
+            }
+            finally
+            {
+                _sincronizandoFechas = false;
+            }
+
             ActualizarEtiquetaNoches();
+            ActualizarEstadoAnticipo();
 
             UiTheme.ConfigurarColumnas(dgvDisponibles,
                 ("Numero", "Hab.", 12, 60, null),
                 ("Piso", "Piso", 10, 50, null),
                 ("TipoHabitacionNombre", "Tipo", 28, 130, null),
                 ("CapacidadAdultos", "Adultos", 12, 60, null),
-                ("CapacidadNinos", "Ninos", 12, 55, null),
-                ("PrecioBasePorNoche", "Tarifa/Noche", 16, 95, "C2"),
+                ("CapacidadNinos", "Niños", 12, 55, null),
+                ("PrecioBasePorNoche", "Tarifa / noche", 16, 95, "C2"),
                 ("EstadoOperativo", "Estado", 16, 95, null));
 
             UiTheme.EstilizarGrid(dgvMatriz);
             dgvMatriz.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells;
 
             UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.ConfigurarBarraFiltros(pnlBuscador);
+            UiTheme.ConfigurarBarraFiltros(pnlMatrizTop);
+
             UiTheme.EstilizarBotonPrimario(btnBuscarDisp);
             UiTheme.EstilizarBotonPrimario(btnCrearReserva);
             UiTheme.EstilizarBotonSecundario(btnRefrescarCli);
             UiTheme.EstilizarBotonSecundario(btnCargarMatriz);
+
+            Resize += (_, _) => AjustarSplitAsistente();
+            splitAsistente.SizeChanged += (_, _) => AjustarSplitAsistente();
+            calRangoFechas.HandleCreated += (_, _) => AcomodarControlesCotizacion();
+            calRangoFechas.Resize += (_, _) => AcomodarControlesCotizacion();
+            Disposed += (_, _) =>
+            {
+                DesuscribirTiempoReal();
+                _fontMatrizCelda.Dispose();
+            };
+
+            AcomodarControlesCotizacion();
+            AjustarSplitAsistente();
         }
 
         public FrmNuevaReservacion(HotelAppContext app) : this()
@@ -49,123 +90,489 @@ namespace Hotel.WindowsForms.Views
             _cliCtrl = new ClientesMvcController(app.Api);
             _resCtrl = new ReservacionesMvcController(app.Api);
             _app.Realtime.ReservacionesActualizadas += OnTiempoReal;
+            _suscritoTiempoReal = true;
+        }
+
+        private void AjustarSplitAsistente()
+        {
+            if (IsDisposed || splitAsistente.IsDisposed)
+                return;
+
+            int min1 = LogicalToDeviceUnits(300);
+            int min2 = LogicalToDeviceUnits(340);
+            int anchoPanelDerecho = LogicalToDeviceUnits(420);
+            int distanciaDeseada = Math.Max(LogicalToDeviceUnits(360), splitAsistente.Width - anchoPanelDerecho);
+            UiTheme.AjustarSplitSeguro(splitAsistente, distanciaDeseada, min1, min2);
+        }
+
+        private void AcomodarControlesCotizacion()
+        {
+            if (IsDisposed || pnlCotizacion.IsDisposed || calRangoFechas.IsDisposed)
+                return;
+
+            Point scrollOffset = pnlCotizacion.AutoScrollPosition;
+            int gap = LogicalToDeviceUnits(10);
+            int gapPequeno = LogicalToDeviceUnits(6);
+            int x = LogicalToDeviceUnits(14) + scrollOffset.X;
+            int y = calRangoFechas.Bottom + LogicalToDeviceUnits(12);
+
+            pnlCotizacion.SuspendLayout();
+            try
+            {
+                lblHoraLlegada.Location = new Point(x, y + LogicalToDeviceUnits(4));
+                dtpHoraLlegada.Location = new Point(x + LogicalToDeviceUnits(112), y);
+                y = Math.Max(lblHoraLlegada.Bottom, dtpHoraLlegada.Bottom) + gap;
+
+                lblCliente.Location = new Point(x, y);
+                y = lblCliente.Bottom + LogicalToDeviceUnits(4);
+
+                cboClientes.Location = new Point(x, y);
+                btnRefrescarCli.Location = new Point(cboClientes.Right + LogicalToDeviceUnits(8), y - 1);
+                y = Math.Max(cboClientes.Bottom, btnRefrescarCli.Bottom) + gap;
+
+                lblCotizacion.Location = new Point(x, y);
+                y = lblCotizacion.Bottom + gap;
+
+                txtAcompanantes.Location = new Point(x, y);
+                y = txtAcompanantes.Bottom + gapPequeno;
+
+                txtObservaciones.Location = new Point(x, y);
+                y = txtObservaciones.Bottom + gap;
+
+                grpAnticipo.Location = new Point(x, y);
+                y = grpAnticipo.Bottom + gap;
+
+                btnCrearReserva.Location = new Point(x, y);
+            }
+            finally
+            {
+                pnlCotizacion.ResumeLayout(true);
+            }
+        }
+
+        private void DesuscribirTiempoReal()
+        {
+            if (!_suscritoTiempoReal || _app == null)
+                return;
+
+            _app.Realtime.ReservacionesActualizadas -= OnTiempoReal;
+            _suscritoTiempoReal = false;
         }
 
         private async void FrmNuevaReservacion_Load(object? sender, EventArgs e)
         {
-            await InicializarDatosAsync();
+            try
+            {
+                await InicializarDatosAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudo inicializar el asistente de reservación: {ex.Message}");
+            }
         }
 
         private void FrmNuevaReservacion_FormClosed(object? sender, FormClosedEventArgs e)
         {
-            if (_app != null)
-                _app.Realtime.ReservacionesActualizadas -= OnTiempoReal;
+            DesuscribirTiempoReal();
         }
 
         private void OnTiempoReal()
         {
-            if (IsHandleCreated && !IsDisposed)
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            try
             {
-                BeginInvoke(async () =>
+                BeginInvoke(new Action(async () =>
                 {
-                    await BuscarDisponiblesAsync();
-                    await CargarMatrizAsync();
-                });
+                    if (IsDisposed || !IsHandleCreated)
+                        return;
+
+                    try
+                    {
+                        await RefrescarDesdeTiempoRealAsync();
+                    }
+                    catch (Exception)
+                    {
+                        // Evitar interrupciones modales por errores transitorios de sincronización en segundo plano.
+                    }
+                }));
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
             }
         }
 
-        private void dtpFechas_ValueChanged(object? sender, EventArgs e)
+        private async Task RefrescarDesdeTiempoRealAsync()
+        {
+            if (_refrescoEnCurso)
+            {
+                _refrescoPendiente = true;
+                return;
+            }
+
+            _refrescoEnCurso = true;
+            try
+            {
+                do
+                {
+                    _refrescoPendiente = false;
+                    await BuscarDisponiblesAsync(mostrarErrores: false);
+                    if (IsDisposed) return;
+                    await CargarMatrizAsync(mostrarErrores: false);
+                }
+                while (_refrescoPendiente && !IsDisposed);
+            }
+            finally
+            {
+                _refrescoEnCurso = false;
+            }
+        }
+
+        private async void dtpFechas_ValueChanged(object? sender, EventArgs e)
+        {
+            if (_sincronizandoFechas)
+                return;
+
+            _sincronizandoFechas = true;
+            try
+            {
+                DateTime entrada = dtpEntrada.Value.Date;
+                DateTime salida = dtpSalida.Value.Date;
+                if (salida <= entrada)
+                {
+                    salida = entrada.AddDays(1);
+                    if (salida <= dtpSalida.MaxDate && dtpSalida.Value.Date != salida)
+                        dtpSalida.Value = salida;
+                }
+
+                SincronizarCalendarioDesdePickers(entrada, salida);
+            }
+            finally
+            {
+                _sincronizandoFechas = false;
+            }
+
+            try
+            {
+                await AlCambiarParametrosEstadiaAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al recalcular la cotización: {ex.Message}");
+            }
+        }
+
+        private async void calRangoFechas_DateChanged(object? sender, DateRangeEventArgs e)
+        {
+            if (_sincronizandoFechas)
+                return;
+
+            _sincronizandoFechas = true;
+            try
+            {
+                DateTime entrada = e.Start.Date;
+                DateTime salida = e.End.Date;
+                if (salida <= entrada)
+                    salida = entrada.AddDays(1);
+
+                DateTime maxFinCalendario = entrada.AddDays(Math.Max(0, calRangoFechas.MaxSelectionCount - 1));
+                if (salida > maxFinCalendario)
+                    salida = maxFinCalendario;
+
+                DateTime entradaSegura = ClampFecha(entrada, dtpEntrada.MinDate, dtpEntrada.MaxDate);
+                DateTime salidaSegura = ClampFecha(salida, dtpSalida.MinDate, dtpSalida.MaxDate);
+
+                if (dtpEntrada.Value.Date != entradaSegura)
+                    dtpEntrada.Value = entradaSegura;
+                if (dtpSalida.Value.Date != salidaSegura)
+                    dtpSalida.Value = salidaSegura;
+
+                SincronizarCalendarioDesdePickers(entradaSegura, salidaSegura);
+            }
+            finally
+            {
+                _sincronizandoFechas = false;
+            }
+
+            try
+            {
+                await AlCambiarParametrosEstadiaAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al actualizar fechas desde el calendario: {ex.Message}");
+            }
+        }
+
+        private async void numHuespedes_ValueChanged(object? sender, EventArgs e)
+        {
+            if (_sincronizandoFechas)
+                return;
+
+            try
+            {
+                await AlCambiarParametrosEstadiaAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al recalcular la cotización: {ex.Message}");
+            }
+        }
+
+        private void chkConfirmarAnticipo_CheckedChanged(object? sender, EventArgs e)
+        {
+            ActualizarEstadoAnticipo();
+        }
+
+        private void ActualizarEstadoAnticipo()
+        {
+            bool habilitar = chkConfirmarAnticipo.Checked;
+            numAnticipo.Enabled = habilitar;
+            cboMetodoPago.Enabled = habilitar;
+            txtReferencia.Enabled = habilitar;
+        }
+
+        private void SincronizarCalendarioDesdePickers(DateTime entrada, DateTime salida)
+        {
+            DateTime maxFin = entrada.AddDays(Math.Max(0, calRangoFechas.MaxSelectionCount - 1));
+            DateTime finCalendario = salida > maxFin ? maxFin : salida;
+            if (finCalendario < entrada)
+                finCalendario = entrada;
+
+            if (calRangoFechas.SelectionStart.Date != entrada || calRangoFechas.SelectionEnd.Date != finCalendario)
+                calRangoFechas.SelectionRange = new SelectionRange(entrada, finCalendario);
+        }
+
+        private async Task AlCambiarParametrosEstadiaAsync()
         {
             ActualizarEtiquetaNoches();
+            _cotizacionActual = null;
+            int version = ++_versionCotizacion;
+
+            if (_habSeleccionada == null)
+            {
+                lblCotizacion.Text = ResumenCotizacionDefault;
+                return;
+            }
+
+            if (dtpSalida.Value.Date <= dtpEntrada.Value.Date)
+            {
+                lblCotizacion.Text = "La fecha de salida debe ser posterior a la fecha de entrada.";
+                return;
+            }
+
+            lblCotizacion.Text = "Recalculando cotización...";
+            await CotizarAsync(version);
         }
 
         private void ActualizarEtiquetaNoches()
         {
             int noches = (dtpSalida.Value.Date - dtpEntrada.Value.Date).Days;
-            lblNoches.Text = noches > 0 ? $"{noches} noche(s)" : "Rango invalido";
+            lblNoches.Text = noches > 0 ? $"{noches} noche(s)" : "Rango inválido";
         }
 
         private async void btnBuscarDisp_Click(object? sender, EventArgs e)
         {
-            await BuscarDisponiblesAsync();
+            try
+            {
+                await BuscarDisponiblesAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al consultar disponibilidad: {ex.Message}", "Búsqueda de disponibilidad");
+            }
         }
 
         private async void dgvDisponibles_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex >= 0 && dgvDisponibles.Rows[e.RowIndex].DataBoundItem is HabitacionModel h)
+            try
             {
-                _habSeleccionada = h;
-                await CotizarAsync();
+                if (e.RowIndex >= 0 && dgvDisponibles.Rows[e.RowIndex].DataBoundItem is HabitacionModel h)
+                {
+                    _habSeleccionada = h;
+                    _cotizacionActual = null;
+                    int version = ++_versionCotizacion;
+                    lblCotizacion.Text = "Calculando cotización...";
+                    await CotizarAsync(version);
+                }
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cotizar la habitación: {ex.Message}");
             }
         }
 
         private async void cboClientes_SelectedIndexChanged(object? sender, EventArgs e)
         {
-            if (_habSeleccionada != null)
-                await CotizarAsync();
+            try
+            {
+                if (_habSeleccionada != null)
+                {
+                    _cotizacionActual = null;
+                    int version = ++_versionCotizacion;
+                    await CotizarAsync(version);
+                }
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al actualizar la cotización del huésped: {ex.Message}");
+            }
         }
 
         private async void btnRefrescarCli_Click(object? sender, EventArgs e)
         {
-            await CargarClientesAsync();
+            try
+            {
+                await CargarClientesAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al recargar huéspedes: {ex.Message}");
+            }
         }
 
         private async void btnCrearReserva_Click(object? sender, EventArgs e)
         {
-            await CrearReservacionAsync();
+            try
+            {
+                await CrearReservacionAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al crear la reservación: {ex.Message}", "Reservación");
+            }
         }
 
         private async void btnCargarMatriz_Click(object? sender, EventArgs e)
         {
-            await CargarMatrizAsync();
+            try
+            {
+                await CargarMatrizAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al consultar la matriz de ocupación: {ex.Message}", "Matriz de ocupación");
+            }
         }
 
         private async Task InicializarDatosAsync()
         {
-            if (_habCtrl == null) return;
+            if (_habCtrl == null)
+                return;
+
             var tiposRes = await _habCtrl.ListarTiposAsync();
+            if (IsDisposed)
+                return;
+
             var listaTipos = new List<TipoHabitacionModel> { new() { Id = 0, Nombre = "-- Todos los tipos --" } };
-            if (tiposRes.Success && tiposRes.Data != null) listaTipos.AddRange(tiposRes.Data);
+            if (tiposRes.Success && tiposRes.Data != null)
+            {
+                listaTipos.AddRange(tiposRes.Data);
+            }
+            else if (!tiposRes.Success)
+            {
+                MostrarErrorSiActivo(ObtenerMensajeError(tiposRes.Error, "No se pudieron cargar los tipos de habitación."));
+            }
+
             cboTipo.DataSource = listaTipos;
             cboTipo.DisplayMember = "Nombre";
             cboTipo.ValueMember = "Id";
 
-            await CargarClientesAsync();
-            await BuscarDisponiblesAsync();
-            await CargarMatrizAsync();
+            await CargarClientesAsync(mostrarErrores: true);
+            if (IsDisposed) return;
+
+            await BuscarDisponiblesAsync(mostrarErrores: true);
+            if (IsDisposed) return;
+
+            await CargarMatrizAsync(mostrarErrores: true);
         }
 
-        private async Task CargarClientesAsync()
+        private async Task CargarClientesAsync(bool mostrarErrores)
         {
-            if (_cliCtrl == null) return;
+            if (_cliCtrl == null)
+                return;
+
             var cliRes = await _cliCtrl.ListarAsync();
+            if (IsDisposed)
+                return;
+
             if (cliRes.Success && cliRes.Data != null)
             {
+                int? clientePrevio = cboClientes.SelectedValue as int?;
                 cboClientes.DataSource = cliRes.Data;
                 cboClientes.DisplayMember = "NombreCompleto";
                 cboClientes.ValueMember = "Id";
+
+                if (clientePrevio.HasValue && cliRes.Data.Any(c => c.Id == clientePrevio.Value))
+                    cboClientes.SelectedValue = clientePrevio.Value;
+            }
+            else if (mostrarErrores)
+            {
+                MostrarErrorSiActivo(ObtenerMensajeError(cliRes.Error, "No se pudo cargar el listado de huéspedes."));
             }
         }
 
-        private async Task BuscarDisponiblesAsync()
+        private async Task BuscarDisponiblesAsync(bool mostrarErrores)
         {
-            if (_habCtrl == null) return;
+            if (_habCtrl == null)
+                return;
+
             var entrada = DateOnly.FromDateTime(dtpEntrada.Value);
             var salida = DateOnly.FromDateTime(dtpSalida.Value);
-            int? tipoId = cboTipo.SelectedValue is int id && id > 0 ? id : null;
-
-            var res = await _habCtrl.BuscarDisponiblesAsync(entrada, salida, (int)numHuespedes.Value, tipoId);
-            if (!res.Success)
+            if (salida <= entrada)
             {
-                MessageBox.Show(res.Error, "Busqueda de disponibilidad", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (mostrarErrores)
+                {
+                    MostrarErrorSiActivo(
+                        "La fecha de salida debe ser posterior a la fecha de entrada.",
+                        "Búsqueda de disponibilidad");
+                }
                 return;
             }
+
+            int? tipoId = cboTipo.SelectedValue is int id && id > 0 ? id : null;
+            var res = await _habCtrl.BuscarDisponiblesAsync(entrada, salida, (int)numHuespedes.Value, tipoId);
+            if (IsDisposed)
+                return;
+
+            if (!res.Success || res.Data == null)
+            {
+                if (mostrarErrores)
+                {
+                    MostrarErrorSiActivo(
+                        ObtenerMensajeError(res.Error, "No se pudo consultar la disponibilidad."),
+                        "Búsqueda de disponibilidad");
+                }
+                return;
+            }
+
             dgvDisponibles.DataSource = res.Data;
+
+            if (_habSeleccionada != null)
+            {
+                var actualizada = res.Data.FirstOrDefault(h => h.Id == _habSeleccionada.Id);
+                if (actualizada == null)
+                {
+                    _habSeleccionada = null;
+                    _cotizacionActual = null;
+                    _versionCotizacion++;
+                    lblCotizacion.Text = ResumenCotizacionDefault;
+                }
+                else
+                {
+                    _habSeleccionada = actualizada;
+                }
+            }
         }
 
-        private async Task CotizarAsync()
+        private async Task CotizarAsync(int version)
         {
-            if (_resCtrl == null || _habSeleccionada == null) return;
+            if (_resCtrl == null || _habSeleccionada == null)
+                return;
 
             var req = new CotizacionRequestModel
             {
@@ -177,37 +584,58 @@ namespace Hotel.WindowsForms.Views
             };
 
             var res = await _resCtrl.CotizarAsync(req);
+            if (IsDisposed || version != _versionCotizacion)
+                return;
+
             if (!res.Success || res.Data == null)
             {
-                lblCotizacion.Text = $"No disponible: {res.Error}";
+                _cotizacionActual = null;
+                lblCotizacion.Text = $"No disponible: {ObtenerMensajeError(res.Error, "No se pudo calcular la cotización.")}";
                 return;
             }
 
-            var c = res.Data;
+            _cotizacionActual = res.Data;
+            AplicarResumenCotizacion(res.Data);
+        }
+
+        private void AplicarResumenCotizacion(CotizacionResponseModel c)
+        {
+            decimal pctIva = c.PorcentajeIva > 0m ? c.PorcentajeIva * 100m : 13m;
             lblCotizacion.Text =
-                $"Habitacion: {c.HabitacionNumero} ({c.TipoHabitacion})\r\n" +
-                $"Estadia: {c.Noches} noches x {c.TarifaBasePorNoche:C2} = {c.SubtotalHospedaje:C2}\r\n" +
+                $"Habitación: {c.HabitacionNumero} ({c.TipoHabitacion})\r\n" +
+                $"Estadía: {c.Noches} noche(s) x {c.TarifaBasePorNoche:C2} = {c.SubtotalHospedaje:C2}\r\n" +
                 $"Temporada: {c.DetalleTemporada} (+{c.RecargoTemporada:C2})\r\n" +
                 $"Personas extra: +{c.RecargoPersonasExtra:C2}\r\n" +
                 $"Desc. cliente frecuente: -{c.DescuentoCliente:C2}\r\n" +
-                $"IVA (16%): {c.Impuestos:C2}\r\n" +
+                $"IVA ({pctIva:0.##}%): {c.Impuestos:C2}\r\n" +
                 $"TOTAL: {c.CostoTotal:C2}\r\n" +
-                $"Anticipo minimo (30%): {c.MontoAnticipoRequerido:C2}";
+                $"Anticipo mínimo (30%): {c.MontoAnticipoRequerido:C2}";
 
-            numAnticipo.Value = Math.Clamp(c.MontoAnticipoRequerido, 0, 100000);
+            numAnticipo.Value = Math.Clamp(c.MontoAnticipoRequerido, numAnticipo.Minimum, numAnticipo.Maximum);
         }
 
         private async Task CrearReservacionAsync()
         {
-            if (_resCtrl == null) return;
+            if (_resCtrl == null)
+                return;
+
             if (_habSeleccionada == null)
             {
-                MessageBox.Show("Seleccione una habitacion de la lista.", "Falta habitacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Seleccione una habitación de la lista.", "Falta habitación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
             if (cboClientes.SelectedValue is not int clienteId)
             {
-                MessageBox.Show("Seleccione un cliente.", "Falta cliente", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Seleccione un huésped.", "Falta huésped", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            DateOnly fechaInicio = DateOnly.FromDateTime(dtpEntrada.Value);
+            DateOnly fechaFin = DateOnly.FromDateTime(dtpSalida.Value);
+            if (fechaFin <= fechaInicio)
+            {
+                MessageBox.Show("La fecha de salida debe ser posterior a la fecha de entrada.", "Fechas inválidas", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -215,9 +643,9 @@ namespace Hotel.WindowsForms.Views
             {
                 ClienteId = clienteId,
                 HabitacionId = _habSeleccionada.Id,
-                FechaInicio = DateOnly.FromDateTime(dtpEntrada.Value),
-                FechaFin = DateOnly.FromDateTime(dtpSalida.Value),
-                HoraLlegadaPactada = new TimeOnly(15, 0),
+                FechaInicio = fechaInicio,
+                FechaFin = fechaFin,
+                HoraLlegadaPactada = TimeOnly.FromDateTime(dtpHoraLlegada.Value),
                 CantidadHuespedes = (int)numHuespedes.Value,
                 Acompanantes = txtAcompanantes.Text.Trim(),
                 Observaciones = txtObservaciones.Text.Trim(),
@@ -228,70 +656,136 @@ namespace Hotel.WindowsForms.Views
             };
 
             var res = await _resCtrl.CrearAsync(req);
+            if (IsDisposed)
+                return;
+
             if (!res.Success || res.Data == null)
             {
-                MessageBox.Show(res.Error, "No se pudo crear la reservacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                await BuscarDisponiblesAsync();
+                MessageBox.Show(
+                    ObtenerMensajeError(res.Error, "No se pudo crear la reservación."),
+                    "No se pudo crear la reservación",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                await BuscarDisponiblesAsync(mostrarErrores: false);
                 return;
             }
 
             MessageBox.Show(
-                $"Reservacion creada.\nCodigo: {res.Data.Codigo}\nEstado: {res.Data.Estado}\nTotal: {res.Data.CostoTotal:C2}",
-                "Reservacion Guardada",
+                $"Reservación creada.\nCódigo: {res.Data.Codigo}\nEstado: {UiTheme.EtiquetaEstadoLegible(res.Data.Estado)}\nTotal: {res.Data.CostoTotal:C2}",
+                "Reservación guardada",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
 
             _habSeleccionada = null;
-            await BuscarDisponiblesAsync();
-            await CargarMatrizAsync();
+            _cotizacionActual = null;
+            _versionCotizacion++;
+            lblCotizacion.Text = ResumenCotizacionDefault;
+            txtAcompanantes.Clear();
+            txtObservaciones.Clear();
+            txtReferencia.Clear();
+
+            await BuscarDisponiblesAsync(mostrarErrores: true);
+            if (!IsDisposed)
+                await CargarMatrizAsync(mostrarErrores: true);
         }
 
-        private async Task CargarMatrizAsync()
+        private async Task CargarMatrizAsync(bool mostrarErrores)
         {
-            if (_resCtrl == null) return;
+            if (_resCtrl == null)
+                return;
+
             var inicio = DateOnly.FromDateTime(dtpMatrizDesde.Value);
             var fin = DateOnly.FromDateTime(dtpMatrizHasta.Value);
-            var res = await _resCtrl.ObtenerMatrizAsync(inicio, fin);
-            if (!res.Success || res.Data == null) return;
-
-            dgvMatriz.Columns.Clear();
-            dgvMatriz.Rows.Clear();
-            dgvMatriz.Columns.Add("Hab", "Hab.");
-            dgvMatriz.Columns.Add("Tipo", "Tipo");
-
-            if (res.Data.Count > 0)
+            if (fin < inicio)
             {
-                foreach (var d in res.Data[0].Dias)
+                if (mostrarErrores)
                 {
-                    var col = new DataGridViewTextBoxColumn
-                    {
-                        Name = d.Fecha.ToString("yyyy-MM-dd"),
-                        HeaderText = d.Fecha.ToString("dd/MM"),
-                        MinimumWidth = 96
-                    };
-                    dgvMatriz.Columns.Add(col);
+                    MostrarErrorSiActivo(
+                        "La fecha 'Hasta' debe ser mayor o igual a la fecha 'Desde'.",
+                        "Matriz de ocupación");
                 }
+                return;
+            }
 
-                foreach (var fila in res.Data)
+            var res = await _resCtrl.ObtenerMatrizAsync(inicio, fin);
+            if (IsDisposed)
+                return;
+
+            if (!res.Success || res.Data == null)
+            {
+                if (mostrarErrores)
                 {
-                    int idx = dgvMatriz.Rows.Add();
-                    var row = dgvMatriz.Rows[idx];
-                    row.Cells[0].Value = fila.Numero;
-                    row.Cells[1].Value = fila.TipoHabitacion;
-                    for (int i = 0; i < fila.Dias.Count; i++)
+                    MostrarErrorSiActivo(
+                        ObtenerMensajeError(res.Error, "No se pudo consultar la matriz de ocupación."),
+                        "Matriz de ocupación");
+                }
+                return;
+            }
+
+            dgvMatriz.SuspendLayout();
+            try
+            {
+                dgvMatriz.Columns.Clear();
+                dgvMatriz.Rows.Clear();
+                dgvMatriz.Columns.Add("Hab", "Hab.");
+                dgvMatriz.Columns.Add("Tipo", "Tipo");
+
+                if (res.Data.Count > 0)
+                {
+                    foreach (var d in res.Data[0].Dias)
                     {
-                        var dia = fila.Dias[i];
-                        var cell = row.Cells[i + 2];
-                        var (bg, fg, _) = UiTheme.ColoresEstado(dia.Estado);
-                        cell.Value = dia.CodigoReservacion ?? UiTheme.EtiquetaEstadoLegible(dia.Estado);
-                        cell.Style.BackColor = bg;
-                        cell.Style.ForeColor = fg;
-                        cell.Style.SelectionBackColor = bg;
-                        cell.Style.SelectionForeColor = fg;
-                        cell.Style.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
+                        var col = new DataGridViewTextBoxColumn
+                        {
+                            Name = d.Fecha.ToString("yyyy-MM-dd"),
+                            HeaderText = d.Fecha.ToString("dd/MM"),
+                            MinimumWidth = 96
+                        };
+                        dgvMatriz.Columns.Add(col);
+                    }
+
+                    foreach (var fila in res.Data)
+                    {
+                        int idx = dgvMatriz.Rows.Add();
+                        var row = dgvMatriz.Rows[idx];
+                        row.Cells[0].Value = fila.Numero;
+                        row.Cells[1].Value = fila.TipoHabitacion;
+                        for (int i = 0; i < fila.Dias.Count && i + 2 < row.Cells.Count; i++)
+                        {
+                            var dia = fila.Dias[i];
+                            var cell = row.Cells[i + 2];
+                            var (bg, fg, _) = UiTheme.ColoresEstado(dia.Estado);
+                            cell.Value = dia.CodigoReservacion ?? UiTheme.EtiquetaEstadoLegible(dia.Estado);
+                            cell.Style.BackColor = bg;
+                            cell.Style.ForeColor = fg;
+                            cell.Style.SelectionBackColor = bg;
+                            cell.Style.SelectionForeColor = fg;
+                            cell.Style.Font = _fontMatrizCelda;
+                        }
                     }
                 }
             }
+            finally
+            {
+                dgvMatriz.ResumeLayout();
+            }
+        }
+
+        private static DateTime ClampFecha(DateTime valor, DateTime min, DateTime max)
+        {
+            if (valor < min) return min;
+            if (valor > max) return max;
+            return valor;
+        }
+
+        private static string ObtenerMensajeError(string? error, string respaldo) =>
+            string.IsNullOrWhiteSpace(error) ? respaldo : error;
+
+        private void MostrarErrorSiActivo(string mensaje, string titulo = "Reservaciones")
+        {
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

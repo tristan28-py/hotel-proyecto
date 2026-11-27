@@ -17,16 +17,33 @@ namespace Hotel.WindowsForms.Views
 
         private void InitializeComponent()
         {
-            pnlBusqueda = new Panel();
-            btnBuscar = new Button();
-            cboFiltroEstado = new ComboBox();
-            txtBuscar = new TextBox();
+            pnlBusqueda = new FlowLayoutPanel();
             lblBuscar = new Label();
+            txtBuscar = new TextBox();
+            lblEstadoFiltro = new Label();
+            cboFiltroEstado = new ComboBox();
+            lblHabitacionFiltro = new Label();
+            cboFiltroHabitacion = new ComboBox();
+            lblDesdeFiltro = new Label();
+            dtpDesde = new DateTimePicker();
+            lblHastaFiltro = new Label();
+            dtpHasta = new DateTimePicker();
+            btnBuscar = new Button();
+            btnLimpiar = new Button();
+            splitPrincipal = new SplitContainer();
+            splitIzquierdo = new SplitContainer();
+            pnlCardReservas = new Panel();
             dgvReservas = new DataGridView();
-            pnlPagos = new Panel();
+            pnlCardDetalleCuenta = new Panel();
+            tabDetalleCuenta = new TabControl();
+            tabPagos = new TabPage();
             dgvPagos = new DataGridView();
-            lblPagosTitulo = new Label();
-            pnlAcciones = new Panel();
+            pnlBarraPagos = new FlowLayoutPanel();
+            btnImprimirComprobante = new Button();
+            tabConsumos = new TabPage();
+            dgvConsumos = new DataGridView();
+            pnlCardOperaciones = new Panel();
+            pnlOperaciones = new Panel();
             grpCheckOut = new GroupBox();
             btnCheckOut = new Button();
             txtObsOut = new TextBox();
@@ -52,10 +69,25 @@ namespace Hotel.WindowsForms.Views
             txtLlaves = new TextBox();
             lblResumenFolio = new Label();
             pnlBusqueda.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).BeginInit();
+            splitPrincipal.Panel1.SuspendLayout();
+            splitPrincipal.Panel2.SuspendLayout();
+            splitPrincipal.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitIzquierdo).BeginInit();
+            splitIzquierdo.Panel1.SuspendLayout();
+            splitIzquierdo.Panel2.SuspendLayout();
+            splitIzquierdo.SuspendLayout();
+            pnlCardReservas.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvReservas).BeginInit();
-            pnlPagos.SuspendLayout();
+            pnlCardDetalleCuenta.SuspendLayout();
+            tabDetalleCuenta.SuspendLayout();
+            tabPagos.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvPagos).BeginInit();
-            pnlAcciones.SuspendLayout();
+            pnlBarraPagos.SuspendLayout();
+            tabConsumos.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)dgvConsumos).BeginInit();
+            pnlCardOperaciones.SuspendLayout();
+            pnlOperaciones.SuspendLayout();
             grpCheckOut.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numAjustes).BeginInit();
             grpPago.SuspendLayout();
@@ -65,87 +97,263 @@ namespace Hotel.WindowsForms.Views
             // 
             // pnlBusqueda
             // 
-            pnlBusqueda.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pnlBusqueda.BackColor = Color.White;
-            pnlBusqueda.Controls.Add(btnBuscar);
-            pnlBusqueda.Controls.Add(cboFiltroEstado);
-            pnlBusqueda.Controls.Add(txtBuscar);
+            pnlBusqueda.AutoSize = true;
+            pnlBusqueda.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            pnlBusqueda.BackColor = Color.FromArgb(239, 236, 229);
             pnlBusqueda.Controls.Add(lblBuscar);
-            pnlBusqueda.Location = new Point(12, 10);
+            pnlBusqueda.Controls.Add(txtBuscar);
+            pnlBusqueda.Controls.Add(lblEstadoFiltro);
+            pnlBusqueda.Controls.Add(cboFiltroEstado);
+            pnlBusqueda.Controls.Add(lblHabitacionFiltro);
+            pnlBusqueda.Controls.Add(cboFiltroHabitacion);
+            pnlBusqueda.Controls.Add(lblDesdeFiltro);
+            pnlBusqueda.Controls.Add(dtpDesde);
+            pnlBusqueda.Controls.Add(lblHastaFiltro);
+            pnlBusqueda.Controls.Add(dtpHasta);
+            pnlBusqueda.Controls.Add(btnBuscar);
+            pnlBusqueda.Controls.Add(btnLimpiar);
+            pnlBusqueda.Dock = DockStyle.Top;
+            pnlBusqueda.Location = new Point(10, 10);
             pnlBusqueda.Name = "pnlBusqueda";
-            pnlBusqueda.Size = new Size(1000, 44);
+            pnlBusqueda.Padding = new Padding(12, 8, 12, 8);
+            pnlBusqueda.Size = new Size(1004, 48);
             pnlBusqueda.TabIndex = 0;
             // 
-            // btnBuscar
+            // lblBuscar
             // 
-            btnBuscar.BackColor = Color.FromArgb(37, 99, 235);
-            btnBuscar.FlatAppearance.BorderSize = 0;
-            btnBuscar.FlatStyle = FlatStyle.Flat;
-            btnBuscar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            btnBuscar.ForeColor = Color.White;
-            btnBuscar.Location = new Point(572, 8);
-            btnBuscar.Name = "btnBuscar";
-            btnBuscar.Size = new Size(92, 28);
-            btnBuscar.TabIndex = 3;
-            btnBuscar.Text = "Buscar";
-            btnBuscar.UseVisualStyleBackColor = false;
-            btnBuscar.Click += btnBuscar_Click;
+            lblBuscar.AutoSize = true;
+            lblBuscar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblBuscar.Location = new Point(15, 16);
+            lblBuscar.Margin = new Padding(3, 8, 4, 4);
+            lblBuscar.Name = "lblBuscar";
+            lblBuscar.Size = new Size(49, 15);
+            lblBuscar.TabIndex = 0;
+            lblBuscar.Text = "Buscar:";
+            // 
+            // txtBuscar
+            // 
+            txtBuscar.Location = new Point(71, 12);
+            txtBuscar.Margin = new Padding(3, 4, 10, 4);
+            txtBuscar.Name = "txtBuscar";
+            txtBuscar.PlaceholderText = "DNI / Código / Huésped";
+            txtBuscar.Size = new Size(176, 23);
+            txtBuscar.TabIndex = 1;
+            txtBuscar.KeyDown += txtBuscar_KeyDown;
+            // 
+            // lblEstadoFiltro
+            // 
+            lblEstadoFiltro.AutoSize = true;
+            lblEstadoFiltro.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblEstadoFiltro.Location = new Point(260, 16);
+            lblEstadoFiltro.Margin = new Padding(3, 8, 4, 4);
+            lblEstadoFiltro.Name = "lblEstadoFiltro";
+            lblEstadoFiltro.Size = new Size(48, 15);
+            lblEstadoFiltro.TabIndex = 2;
+            lblEstadoFiltro.Text = "Estado:";
             // 
             // cboFiltroEstado
             // 
             cboFiltroEstado.DropDownStyle = ComboBoxStyle.DropDownList;
             cboFiltroEstado.FormattingEnabled = true;
             cboFiltroEstado.Items.AddRange(new object[] { "Todos", "PendientePago", "Confirmada", "EnCurso", "Completada", "Cancelada" });
-            cboFiltroEstado.Location = new Point(414, 10);
+            cboFiltroEstado.Location = new Point(315, 12);
+            cboFiltroEstado.Margin = new Padding(3, 4, 10, 4);
             cboFiltroEstado.Name = "cboFiltroEstado";
-            cboFiltroEstado.Size = new Size(148, 23);
-            cboFiltroEstado.TabIndex = 2;
+            cboFiltroEstado.Size = new Size(134, 23);
+            cboFiltroEstado.TabIndex = 3;
             // 
-            // txtBuscar
+            // lblHabitacionFiltro
             // 
-            txtBuscar.Location = new Point(190, 10);
-            txtBuscar.Name = "txtBuscar";
-            txtBuscar.Size = new Size(214, 23);
-            txtBuscar.TabIndex = 1;
+            lblHabitacionFiltro.AutoSize = true;
+            lblHabitacionFiltro.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblHabitacionFiltro.Location = new Point(462, 16);
+            lblHabitacionFiltro.Margin = new Padding(3, 8, 4, 4);
+            lblHabitacionFiltro.Name = "lblHabitacionFiltro";
+            lblHabitacionFiltro.Size = new Size(74, 15);
+            lblHabitacionFiltro.TabIndex = 4;
+            lblHabitacionFiltro.Text = "Habitación:";
             // 
-            // lblBuscar
+            // cboFiltroHabitacion
             // 
-            lblBuscar.AutoSize = true;
-            lblBuscar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblBuscar.Location = new Point(12, 13);
-            lblBuscar.Name = "lblBuscar";
-            lblBuscar.Size = new Size(172, 15);
-            lblBuscar.TabIndex = 0;
-            lblBuscar.Text = "DNI / Codigo / Habitacion:";
+            cboFiltroHabitacion.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboFiltroHabitacion.FormattingEnabled = true;
+            cboFiltroHabitacion.Location = new Point(543, 12);
+            cboFiltroHabitacion.Margin = new Padding(3, 4, 10, 4);
+            cboFiltroHabitacion.Name = "cboFiltroHabitacion";
+            cboFiltroHabitacion.Size = new Size(168, 23);
+            cboFiltroHabitacion.TabIndex = 5;
+            // 
+            // lblDesdeFiltro
+            // 
+            lblDesdeFiltro.AutoSize = true;
+            lblDesdeFiltro.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblDesdeFiltro.Location = new Point(724, 16);
+            lblDesdeFiltro.Margin = new Padding(3, 8, 4, 4);
+            lblDesdeFiltro.Name = "lblDesdeFiltro";
+            lblDesdeFiltro.Size = new Size(46, 15);
+            lblDesdeFiltro.TabIndex = 6;
+            lblDesdeFiltro.Text = "Desde:";
+            // 
+            // dtpDesde
+            // 
+            dtpDesde.Checked = false;
+            dtpDesde.Format = DateTimePickerFormat.Short;
+            dtpDesde.Location = new Point(777, 12);
+            dtpDesde.Margin = new Padding(3, 4, 10, 4);
+            dtpDesde.Name = "dtpDesde";
+            dtpDesde.ShowCheckBox = true;
+            dtpDesde.Size = new Size(124, 23);
+            dtpDesde.TabIndex = 7;
+            // 
+            // lblHastaFiltro
+            // 
+            lblHastaFiltro.AutoSize = true;
+            lblHastaFiltro.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblHastaFiltro.Location = new Point(914, 16);
+            lblHastaFiltro.Margin = new Padding(3, 8, 4, 4);
+            lblHastaFiltro.Name = "lblHastaFiltro";
+            lblHastaFiltro.Size = new Size(44, 15);
+            lblHastaFiltro.TabIndex = 8;
+            lblHastaFiltro.Text = "Hasta:";
+            // 
+            // dtpHasta
+            // 
+            dtpHasta.Checked = false;
+            dtpHasta.Format = DateTimePickerFormat.Short;
+            dtpHasta.Location = new Point(15, 42);
+            dtpHasta.Margin = new Padding(3, 4, 10, 4);
+            dtpHasta.Name = "dtpHasta";
+            dtpHasta.ShowCheckBox = true;
+            dtpHasta.Size = new Size(124, 23);
+            dtpHasta.TabIndex = 9;
+            // 
+            // btnBuscar
+            // 
+            btnBuscar.BackColor = Color.FromArgb(31, 53, 46);
+            btnBuscar.FlatAppearance.BorderSize = 0;
+            btnBuscar.FlatStyle = FlatStyle.Flat;
+            btnBuscar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnBuscar.ForeColor = Color.White;
+            btnBuscar.Location = new Point(152, 40);
+            btnBuscar.Margin = new Padding(3, 2, 6, 2);
+            btnBuscar.Name = "btnBuscar";
+            btnBuscar.Size = new Size(92, 28);
+            btnBuscar.TabIndex = 10;
+            btnBuscar.Text = "Buscar";
+            btnBuscar.UseVisualStyleBackColor = false;
+            btnBuscar.Click += btnBuscar_Click;
+            // 
+            // btnLimpiar
+            // 
+            btnLimpiar.BackColor = Color.FromArgb(100, 116, 139);
+            btnLimpiar.FlatAppearance.BorderSize = 0;
+            btnLimpiar.FlatStyle = FlatStyle.Flat;
+            btnLimpiar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnLimpiar.ForeColor = Color.White;
+            btnLimpiar.Location = new Point(253, 40);
+            btnLimpiar.Margin = new Padding(3, 2, 3, 2);
+            btnLimpiar.Name = "btnLimpiar";
+            btnLimpiar.Size = new Size(88, 28);
+            btnLimpiar.TabIndex = 11;
+            btnLimpiar.Text = "Limpiar";
+            btnLimpiar.UseVisualStyleBackColor = false;
+            btnLimpiar.Click += btnLimpiar_Click;
+            // 
+            // splitPrincipal
+            // 
+            splitPrincipal.BackColor = Color.FromArgb(245, 242, 236);
+            splitPrincipal.Dock = DockStyle.Fill;
+            splitPrincipal.Location = new Point(10, 58);
+            splitPrincipal.Name = "splitPrincipal";
+            splitPrincipal.Panel1.Controls.Add(splitIzquierdo);
+            splitPrincipal.Panel1.Padding = new Padding(0, 8, 4, 0);
+            splitPrincipal.Panel2.Controls.Add(pnlCardOperaciones);
+            splitPrincipal.Panel2.Padding = new Padding(4, 8, 0, 0);
+            splitPrincipal.Size = new Size(1004, 570);
+            splitPrincipal.SplitterDistance = 602;
+            splitPrincipal.SplitterWidth = 6;
+            splitPrincipal.TabIndex = 1;
+            // 
+            // splitIzquierdo
+            // 
+            splitIzquierdo.BackColor = Color.FromArgb(245, 242, 236);
+            splitIzquierdo.Dock = DockStyle.Fill;
+            splitIzquierdo.Location = new Point(0, 8);
+            splitIzquierdo.Name = "splitIzquierdo";
+            splitIzquierdo.Orientation = Orientation.Horizontal;
+            splitIzquierdo.Panel1.Controls.Add(pnlCardReservas);
+            splitIzquierdo.Panel1.Padding = new Padding(0, 0, 0, 4);
+            splitIzquierdo.Panel2.Controls.Add(pnlCardDetalleCuenta);
+            splitIzquierdo.Panel2.Padding = new Padding(0, 4, 0, 0);
+            splitIzquierdo.Size = new Size(598, 562);
+            splitIzquierdo.SplitterDistance = 304;
+            splitIzquierdo.SplitterWidth = 6;
+            splitIzquierdo.TabIndex = 0;
+            // 
+            // pnlCardReservas
+            // 
+            pnlCardReservas.BackColor = Color.White;
+            pnlCardReservas.BorderStyle = BorderStyle.FixedSingle;
+            pnlCardReservas.Controls.Add(dgvReservas);
+            pnlCardReservas.Dock = DockStyle.Fill;
+            pnlCardReservas.Location = new Point(0, 0);
+            pnlCardReservas.Name = "pnlCardReservas";
+            pnlCardReservas.Padding = new Padding(2);
+            pnlCardReservas.Size = new Size(598, 300);
+            pnlCardReservas.TabIndex = 0;
             // 
             // dgvReservas
             // 
             dgvReservas.AllowUserToAddRows = false;
             dgvReservas.AllowUserToDeleteRows = false;
-            dgvReservas.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvReservas.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvReservas.BackgroundColor = Color.White;
             dgvReservas.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvReservas.Location = new Point(12, 62);
+            dgvReservas.Dock = DockStyle.Fill;
+            dgvReservas.Location = new Point(2, 2);
             dgvReservas.MultiSelect = false;
             dgvReservas.Name = "dgvReservas";
             dgvReservas.ReadOnly = true;
             dgvReservas.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvReservas.Size = new Size(605, 326);
-            dgvReservas.TabIndex = 1;
+            dgvReservas.Size = new Size(592, 294);
+            dgvReservas.TabIndex = 0;
             dgvReservas.CellClick += dgvReservas_CellClick;
+            dgvReservas.SelectionChanged += dgvReservas_SelectionChanged;
             // 
-            // pnlPagos
+            // pnlCardDetalleCuenta
             // 
-            pnlPagos.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            pnlPagos.BackColor = Color.White;
-            pnlPagos.BorderStyle = BorderStyle.FixedSingle;
-            pnlPagos.Controls.Add(dgvPagos);
-            pnlPagos.Controls.Add(lblPagosTitulo);
-            pnlPagos.Location = new Point(12, 396);
-            pnlPagos.Name = "pnlPagos";
-            pnlPagos.Size = new Size(605, 228);
-            pnlPagos.TabIndex = 2;
+            pnlCardDetalleCuenta.BackColor = Color.White;
+            pnlCardDetalleCuenta.BorderStyle = BorderStyle.FixedSingle;
+            pnlCardDetalleCuenta.Controls.Add(tabDetalleCuenta);
+            pnlCardDetalleCuenta.Dock = DockStyle.Fill;
+            pnlCardDetalleCuenta.Location = new Point(0, 4);
+            pnlCardDetalleCuenta.Name = "pnlCardDetalleCuenta";
+            pnlCardDetalleCuenta.Padding = new Padding(4);
+            pnlCardDetalleCuenta.Size = new Size(598, 248);
+            pnlCardDetalleCuenta.TabIndex = 0;
+            // 
+            // tabDetalleCuenta
+            // 
+            tabDetalleCuenta.Controls.Add(tabPagos);
+            tabDetalleCuenta.Controls.Add(tabConsumos);
+            tabDetalleCuenta.Dock = DockStyle.Fill;
+            tabDetalleCuenta.Location = new Point(4, 4);
+            tabDetalleCuenta.Name = "tabDetalleCuenta";
+            tabDetalleCuenta.SelectedIndex = 0;
+            tabDetalleCuenta.Size = new Size(588, 238);
+            tabDetalleCuenta.TabIndex = 0;
+            // 
+            // tabPagos
+            // 
+            tabPagos.BackColor = Color.White;
+            tabPagos.Controls.Add(dgvPagos);
+            tabPagos.Controls.Add(pnlBarraPagos);
+            tabPagos.Location = new Point(4, 24);
+            tabPagos.Name = "tabPagos";
+            tabPagos.Padding = new Padding(4);
+            tabPagos.Size = new Size(580, 210);
+            tabPagos.TabIndex = 0;
+            tabPagos.Text = "Pagos y abonos";
             // 
             // dgvPagos
             // 
@@ -155,40 +363,99 @@ namespace Hotel.WindowsForms.Views
             dgvPagos.BackgroundColor = Color.White;
             dgvPagos.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvPagos.Dock = DockStyle.Fill;
-            dgvPagos.Location = new Point(0, 26);
+            dgvPagos.Location = new Point(4, 44);
             dgvPagos.MultiSelect = false;
             dgvPagos.Name = "dgvPagos";
             dgvPagos.ReadOnly = true;
             dgvPagos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvPagos.Size = new Size(603, 200);
+            dgvPagos.Size = new Size(572, 162);
             dgvPagos.TabIndex = 1;
             // 
-            // lblPagosTitulo
+            // pnlBarraPagos
             // 
-            lblPagosTitulo.Dock = DockStyle.Top;
-            lblPagosTitulo.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblPagosTitulo.Location = new Point(0, 0);
-            lblPagosTitulo.Name = "lblPagosTitulo";
-            lblPagosTitulo.Padding = new Padding(8, 4, 8, 0);
-            lblPagosTitulo.Size = new Size(603, 26);
-            lblPagosTitulo.TabIndex = 0;
-            lblPagosTitulo.Text = "Historial de Pagos y Abonos";
+            pnlBarraPagos.AutoSize = true;
+            pnlBarraPagos.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            pnlBarraPagos.BackColor = Color.White;
+            pnlBarraPagos.Controls.Add(btnImprimirComprobante);
+            pnlBarraPagos.Dock = DockStyle.Top;
+            pnlBarraPagos.FlowDirection = FlowDirection.RightToLeft;
+            pnlBarraPagos.Location = new Point(4, 4);
+            pnlBarraPagos.Name = "pnlBarraPagos";
+            pnlBarraPagos.Padding = new Padding(4, 4, 4, 6);
+            pnlBarraPagos.Size = new Size(572, 40);
+            pnlBarraPagos.TabIndex = 0;
             // 
-            // pnlAcciones
+            // btnImprimirComprobante
             // 
-            pnlAcciones.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
-            pnlAcciones.AutoScroll = true;
-            pnlAcciones.BackColor = Color.White;
-            pnlAcciones.BorderStyle = BorderStyle.FixedSingle;
-            pnlAcciones.Controls.Add(grpCheckOut);
-            pnlAcciones.Controls.Add(grpPago);
-            pnlAcciones.Controls.Add(grpCheckIn);
-            pnlAcciones.Controls.Add(lblResumenFolio);
-            pnlAcciones.Location = new Point(620, 62);
-            pnlAcciones.Name = "pnlAcciones";
-            pnlAcciones.Padding = new Padding(8);
-            pnlAcciones.Size = new Size(392, 562);
-            pnlAcciones.TabIndex = 3;
+            btnImprimirComprobante.BackColor = Color.FromArgb(100, 116, 139);
+            btnImprimirComprobante.FlatAppearance.BorderSize = 0;
+            btnImprimirComprobante.FlatStyle = FlatStyle.Flat;
+            btnImprimirComprobante.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            btnImprimirComprobante.ForeColor = Color.White;
+            btnImprimirComprobante.Location = new Point(365, 6);
+            btnImprimirComprobante.Margin = new Padding(3, 2, 3, 2);
+            btnImprimirComprobante.Name = "btnImprimirComprobante";
+            btnImprimirComprobante.Size = new Size(200, 28);
+            btnImprimirComprobante.TabIndex = 0;
+            btnImprimirComprobante.Text = "Imprimir comprobante PDF";
+            btnImprimirComprobante.UseVisualStyleBackColor = false;
+            btnImprimirComprobante.Click += btnImprimirComprobante_Click;
+            // 
+            // tabConsumos
+            // 
+            tabConsumos.BackColor = Color.White;
+            tabConsumos.Controls.Add(dgvConsumos);
+            tabConsumos.Location = new Point(4, 24);
+            tabConsumos.Name = "tabConsumos";
+            tabConsumos.Padding = new Padding(4);
+            tabConsumos.Size = new Size(580, 210);
+            tabConsumos.TabIndex = 1;
+            tabConsumos.Text = "Consumos de restaurante";
+            // 
+            // dgvConsumos
+            // 
+            dgvConsumos.AllowUserToAddRows = false;
+            dgvConsumos.AllowUserToDeleteRows = false;
+            dgvConsumos.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+            dgvConsumos.BackgroundColor = Color.White;
+            dgvConsumos.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            dgvConsumos.Dock = DockStyle.Fill;
+            dgvConsumos.Location = new Point(4, 4);
+            dgvConsumos.MultiSelect = false;
+            dgvConsumos.Name = "dgvConsumos";
+            dgvConsumos.ReadOnly = true;
+            dgvConsumos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvConsumos.Size = new Size(572, 202);
+            dgvConsumos.TabIndex = 0;
+            // 
+            // pnlCardOperaciones
+            // 
+            pnlCardOperaciones.BackColor = Color.White;
+            pnlCardOperaciones.BorderStyle = BorderStyle.FixedSingle;
+            pnlCardOperaciones.Controls.Add(pnlOperaciones);
+            pnlCardOperaciones.Dock = DockStyle.Fill;
+            pnlCardOperaciones.Location = new Point(4, 8);
+            pnlCardOperaciones.Name = "pnlCardOperaciones";
+            pnlCardOperaciones.Padding = new Padding(2);
+            pnlCardOperaciones.Size = new Size(392, 562);
+            pnlCardOperaciones.TabIndex = 0;
+            // 
+            // pnlOperaciones
+            // 
+            pnlOperaciones.AutoScroll = true;
+            pnlOperaciones.AutoScrollMargin = new Size(0, 14);
+            pnlOperaciones.BackColor = Color.White;
+            pnlOperaciones.BorderStyle = BorderStyle.None;
+            pnlOperaciones.Controls.Add(grpCheckOut);
+            pnlOperaciones.Controls.Add(grpPago);
+            pnlOperaciones.Controls.Add(grpCheckIn);
+            pnlOperaciones.Controls.Add(lblResumenFolio);
+            pnlOperaciones.Dock = DockStyle.Fill;
+            pnlOperaciones.Location = new Point(2, 2);
+            pnlOperaciones.Name = "pnlOperaciones";
+            pnlOperaciones.Padding = new Padding(8);
+            pnlOperaciones.Size = new Size(386, 556);
+            pnlOperaciones.TabIndex = 0;
             // 
             // grpCheckOut
             // 
@@ -199,25 +466,25 @@ namespace Hotel.WindowsForms.Views
             grpCheckOut.Controls.Add(lblObsOut);
             grpCheckOut.Controls.Add(lblComp);
             grpCheckOut.Controls.Add(lblAjustes);
-            grpCheckOut.Location = new Point(12, 438);
+            grpCheckOut.Location = new Point(10, 464);
             grpCheckOut.Name = "grpCheckOut";
-            grpCheckOut.Size = new Size(358, 146);
+            grpCheckOut.Size = new Size(358, 148);
             grpCheckOut.TabIndex = 3;
             grpCheckOut.TabStop = false;
-            grpCheckOut.Text = "3. Check-out y Factura";
+            grpCheckOut.Text = "3. Check-out y factura";
             // 
             // btnCheckOut
             // 
-            btnCheckOut.BackColor = Color.FromArgb(220, 38, 38);
+            btnCheckOut.BackColor = Color.FromArgb(31, 53, 46);
             btnCheckOut.FlatAppearance.BorderSize = 0;
             btnCheckOut.FlatStyle = FlatStyle.Flat;
             btnCheckOut.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             btnCheckOut.ForeColor = Color.White;
-            btnCheckOut.Location = new Point(10, 106);
+            btnCheckOut.Location = new Point(10, 108);
             btnCheckOut.Name = "btnCheckOut";
             btnCheckOut.Size = new Size(336, 32);
             btnCheckOut.TabIndex = 6;
-            btnCheckOut.Text = "Finalizar Check-out y Factura PDF";
+            btnCheckOut.Text = "Finalizar check-out y emitir factura";
             btnCheckOut.UseVisualStyleBackColor = false;
             btnCheckOut.Click += btnCheckOut_Click;
             // 
@@ -225,7 +492,7 @@ namespace Hotel.WindowsForms.Views
             // 
             txtObsOut.Location = new Point(126, 76);
             txtObsOut.Name = "txtObsOut";
-            txtObsOut.PlaceholderText = "Inspeccion / minibar";
+            txtObsOut.PlaceholderText = "Inspección / minibar";
             txtObsOut.Size = new Size(220, 23);
             txtObsOut.TabIndex = 5;
             // 
@@ -233,7 +500,7 @@ namespace Hotel.WindowsForms.Views
             // 
             cboComprobante.DropDownStyle = ComboBoxStyle.DropDownList;
             cboComprobante.FormattingEnabled = true;
-            cboComprobante.Items.AddRange(new object[] { "Recibo", "Factura" });
+            cboComprobante.Items.AddRange(new object[] { "Factura", "Recibo" });
             cboComprobante.Location = new Point(126, 48);
             cboComprobante.Name = "cboComprobante";
             cboComprobante.Size = new Size(220, 23);
@@ -256,7 +523,7 @@ namespace Hotel.WindowsForms.Views
             lblObsOut.Name = "lblObsOut";
             lblObsOut.Size = new Size(78, 15);
             lblObsOut.TabIndex = 2;
-            lblObsOut.Text = "Observacion:";
+            lblObsOut.Text = "Observación:";
             // 
             // lblComp
             // 
@@ -274,7 +541,7 @@ namespace Hotel.WindowsForms.Views
             lblAjustes.Name = "lblAjustes";
             lblAjustes.Size = new Size(99, 15);
             lblAjustes.TabIndex = 0;
-            lblAjustes.Text = "Ajustes/Minibar:";
+            lblAjustes.Text = "Ajustes / minibar:";
             // 
             // grpPago
             // 
@@ -285,16 +552,16 @@ namespace Hotel.WindowsForms.Views
             grpPago.Controls.Add(lblRef);
             grpPago.Controls.Add(lblMetodo);
             grpPago.Controls.Add(lblMonto);
-            grpPago.Location = new Point(12, 284);
+            grpPago.Location = new Point(10, 308);
             grpPago.Name = "grpPago";
             grpPago.Size = new Size(358, 146);
             grpPago.TabIndex = 2;
             grpPago.TabStop = false;
-            grpPago.Text = "2. Registrar Abono / Pago";
+            grpPago.Text = "2. Registrar abono / pago";
             // 
             // btnPagar
             // 
-            btnPagar.BackColor = Color.FromArgb(37, 99, 235);
+            btnPagar.BackColor = Color.FromArgb(31, 53, 46);
             btnPagar.FlatAppearance.BorderSize = 0;
             btnPagar.FlatStyle = FlatStyle.Flat;
             btnPagar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
@@ -303,7 +570,7 @@ namespace Hotel.WindowsForms.Views
             btnPagar.Name = "btnPagar";
             btnPagar.Size = new Size(336, 32);
             btnPagar.TabIndex = 6;
-            btnPagar.Text = "Registrar Abono";
+            btnPagar.Text = "Registrar abono";
             btnPagar.UseVisualStyleBackColor = false;
             btnPagar.Click += btnPagar_Click;
             // 
@@ -311,7 +578,7 @@ namespace Hotel.WindowsForms.Views
             // 
             txtRefPago.Location = new Point(126, 76);
             txtRefPago.Name = "txtRefPago";
-            txtRefPago.PlaceholderText = "Referencia transaccion";
+            txtRefPago.PlaceholderText = "Referencia de transacción";
             txtRefPago.Size = new Size(220, 23);
             txtRefPago.TabIndex = 5;
             // 
@@ -350,7 +617,7 @@ namespace Hotel.WindowsForms.Views
             lblMetodo.Name = "lblMetodo";
             lblMetodo.Size = new Size(52, 15);
             lblMetodo.TabIndex = 1;
-            lblMetodo.Text = "Metodo:";
+            lblMetodo.Text = "Método:";
             // 
             // lblMonto
             // 
@@ -369,16 +636,16 @@ namespace Hotel.WindowsForms.Views
             grpCheckIn.Controls.Add(btnConfirmar);
             grpCheckIn.Controls.Add(txtAcompanantes);
             grpCheckIn.Controls.Add(txtLlaves);
-            grpCheckIn.Location = new Point(12, 128);
+            grpCheckIn.Location = new Point(10, 150);
             grpCheckIn.Name = "grpCheckIn";
             grpCheckIn.Size = new Size(358, 148);
             grpCheckIn.TabIndex = 1;
             grpCheckIn.TabStop = false;
-            grpCheckIn.Text = "1. Check-in y Estado de Reserva";
+            grpCheckIn.Text = "1. Check-in y estado de reserva";
             // 
             // btnEditarReserva
             // 
-            btnEditarReserva.BackColor = Color.FromArgb(200, 157, 84);
+            btnEditarReserva.BackColor = Color.FromArgb(100, 116, 139);
             btnEditarReserva.FlatAppearance.BorderSize = 0;
             btnEditarReserva.FlatStyle = FlatStyle.Flat;
             btnEditarReserva.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
@@ -387,7 +654,7 @@ namespace Hotel.WindowsForms.Views
             btnEditarReserva.Name = "btnEditarReserva";
             btnEditarReserva.Size = new Size(336, 28);
             btnEditarReserva.TabIndex = 5;
-            btnEditarReserva.Text = "Editar Reserva (Fechas / Habitacion / Huespedes)";
+            btnEditarReserva.Text = "Editar reserva (fechas / habitación / huéspedes)";
             btnEditarReserva.UseVisualStyleBackColor = false;
             btnEditarReserva.Click += btnEditarReserva_Click;
             // 
@@ -408,7 +675,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // btnCheckIn
             // 
-            btnCheckIn.BackColor = Color.FromArgb(22, 163, 74);
+            btnCheckIn.BackColor = Color.FromArgb(31, 53, 46);
             btnCheckIn.FlatAppearance.BorderSize = 0;
             btnCheckIn.FlatStyle = FlatStyle.Flat;
             btnCheckIn.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
@@ -417,13 +684,13 @@ namespace Hotel.WindowsForms.Views
             btnCheckIn.Name = "btnCheckIn";
             btnCheckIn.Size = new Size(124, 28);
             btnCheckIn.TabIndex = 3;
-            btnCheckIn.Text = "Hacer Check-in";
+            btnCheckIn.Text = "Hacer check-in";
             btnCheckIn.UseVisualStyleBackColor = false;
             btnCheckIn.Click += btnCheckIn_Click;
             // 
             // btnConfirmar
             // 
-            btnConfirmar.BackColor = Color.FromArgb(37, 99, 235);
+            btnConfirmar.BackColor = Color.FromArgb(100, 116, 139);
             btnConfirmar.FlatAppearance.BorderSize = 0;
             btnConfirmar.FlatStyle = FlatStyle.Flat;
             btnConfirmar.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
@@ -440,7 +707,7 @@ namespace Hotel.WindowsForms.Views
             // 
             txtAcompanantes.Location = new Point(10, 48);
             txtAcompanantes.Name = "txtAcompanantes";
-            txtAcompanantes.PlaceholderText = "Acompanantes presentes";
+            txtAcompanantes.PlaceholderText = "Acompañantes presentes";
             txtAcompanantes.Size = new Size(336, 23);
             txtAcompanantes.TabIndex = 1;
             // 
@@ -448,7 +715,7 @@ namespace Hotel.WindowsForms.Views
             // 
             txtLlaves.Location = new Point(10, 20);
             txtLlaves.Name = "txtLlaves";
-            txtLlaves.PlaceholderText = "Llaves magneticas (ej. LLAVE-101A)";
+            txtLlaves.PlaceholderText = "Llaves magnéticas (ej. LLAVE-101A)";
             txtLlaves.Size = new Size(336, 23);
             txtLlaves.TabIndex = 0;
             // 
@@ -456,34 +723,49 @@ namespace Hotel.WindowsForms.Views
             // 
             lblResumenFolio.BackColor = Color.FromArgb(247, 245, 240);
             lblResumenFolio.BorderStyle = BorderStyle.FixedSingle;
-            lblResumenFolio.Font = new Font("Segoe UI", 9F);
-            lblResumenFolio.Location = new Point(12, 10);
+            lblResumenFolio.Font = new Font("Segoe UI", 8.75F);
+            lblResumenFolio.Location = new Point(10, 10);
             lblResumenFolio.Name = "lblResumenFolio";
             lblResumenFolio.Padding = new Padding(8);
-            lblResumenFolio.Size = new Size(360, 114);
+            lblResumenFolio.Size = new Size(358, 132);
             lblResumenFolio.TabIndex = 0;
-            lblResumenFolio.Text = "Seleccione una reservacion para ver su folio.";
+            lblResumenFolio.Text = "Seleccione una reservación para consultar su folio.";
             // 
             // FrmCheckInOut
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(243, 246, 250);
+            BackColor = Color.FromArgb(245, 242, 236);
             ClientSize = new Size(1024, 638);
-            Controls.Add(pnlAcciones);
-            Controls.Add(pnlPagos);
-            Controls.Add(dgvReservas);
+            Controls.Add(splitPrincipal);
             Controls.Add(pnlBusqueda);
             Name = "FrmCheckInOut";
+            Padding = new Padding(10);
             Text = "Check-in, Check-out, Pagos y Folio";
             FormClosed += FrmCheckInOut_FormClosed;
             Load += FrmCheckInOut_Load;
             pnlBusqueda.ResumeLayout(false);
             pnlBusqueda.PerformLayout();
+            splitPrincipal.Panel1.ResumeLayout(false);
+            splitPrincipal.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).EndInit();
+            splitPrincipal.ResumeLayout(false);
+            splitIzquierdo.Panel1.ResumeLayout(false);
+            splitIzquierdo.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitIzquierdo).EndInit();
+            splitIzquierdo.ResumeLayout(false);
+            pnlCardReservas.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvReservas).EndInit();
-            pnlPagos.ResumeLayout(false);
+            pnlCardDetalleCuenta.ResumeLayout(false);
+            tabDetalleCuenta.ResumeLayout(false);
+            tabPagos.ResumeLayout(false);
+            tabPagos.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)dgvPagos).EndInit();
-            pnlAcciones.ResumeLayout(false);
+            pnlBarraPagos.ResumeLayout(false);
+            tabConsumos.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)dgvConsumos).EndInit();
+            pnlCardOperaciones.ResumeLayout(false);
+            pnlOperaciones.ResumeLayout(false);
             grpCheckOut.ResumeLayout(false);
             grpCheckOut.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)numAjustes).EndInit();
@@ -493,20 +775,38 @@ namespace Hotel.WindowsForms.Views
             grpCheckIn.ResumeLayout(false);
             grpCheckIn.PerformLayout();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
 
-        private Panel pnlBusqueda;
-        private Button btnBuscar;
-        private ComboBox cboFiltroEstado;
-        private TextBox txtBuscar;
+        private FlowLayoutPanel pnlBusqueda;
         private Label lblBuscar;
+        private TextBox txtBuscar;
+        private Label lblEstadoFiltro;
+        private ComboBox cboFiltroEstado;
+        private Label lblHabitacionFiltro;
+        private ComboBox cboFiltroHabitacion;
+        private Label lblDesdeFiltro;
+        private DateTimePicker dtpDesde;
+        private Label lblHastaFiltro;
+        private DateTimePicker dtpHasta;
+        private Button btnBuscar;
+        private Button btnLimpiar;
+        private SplitContainer splitPrincipal;
+        private SplitContainer splitIzquierdo;
+        private Panel pnlCardReservas;
         private DataGridView dgvReservas;
-        private Panel pnlPagos;
+        private Panel pnlCardDetalleCuenta;
+        private TabControl tabDetalleCuenta;
+        private TabPage tabPagos;
+        private FlowLayoutPanel pnlBarraPagos;
+        private Button btnImprimirComprobante;
         private DataGridView dgvPagos;
-        private Label lblPagosTitulo;
-        private Panel pnlAcciones;
+        private TabPage tabConsumos;
+        private DataGridView dgvConsumos;
+        private Panel pnlCardOperaciones;
+        private Panel pnlOperaciones;
         private GroupBox grpCheckOut;
         private Button btnCheckOut;
         private TextBox txtObsOut;

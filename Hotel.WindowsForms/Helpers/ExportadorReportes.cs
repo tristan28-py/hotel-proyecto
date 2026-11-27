@@ -194,6 +194,12 @@ namespace Hotel.WindowsForms.Helpers
 
         public static void ExportarFacturaCheckOutPdf(string rutaArchivo, EstadoCuentaModel cuenta)
         {
+            ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
+            ArgumentNullException.ThrowIfNull(cuenta);
+
+            var pagos = cuenta.Pagos ?? new List<PagoModel>();
+            var pedidos = cuenta.Pedidos ?? new List<PedidoRestauranteModel>();
+
             Document.Create(container =>
             {
                 container.Page(page =>
@@ -209,15 +215,24 @@ namespace Hotel.WindowsForms.Helpers
                         col.Item().Text("Comprobante de estadía · Guanacaste, Costa Rica")
                             .FontSize(9.5f).FontColor("#6D675E");
                         col.Item().PaddingTop(4).LineHorizontal(1).LineColor("#E4DFD6");
-                        col.Item().PaddingTop(6).Text($"Reserva {cuenta.Codigo} · Habitación {cuenta.HabitacionNumero} · Huésped: {cuenta.ClienteNombre}")
+
+                        if (!string.IsNullOrWhiteSpace(cuenta.NumeroFacturaFinal))
+                        {
+                            col.Item().PaddingTop(6).Text($"Factura final: {cuenta.NumeroFacturaFinal}")
+                                .FontSize(11).Bold().FontColor("#1F352E");
+                        }
+
+                        col.Item().PaddingTop(string.IsNullOrWhiteSpace(cuenta.NumeroFacturaFinal) ? 6 : 2)
+                            .Text($"Reserva {cuenta.Codigo} · Habitación {cuenta.HabitacionNumero} · Huésped: {cuenta.ClienteNombre}")
                             .FontSize(10).FontColor("#23211E");
-                        col.Item().Text($"Fecha de emisión: {DateTime.Now:dd/MM/yyyy HH:mm}").FontSize(8.5f).FontColor("#6D675E");
+                        col.Item().Text($"Estado: {UiTheme.EtiquetaEstadoLegible(cuenta.Estado)} · Fecha de emisión: {DateTime.Now:dd/MM/yyyy HH:mm}")
+                            .FontSize(8.5f).FontColor("#6D675E");
                     });
 
                     page.Content().PaddingVertical(15).Column(col =>
                     {
                         col.Spacing(10);
-                        col.Item().Text("Desglose de Cargos").FontSize(12).Bold();
+                        col.Item().Text("Desglose de Cargos").FontSize(12).Bold().FontColor("#1F352E");
                         col.Item().Text($"- Hospedaje (incluye impuestos/temporada): {cuenta.CostoHospedaje:C2}");
                         col.Item().Text($"- Consumos de Restaurante / Room Service: {cuenta.TotalRestaurante:C2}");
                         col.Item().Text($"- Ajustes Check-out: {cuenta.AjustesCheckOut:C2}");
@@ -225,17 +240,181 @@ namespace Hotel.WindowsForms.Helpers
                         col.Item().Text($"- Total Pagado: {cuenta.TotalPagado:C2}");
                         col.Item().Text($"- Saldo Pendiente: {cuenta.SaldoPendiente:C2}").Bold();
 
-                        if (cuenta.Pagos.Count > 0)
+                        if (pedidos.Count > 0)
                         {
-                            col.Item().PaddingTop(8).Text("Historial de Pagos").FontSize(11).Bold();
-                            foreach (var p in cuenta.Pagos)
+                            col.Item().PaddingTop(8).Text("Detalle de Consumos de Restaurante")
+                                .FontSize(11.5f).Bold().FontColor("#1F352E");
+                            AgregarTablaConsumosRestaurante(col, pedidos);
+                        }
+
+                        if (pagos.Count > 0)
+                        {
+                            col.Item().PaddingTop(8).Text("Historial de Pagos")
+                                .FontSize(11.5f).Bold().FontColor("#1F352E");
+                            foreach (var p in pagos)
                             {
-                                col.Item().Text($"  - {p.FechaPago.ToLocalTime():dd/MM/yyyy HH:mm} | {p.MetodoPago} | {p.TipoComprobante} {p.NumeroComprobante} | {p.Monto:C2}");
+                                string referencia = string.IsNullOrWhiteSpace(p.ReferenciaTransaccion)
+                                    ? string.Empty
+                                    : $" | Ref: {p.ReferenciaTransaccion}";
+                                col.Item().Text(
+                                    $"  - {FormatearFechaLocal(p.FechaPago)} | {p.MetodoPago} | {p.TipoComprobante} {p.NumeroComprobante}{referencia} | {p.Monto:C2}");
                             }
                         }
+                    });
+
+                    page.Footer().AlignCenter().Text(x =>
+                    {
+                        x.Span("Página ");
+                        x.CurrentPageNumber();
                     });
                 });
             }).GeneratePdf(rutaArchivo);
         }
+
+        public static void ExportarComprobantePagoPdf(string rutaArchivo, ComprobantePagoModel comprobante)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
+            ArgumentNullException.ThrowIfNull(comprobante);
+
+            var pago = comprobante.Pago ?? new PagoModel();
+            var consumos = comprobante.ConsumosRestaurante ?? new List<PedidoRestauranteModel>();
+
+            string tituloComprobante = $"{pago.TipoComprobante} {pago.NumeroComprobante}".Trim();
+            if (string.IsNullOrWhiteSpace(tituloComprobante))
+                tituloComprobante = "Comprobante de pago";
+
+            string lineaHuesped = string.IsNullOrWhiteSpace(comprobante.ClienteDocumento)
+                ? $"Huésped: {comprobante.ClienteNombre}"
+                : $"Huésped: {comprobante.ClienteNombre} · Documento: {comprobante.ClienteDocumento}";
+
+            Document.Create(container =>
+            {
+                container.Page(page =>
+                {
+                    page.Size(PageSizes.Letter);
+                    page.Margin(35);
+                    page.DefaultTextStyle(x => x.FontSize(10));
+
+                    page.Header().Column(col =>
+                    {
+                        col.Item().Text("Hotel Costa Dorada")
+                            .FontSize(17).Bold().FontColor("#1F352E");
+                        col.Item().Text("Comprobante oficial de pago · Guanacaste, Costa Rica")
+                            .FontSize(9.5f).FontColor("#6D675E");
+                        col.Item().PaddingTop(4).LineHorizontal(1).LineColor("#E4DFD6");
+                        col.Item().PaddingTop(6).Text(tituloComprobante)
+                            .FontSize(12).Bold().FontColor("#1F352E");
+                        col.Item().PaddingTop(2)
+                            .Text($"Reserva {comprobante.CodigoReservacion} · Habitación {comprobante.HabitacionNumero}")
+                            .FontSize(10).FontColor("#23211E");
+                        col.Item().Text(lineaHuesped).FontSize(9.5f).FontColor("#23211E");
+                        col.Item().Text($"Fecha de emisión: {DateTime.Now:dd/MM/yyyy HH:mm}")
+                            .FontSize(8.5f).FontColor("#6D675E");
+                    });
+
+                    page.Content().PaddingVertical(15).Column(col =>
+                    {
+                        col.Spacing(10);
+
+                        col.Item().Text("Detalle del Pago").FontSize(12).Bold().FontColor("#1F352E");
+                        col.Item().Text($"- Monto pagado: {pago.Monto:C2}").Bold();
+                        col.Item().Text($"- Método de pago: {pago.MetodoPago}");
+                        col.Item().Text($"- Fecha del pago: {FormatearFechaLocal(pago.FechaPago)}");
+                        col.Item().Text($"- Referencia de transacción: {(string.IsNullOrWhiteSpace(pago.ReferenciaTransaccion) ? "N/A" : pago.ReferenciaTransaccion)}");
+                        if (!string.IsNullOrWhiteSpace(pago.Notas))
+                            col.Item().Text($"- Notas: {pago.Notas}");
+
+                        col.Item().PaddingTop(6).Text("Resumen de Estado de Cuenta").FontSize(12).Bold().FontColor("#1F352E");
+                        col.Item().Text($"- Hospedaje: {comprobante.CostoHospedaje:C2}");
+                        col.Item().Text($"- Consumos de Restaurante: {comprobante.TotalRestaurante:C2}");
+                        col.Item().Text($"- Ajustes Check-out: {comprobante.AjustesCheckOut:C2}");
+                        col.Item().Text($"- Total General: {comprobante.TotalGeneral:C2}").Bold();
+                        col.Item().Text($"- Total Pagado Acumulado: {comprobante.TotalPagadoAcumulado:C2}");
+                        col.Item().Text($"- Saldo Restante: {comprobante.SaldoRestante:C2}").Bold();
+
+                        if (consumos.Count > 0)
+                        {
+                            col.Item().PaddingTop(8).Text("Detalle de Consumos de Restaurante")
+                                .FontSize(11.5f).Bold().FontColor("#1F352E");
+                            AgregarTablaConsumosRestaurante(col, consumos);
+                        }
+                    });
+
+                    page.Footer().AlignCenter().Text(x =>
+                    {
+                        x.Span("Página ");
+                        x.CurrentPageNumber();
+                    });
+                });
+            }).GeneratePdf(rutaArchivo);
+        }
+
+        private static void AgregarTablaConsumosRestaurante(ColumnDescriptor col, List<PedidoRestauranteModel> pedidos)
+        {
+            col.Item().Table(table =>
+            {
+                table.ColumnsDefinition(c =>
+                {
+                    c.RelativeColumn(1.4f);
+                    c.RelativeColumn(1.2f);
+                    c.RelativeColumn(1.0f);
+                    c.RelativeColumn(2.6f);
+                    c.RelativeColumn(1.0f);
+                });
+
+                table.Header(h =>
+                {
+                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(4).Text("Fecha").Bold().FontSize(9);
+                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(4).Text("Servicio").Bold().FontSize(9);
+                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(4).Text("Estado").Bold().FontSize(9);
+                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(4).Text("Platillos").Bold().FontSize(9);
+                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(4).AlignRight().Text("Total").Bold().FontSize(9);
+                });
+
+                foreach (var pedido in pedidos)
+                {
+                    string servicio = pedido.EsRoomService
+                        ? "Room Service"
+                        : string.IsNullOrWhiteSpace(pedido.NumeroMesa)
+                            ? "Salón"
+                            : $"Mesa {pedido.NumeroMesa}";
+
+                    string detalle = FormatearDetallePedido(pedido);
+
+                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(4)
+                        .Text(FormatearFechaLocal(pedido.FechaPedido)).FontSize(8.5f);
+                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(4)
+                        .Text(servicio).FontSize(8.5f);
+                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(4)
+                        .Text(UiTheme.EtiquetaEstadoLegible(pedido.EstadoPedido)).FontSize(8.5f);
+                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(4)
+                        .Text(detalle).FontSize(8.5f);
+                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(4).AlignRight()
+                        .Text(pedido.Total.ToString("C2")).FontSize(8.5f).Bold();
+                }
+            });
+        }
+
+        private static string FormatearDetallePedido(PedidoRestauranteModel pedido)
+        {
+            var detalles = pedido.Detalles ?? new List<DetallePedidoModel>();
+            string items = detalles.Count == 0
+                ? "Sin detalle de platillos"
+                : string.Join(", ", detalles.Select(d =>
+                {
+                    string nombre = string.IsNullOrWhiteSpace(d.PlatilloNombre)
+                        ? $"Platillo #{d.PlatilloId}"
+                        : d.PlatilloNombre;
+                    return $"{d.Cantidad}x {nombre} ({d.Subtotal:C2})";
+                }));
+
+            if (pedido.RecargoServicio > 0m)
+                items += $" · Recargo servicio: {pedido.RecargoServicio:C2}";
+
+            return items;
+        }
+
+        private static string FormatearFechaLocal(DateTime fecha) =>
+            fecha == DateTime.MinValue ? "-" : fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
     }
 }
