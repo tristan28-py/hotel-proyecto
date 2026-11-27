@@ -536,6 +536,7 @@ namespace Hotel.Tests.Unit
                     frmHab.CreateControl();
                     _ = frmHab.Handle;
 
+                    var splitHab = EncontrarControl<SplitContainer>(frmHab, "splitPrincipal");
                     foreach (var tamano in tamanos)
                     {
                         var ex = Record.Exception(() =>
@@ -544,6 +545,8 @@ namespace Hotel.Tests.Unit
                             frmHab.PerformLayout();
                         });
                         Assert.Null(ex);
+                        Assert.True(splitHab.Panel1.Width > 0 && splitHab.Panel2.Width > 0,
+                            $"FrmHabitaciones splitPrincipal debe mantener ambos paneles > 0 en {tamano}");
                     }
 
                     var cboFiltroTipo = EncontrarControl<ComboBox>(frmHab, "cboFiltroTipo");
@@ -551,11 +554,17 @@ namespace Hotel.Tests.Unit
                     var numFiltroCapacidad = EncontrarControl<NumericUpDown>(frmHab, "numFiltroCapacidad");
                     var numTarifaMin = EncontrarControl<NumericUpDown>(frmHab, "numTarifaMin");
                     var numTarifaMax = EncontrarControl<NumericUpDown>(frmHab, "numTarifaMax");
+                    var numPiso = EncontrarControl<NumericUpDown>(frmHab, "numPiso");
                     var chkSoloActivas = EncontrarControl<CheckBox>(frmHab, "chkSoloActivas");
                     var cboOrdenarPor = EncontrarControl<ComboBox>(frmHab, "cboOrdenarPor");
                     var chkFiltrarFechas = EncontrarControl<CheckBox>(frmHab, "chkFiltrarFechas");
                     var dtpDispInicio = EncontrarControl<DateTimePicker>(frmHab, "dtpDispInicio");
                     var dtpDispFin = EncontrarControl<DateTimePicker>(frmHab, "dtpDispFin");
+
+                    Assert.Equal(100m, numPiso.Maximum);
+                    Assert.Equal(40m, numFiltroCapacidad.Maximum);
+                    Assert.Equal(100000m, numTarifaMin.Maximum);
+                    Assert.Equal(100000m, numTarifaMax.Maximum);
 
                     Control[] filtros =
                     {
@@ -581,21 +590,29 @@ namespace Hotel.Tests.Unit
                     Assert.False(chkFiltrarFechas.Checked);
                     Assert.False(dtpDispInicio.Enabled);
                     Assert.False(dtpDispFin.Enabled);
+                    Assert.True(chkSoloActivas.Enabled);
 
                     chkFiltrarFechas.Checked = true;
                     Assert.True(dtpDispInicio.Enabled);
                     Assert.True(dtpDispFin.Enabled);
+                    Assert.False(chkSoloActivas.Enabled);
+                    Assert.True(chkSoloActivas.Checked);
 
                     chkFiltrarFechas.Checked = false;
                     Assert.False(dtpDispInicio.Enabled);
                     Assert.False(dtpDispFin.Enabled);
+                    Assert.True(chkSoloActivas.Enabled);
 
                     var flpLeyenda = EncontrarControl<FlowLayoutPanel>(frmHab, "flpLeyenda");
                     Assert.Contains(
                         flpLeyenda.Controls.OfType<Label>(),
                         lbl => lbl.Text.Contains("Bloqueada", StringComparison.OrdinalIgnoreCase));
 
+                    var pnlCardHab = EncontrarControl<Panel>(frmHab, "pnlCardFormulario");
                     var pnlFormHab = EncontrarControl<Panel>(frmHab, "pnlFormulario");
+                    Assert.False(pnlCardHab.AutoScroll);
+                    Assert.Same(pnlCardHab, pnlFormHab.Parent);
+                    Assert.Equal(BorderStyle.None, pnlFormHab.BorderStyle);
                     Assert.True(pnlFormHab.AutoScroll);
 
                     var onFormClosed = typeof(Form).GetMethod("OnFormClosed", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -611,6 +628,7 @@ namespace Hotel.Tests.Unit
                     frmTipos.CreateControl();
                     _ = frmTipos.Handle;
 
+                    var splitTipos = EncontrarControl<SplitContainer>(frmTipos, "splitPrincipal");
                     foreach (var tamano in tamanos)
                     {
                         var ex = Record.Exception(() =>
@@ -619,9 +637,19 @@ namespace Hotel.Tests.Unit
                             frmTipos.PerformLayout();
                         });
                         Assert.Null(ex);
+                        Assert.True(splitTipos.Panel1.Width > 0 && splitTipos.Panel2.Width > 0,
+                            $"FrmTipoHabitacion splitPrincipal debe mantener ambos paneles > 0 en {tamano}");
                     }
 
+                    Assert.Equal(100000m, EncontrarControl<NumericUpDown>(frmTipos, "numPrecio").Maximum);
+                    Assert.Equal(20m, EncontrarControl<NumericUpDown>(frmTipos, "numAdultos").Maximum);
+                    Assert.Equal(20m, EncontrarControl<NumericUpDown>(frmTipos, "numNinos").Maximum);
+
+                    var pnlCardTipos = EncontrarControl<Panel>(frmTipos, "pnlCardFormulario");
                     var pnlFormTipos = EncontrarControl<Panel>(frmTipos, "pnlFormulario");
+                    Assert.False(pnlCardTipos.AutoScroll);
+                    Assert.Same(pnlCardTipos, pnlFormTipos.Parent);
+                    Assert.Equal(BorderStyle.None, pnlFormTipos.BorderStyle);
                     Assert.True(pnlFormTipos.AutoScroll);
                 }
 
@@ -632,6 +660,7 @@ namespace Hotel.Tests.Unit
                     frmCli.CreateControl();
                     _ = frmCli.Handle;
 
+                    var splitCli = EncontrarControl<SplitContainer>(frmCli, "splitPrincipal");
                     foreach (var tamano in tamanos)
                     {
                         var ex = Record.Exception(() =>
@@ -640,6 +669,8 @@ namespace Hotel.Tests.Unit
                             frmCli.PerformLayout();
                         });
                         Assert.Null(ex);
+                        Assert.True(splitCli.Panel1.Width > 0 && splitCli.Panel2.Width > 0,
+                            $"FrmClientes splitPrincipal debe mantener ambos paneles > 0 en {tamano}");
                     }
 
                     var dgvClientes = EncontrarControl<DataGridView>(frmCli, "dgvClientes");
@@ -647,7 +678,13 @@ namespace Hotel.Tests.Unit
                         dgvClientes.Columns.Cast<DataGridViewColumn>(),
                         c => string.Equals(c.DataPropertyName, "Email", StringComparison.OrdinalIgnoreCase));
 
+                    Assert.True(EncontrarControl<Label>(frmCli, "lblResumenHist").AutoEllipsis);
+
+                    var pnlCardCli = EncontrarControl<Panel>(frmCli, "pnlCardFormulario");
                     var pnlFormCli = EncontrarControl<Panel>(frmCli, "pnlFormulario");
+                    Assert.False(pnlCardCli.AutoScroll);
+                    Assert.Same(pnlCardCli, pnlFormCli.Parent);
+                    Assert.Equal(BorderStyle.None, pnlFormCli.BorderStyle);
                     Assert.True(pnlFormCli.AutoScroll);
                 }
 
@@ -658,6 +695,7 @@ namespace Hotel.Tests.Unit
                     frmUsr.CreateControl();
                     _ = frmUsr.Handle;
 
+                    var splitUsr = EncontrarControl<SplitContainer>(frmUsr, "splitPrincipal");
                     foreach (var tamano in tamanos)
                     {
                         var ex = Record.Exception(() =>
@@ -666,26 +704,41 @@ namespace Hotel.Tests.Unit
                             frmUsr.PerformLayout();
                         });
                         Assert.Null(ex);
+                        Assert.True(splitUsr.Panel1.Width > 0 && splitUsr.Panel2.Width > 0,
+                            $"FrmUsuarios splitPrincipal debe mantener ambos paneles > 0 en {tamano}");
                     }
 
+                    var pnlCardUsr = EncontrarControl<Panel>(frmUsr, "pnlCardFormulario");
                     var pnlFormUsr = EncontrarControl<Panel>(frmUsr, "pnlFormulario");
+                    Assert.False(pnlCardUsr.AutoScroll);
+                    Assert.Same(pnlCardUsr, pnlFormUsr.Parent);
+                    Assert.Equal(BorderStyle.None, pnlFormUsr.BorderStyle);
                     Assert.True(pnlFormUsr.AutoScroll);
 
                     var cboRol = EncontrarControl<ComboBox>(frmUsr, "cboRol");
                     var cboCliente = EncontrarControl<ComboBox>(frmUsr, "cboCliente");
                     var dgvUsuarios = EncontrarControl<DataGridView>(frmUsr, "dgvUsuarios");
+                    var btnCrear = EncontrarControl<Button>(frmUsr, "btnCrear");
+                    var btnActivar = EncontrarControl<Button>(frmUsr, "btnActivar");
+                    var btnDesactivar = EncontrarControl<Button>(frmUsr, "btnDesactivar");
 
                     cboRol.SelectedItem = "Recepcionista";
                     Assert.False(TieneEstadoVisiblePropio(cboCliente));
+                    Assert.True(btnCrear.Top >= cboRol.Bottom);
+                    Assert.True(btnActivar.Top >= btnCrear.Bottom);
+                    Assert.True(btnDesactivar.Top >= btnCrear.Bottom);
 
                     cboRol.SelectedItem = "Administrador";
                     Assert.False(TieneEstadoVisiblePropio(cboCliente));
 
                     cboRol.SelectedItem = "Cliente";
                     Assert.True(TieneEstadoVisiblePropio(cboCliente));
-                    var btnCrear = EncontrarControl<Button>(frmUsr, "btnCrear");
-                    Assert.True(cboCliente.Bottom < btnCrear.Top,
+                    Assert.True(btnCrear.Top >= cboCliente.Bottom,
                         $"cboCliente ({cboCliente.Bottom}) no debe solapar btnCrear ({btnCrear.Top})");
+                    Assert.True(btnActivar.Top >= btnCrear.Bottom,
+                        $"btnCrear ({btnCrear.Bottom}) no debe solapar btnActivar ({btnActivar.Top})");
+                    Assert.True(btnDesactivar.Top >= btnCrear.Bottom,
+                        $"btnCrear ({btnCrear.Bottom}) no debe solapar btnDesactivar ({btnDesactivar.Top})");
 
                     cboRol.SelectedItem = "Recepcionista";
                     Assert.False(TieneEstadoVisiblePropio(cboCliente));
@@ -703,75 +756,109 @@ namespace Hotel.Tests.Unit
             EjecutarEnSta(() =>
             {
                 var app = new HotelAppContext("http://localhost:5295");
-                using var frm = new FrmHabitaciones(app);
-                frm.CreateControl();
-                _ = frm.Handle;
-
-                var cboOrdenarPor = EncontrarControl<ComboBox>(frm, "cboOrdenarPor");
-                var opciones = cboOrdenarPor.Items.Cast<object>().ToList();
-                var textosOrden = opciones.Select(o => o.ToString()).ToList();
-                var clavesOrden = opciones
-                    .Select(o => o.GetType().GetProperty("Clave")?.GetValue(o)?.ToString())
-                    .ToList();
-
-                Assert.Equal(
-                    new[] { "Piso y número", "Tarifa ↑", "Tarifa ↓", "Capacidad ↑", "Capacidad ↓" },
-                    textosOrden);
-                Assert.Equal(
-                    new[] { "numero", "tarifa_asc", "tarifa_desc", "capacidad_asc", "capacidad_desc" },
-                    clavesOrden);
-
-                var ordenar = typeof(FrmHabitaciones).GetMethod(
-                    "OrdenarHabitaciones",
-                    BindingFlags.Static | BindingFlags.NonPublic);
-                Assert.NotNull(ordenar);
-
-                var muestraOrden = new List<HabitacionModel>
+                using (var frm = new FrmHabitaciones(app))
                 {
-                    new() { Id = 1, Numero = "202", Piso = 2, CapacidadAdultos = 2, CapacidadNinos = 0, PrecioBasePorNoche = 120m },
-                    new() { Id = 2, Numero = "101", Piso = 1, CapacidadAdultos = 4, CapacidadNinos = 2, PrecioBasePorNoche = 300m },
-                    new() { Id = 3, Numero = "102", Piso = 1, CapacidadAdultos = 2, CapacidadNinos = 1, PrecioBasePorNoche = 180m }
-                };
+                    Assert.Equal(1, ContarSuscriptoresEvento(app.Realtime, nameof(HotelRealtimeService.HabitacionesActualizadas)));
 
-                var porNumero = Assert.IsType<List<HabitacionModel>>(ordenar!.Invoke(null, new object[] { muestraOrden, "numero" }));
-                Assert.Equal(new[] { "101", "102", "202" }, porNumero.Select(h => h.Numero));
+                    frm.CreateControl();
+                    _ = frm.Handle;
+                    frm.Size = new Size(1100, 700);
+                    frm.PerformLayout();
 
-                var porTarifaAsc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "tarifa_asc" }));
-                Assert.Equal(new[] { "202", "102", "101" }, porTarifaAsc.Select(h => h.Numero));
+                    var cboOrdenarPor = EncontrarControl<ComboBox>(frm, "cboOrdenarPor");
+                    var opciones = cboOrdenarPor.Items.Cast<object>().ToList();
+                    var textosOrden = opciones.Select(o => o.ToString()).ToList();
+                    var clavesOrden = opciones
+                        .Select(o => o.GetType().GetProperty("Clave")?.GetValue(o)?.ToString())
+                        .ToList();
 
-                var porTarifaDesc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "tarifa_desc" }));
-                Assert.Equal(new[] { "101", "102", "202" }, porTarifaDesc.Select(h => h.Numero));
+                    Assert.Equal(
+                        new[] { "Piso y número", "Tarifa ↑", "Tarifa ↓", "Capacidad ↑", "Capacidad ↓" },
+                        textosOrden);
+                    Assert.Equal(
+                        new[] { "numero", "tarifa_asc", "tarifa_desc", "capacidad_asc", "capacidad_desc" },
+                        clavesOrden);
 
-                var porCapAsc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "capacidad_asc" }));
-                Assert.Equal(new[] { "202", "102", "101" }, porCapAsc.Select(h => h.Numero));
+                    var ordenar = typeof(FrmHabitaciones).GetMethod(
+                        "OrdenarHabitaciones",
+                        BindingFlags.Static | BindingFlags.NonPublic);
+                    Assert.NotNull(ordenar);
 
-                var porCapDesc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "capacidad_desc" }));
-                Assert.Equal(new[] { "101", "102", "202" }, porCapDesc.Select(h => h.Numero));
+                    var muestraOrden = new List<HabitacionModel>
+                    {
+                        new() { Id = 1, Numero = "202", Piso = 2, CapacidadAdultos = 2, CapacidadNinos = 0, PrecioBasePorNoche = 120m },
+                        new() { Id = 2, Numero = "101", Piso = 1, CapacidadAdultos = 4, CapacidadNinos = 2, PrecioBasePorNoche = 300m },
+                        new() { Id = 3, Numero = "102", Piso = 1, CapacidadAdultos = 2, CapacidadNinos = 1, PrecioBasePorNoche = 180m }
+                    };
 
-                var flpMapa = EncontrarControl<FlowLayoutPanel>(frm, "flpMapa");
-                var renderizar = typeof(FrmHabitaciones).GetMethod(
-                    "RenderizarHabitaciones",
-                    BindingFlags.Instance | BindingFlags.NonPublic);
-                Assert.NotNull(renderizar);
+                    var porNumero = Assert.IsType<List<HabitacionModel>>(ordenar!.Invoke(null, new object[] { muestraOrden, "numero" }));
+                    Assert.Equal(new[] { "101", "102", "202" }, porNumero.Select(h => h.Numero));
 
-                var primeraCarga = new List<HabitacionModel>
-                {
-                    new() { Id = 1, Numero = "101", Piso = 1, TipoHabitacionNombre = "Suite", PrecioBasePorNoche = 180m, EstadoOperativo = "Disponible", Activa = true },
-                    new() { Id = 2, Numero = "202", Piso = 2, TipoHabitacionNombre = "Doble", PrecioBasePorNoche = 120m, EstadoOperativo = "Bloqueada", Activa = true }
-                };
+                    var porTarifaAsc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "tarifa_asc" }));
+                    Assert.Equal(new[] { "202", "102", "101" }, porTarifaAsc.Select(h => h.Numero));
 
-                renderizar!.Invoke(frm, new object[] { primeraCarga });
-                var tarjetasIniciales = flpMapa.Controls.Cast<Control>().ToList();
-                Assert.Equal(2, tarjetasIniciales.Count);
+                    var porTarifaDesc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "tarifa_desc" }));
+                    Assert.Equal(new[] { "101", "102", "202" }, porTarifaDesc.Select(h => h.Numero));
 
-                var segundaCarga = new List<HabitacionModel>
-                {
-                    new() { Id = 3, Numero = "303", Piso = 3, TipoHabitacionNombre = "Presidencial", PrecioBasePorNoche = 350m, EstadoOperativo = "Ocupada", Activa = true }
-                };
+                    var porCapAsc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "capacidad_asc" }));
+                    Assert.Equal(new[] { "202", "102", "101" }, porCapAsc.Select(h => h.Numero));
 
-                renderizar.Invoke(frm, new object[] { segundaCarga });
-                Assert.Single(flpMapa.Controls);
-                Assert.All(tarjetasIniciales, c => Assert.True(c.IsDisposed));
+                    var porCapDesc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "capacidad_desc" }));
+                    Assert.Equal(new[] { "101", "102", "202" }, porCapDesc.Select(h => h.Numero));
+
+                    var flpMapa = EncontrarControl<FlowLayoutPanel>(frm, "flpMapa");
+                    var renderizar = typeof(FrmHabitaciones).GetMethod(
+                        "RenderizarHabitaciones",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var cargarForm = typeof(FrmHabitaciones).GetMethod(
+                        "CargarEnFormulario",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    var limpiarForm = typeof(FrmHabitaciones).GetMethod(
+                        "LimpiarFormulario",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(renderizar);
+                    Assert.NotNull(cargarForm);
+                    Assert.NotNull(limpiarForm);
+
+                    var primeraCarga = new List<HabitacionModel>
+                    {
+                        new() { Id = 1, Numero = "101", Piso = 1, TipoHabitacionNombre = "Suite", PrecioBasePorNoche = 180m, EstadoOperativo = "Disponible", Activa = true },
+                        new() { Id = 2, Numero = "202", Piso = 2, TipoHabitacionNombre = "Doble", PrecioBasePorNoche = 120m, EstadoOperativo = "Bloqueada", Activa = true }
+                    };
+
+                    renderizar!.Invoke(frm, new object[] { primeraCarga });
+                    var tarjetasIniciales = flpMapa.Controls.Cast<Control>().ToList();
+                    Assert.Equal(2, tarjetasIniciales.Count);
+
+                    // Renderizar tarjetas con DrawToBitmap para verificar pintura sin excepciones
+                    var exDibujo = Record.Exception(() =>
+                    {
+                        using var bmp = new Bitmap(Math.Max(1, flpMapa.Width), Math.Max(1, flpMapa.Height));
+                        flpMapa.DrawToBitmap(bmp, new Rectangle(Point.Empty, flpMapa.Size));
+                    });
+                    Assert.Null(exDibujo);
+
+                    // Seleccionar desde formulario actualiza CardSelected y LimpiarFormulario lo limpia
+                    cargarForm!.Invoke(frm, new object[] { primeraCarga[1] });
+                    Assert.Equal("CardHairline", tarjetasIniciales[0].Tag);
+                    Assert.Equal("CardSelected", tarjetasIniciales[1].Tag);
+
+                    limpiarForm!.Invoke(frm, null);
+                    Assert.Equal("CardHairline", tarjetasIniciales[0].Tag);
+                    Assert.Equal("CardHairline", tarjetasIniciales[1].Tag);
+
+                    var segundaCarga = new List<HabitacionModel>
+                    {
+                        new() { Id = 3, Numero = "303", Piso = 3, TipoHabitacionNombre = "Presidencial", PrecioBasePorNoche = 350m, EstadoOperativo = "Ocupada", Activa = true }
+                    };
+
+                    renderizar.Invoke(frm, new object[] { segundaCarga });
+                    Assert.Single(flpMapa.Controls);
+                    Assert.All(tarjetasIniciales, c => Assert.True(c.IsDisposed));
+                }
+
+                // Verificar desuscripción directa por Dispose() (cierre de formulario embebido sin OnFormClosed)
+                Assert.Equal(0, ContarSuscriptoresEvento(app.Realtime, nameof(HotelRealtimeService.HabitacionesActualizadas)));
             });
         }
 
@@ -819,7 +906,7 @@ namespace Hotel.Tests.Unit
                     Assert.Equal(numPrecio.Maximum, numPrecio.Value);
                 }
 
-                // Limpiar() en FrmClientes limpia historial y restablece resumen
+                // Limpiar() y clamp de FechaNacimiento en FrmClientes
                 var appCli = new HotelAppContext("http://localhost:5295");
                 using (var frmCli = new FrmClientes(appCli))
                 {
@@ -828,7 +915,44 @@ namespace Hotel.Tests.Unit
 
                     var dgvHistorial = EncontrarControl<DataGridView>(frmCli, "dgvHistorial");
                     var lblResumenHist = EncontrarControl<Label>(frmCli, "lblResumenHist");
+                    var dtpFechaNac = EncontrarControl<DateTimePicker>(frmCli, "dtpFechaNacimiento");
                     string textoInicial = lblResumenHist.Text;
+
+                    var cargarFormulario = typeof(FrmClientes).GetMethod(
+                        "CargarFormulario",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(cargarFormulario);
+
+                    var exFechaMin = Record.Exception(() =>
+                        cargarFormulario!.Invoke(frmCli, new object[]
+                        {
+                            new ClienteModel
+                            {
+                                Id = 10,
+                                TipoDocumento = "Cédula",
+                                NumeroDocumento = "1-1111-1111",
+                                Nombres = "Elena",
+                                Apellidos = "Vargas",
+                                FechaNacimiento = new DateOnly(1700, 1, 1)
+                            }
+                        }));
+                    Assert.Null(exFechaMin);
+                    Assert.True(dtpFechaNac.Checked);
+                    Assert.Equal(dtpFechaNac.MinDate, dtpFechaNac.Value);
+
+                    cargarFormulario!.Invoke(frmCli, new object[]
+                    {
+                        new ClienteModel
+                        {
+                            Id = 11,
+                            TipoDocumento = "Pasaporte",
+                            NumeroDocumento = "P-998877",
+                            Nombres = "Carlos",
+                            Apellidos = "Mora",
+                            FechaNacimiento = null
+                        }
+                    });
+                    Assert.False(dtpFechaNac.Checked);
 
                     dgvHistorial.DataSource = new List<ReservacionModel>
                     {
@@ -845,6 +969,75 @@ namespace Hotel.Tests.Unit
                     Assert.Null(dgvHistorial.DataSource);
                     Assert.Equal(textoInicial, lblResumenHist.Text);
                 }
+            });
+        }
+
+        [Fact]
+        public void Task3_FrmUsuarios_FiltraClientesActivosYSincronizaSeleccionTrasRecarga()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                using var frm = new FrmUsuarios(app);
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var dgvUsuarios = EncontrarControl<DataGridView>(frm, "dgvUsuarios");
+                var cboCliente = EncontrarControl<ComboBox>(frm, "cboCliente");
+
+                var poblarClientes = typeof(FrmUsuarios).GetMethod(
+                    "PoblarClientesDisponibles",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                var aplicarUsuarios = typeof(FrmUsuarios).GetMethod(
+                    "AplicarUsuariosYRestaurarSeleccion",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                var obtenerSelId = typeof(FrmUsuarios).GetMethod(
+                    "ObtenerUsuarioSeleccionadoId",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(poblarClientes);
+                Assert.NotNull(aplicarUsuarios);
+                Assert.NotNull(obtenerSelId);
+
+                var usuariosIniciales = new List<UsuarioModel>
+                {
+                    new() { Id = 10, Username = "admin", NombreCompleto = "Admin", Rol = "Administrador", Activo = true },
+                    new() { Id = 20, Username = "huesped.activo", NombreCompleto = "Ana Activa", Rol = "Cliente", ClienteId = 1, Activo = true },
+                    new() { Id = 30, Username = "huesped.inactivo", NombreCompleto = "Luis Inactivo", Rol = "Cliente", ClienteId = 2, Activo = false }
+                };
+
+                var clientes = new List<ClienteModel>
+                {
+                    new() { Id = 1, Nombres = "Ana", Apellidos = "Activa", NumeroDocumento = "101" },
+                    new() { Id = 2, Nombres = "Luis", Apellidos = "Inactivo", NumeroDocumento = "202" },
+                    new() { Id = 3, Nombres = "Sofía", Apellidos = "Libre", NumeroDocumento = "303" }
+                };
+
+                // 1. Cliente vinculado a usuario activo (Id=1) excluido; usuario inactivo (Id=2) y libre (Id=3) incluidos
+                poblarClientes!.Invoke(frm, new object[] { usuariosIniciales, clientes });
+                var disponibles = Assert.IsType<List<ClienteModel>>(cboCliente.DataSource);
+                Assert.Equal(new[] { 2, 3 }, disponibles.Select(c => c.Id));
+
+                // 2. Sincronización de selección con CurrentCell y preservación tras recarga con nuevo orden
+                aplicarUsuarios!.Invoke(frm, new object[] { usuariosIniciales });
+                Assert.Equal(10, (int)obtenerSelId!.Invoke(frm, null)!);
+
+                dgvUsuarios.CurrentCell = dgvUsuarios.Rows[1].Cells[0];
+                Assert.Equal(20, (int)obtenerSelId.Invoke(frm, null)!);
+
+                var usuariosReordenados = new List<UsuarioModel>
+                {
+                    usuariosIniciales[2],
+                    usuariosIniciales[0],
+                    usuariosIniciales[1]
+                };
+
+                aplicarUsuarios.Invoke(frm, new object[] { usuariosReordenados });
+                Assert.Equal(20, (int)obtenerSelId.Invoke(frm, null)!);
+                Assert.Equal(20, Assert.IsType<UsuarioModel>(dgvUsuarios.CurrentRow?.DataBoundItem).Id);
+
+                // Navegación con teclado / CurrentCell cambia objetivo inmediatamente
+                dgvUsuarios.CurrentCell = dgvUsuarios.Rows[0].Cells[0];
+                Assert.Equal(30, (int)obtenerSelId.Invoke(frm, null)!);
             });
         }
 

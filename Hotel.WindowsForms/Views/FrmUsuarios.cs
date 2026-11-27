@@ -9,6 +9,7 @@ namespace Hotel.WindowsForms.Views
         private readonly AuthMvcController? _ctrl;
         private readonly ClientesMvcController? _clientesCtrl;
         private int _usuarioSelId;
+        private bool _actualizandoGrid;
 
         public FrmUsuarios()
         {
@@ -46,8 +47,11 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitPrincipal.IsDisposed)
                 return;
 
-            int distanciaDeseada = Math.Max(320, splitPrincipal.Width - 384);
-            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, 280, 320);
+            int minPanel1 = LogicalToDeviceUnits(280);
+            int minPanel2 = LogicalToDeviceUnits(320);
+            int anchoFormulario = LogicalToDeviceUnits(384);
+            int distanciaDeseada = Math.Max(LogicalToDeviceUnits(320), splitPrincipal.Width - anchoFormulario);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, minPanel1, minPanel2);
         }
 
         private void ActualizarVisibilidadCliente()
@@ -56,8 +60,8 @@ namespace Hotel.WindowsForms.Views
             lblCliente.Visible = esCliente;
             cboCliente.Visible = esCliente;
 
-            int topCrear = esCliente ? 274 : 236;
-            int topEstado = topCrear + 50;
+            int topCrear = (esCliente ? cboCliente.Bottom : cboRol.Bottom) + LogicalToDeviceUnits(14);
+            int topEstado = topCrear + btnCrear.Height + LogicalToDeviceUnits(12);
             btnCrear.Top = topCrear;
             btnActivar.Top = topEstado;
             btnDesactivar.Top = topEstado;
@@ -94,6 +98,93 @@ namespace Hotel.WindowsForms.Views
         {
             if (e.RowIndex >= 0 && dgvUsuarios.Rows[e.RowIndex].DataBoundItem is UsuarioModel u)
                 _usuarioSelId = u.Id;
+        }
+
+        private void dgvUsuarios_SelectionChanged(object? sender, EventArgs e)
+        {
+            if (_actualizandoGrid)
+                return;
+
+            if (dgvUsuarios.CurrentRow?.DataBoundItem is UsuarioModel u)
+                _usuarioSelId = u.Id;
+            else
+                _usuarioSelId = 0;
+        }
+
+        private int ObtenerUsuarioSeleccionadoId()
+        {
+            if (dgvUsuarios.CurrentRow?.DataBoundItem is UsuarioModel actual)
+                return actual.Id;
+
+            return _usuarioSelId;
+        }
+
+        private void AplicarUsuariosYRestaurarSeleccion(List<UsuarioModel> usuarios)
+        {
+            int idPrevio = ObtenerUsuarioSeleccionadoId();
+            _actualizandoGrid = true;
+            try
+            {
+                dgvUsuarios.DataSource = null;
+                dgvUsuarios.DataSource = usuarios;
+
+                DataGridViewRow? filaCoincidente = null;
+                if (idPrevio > 0)
+                {
+                    foreach (DataGridViewRow row in dgvUsuarios.Rows)
+                    {
+                        if (row.DataBoundItem is UsuarioModel u && u.Id == idPrevio)
+                        {
+                            filaCoincidente = row;
+                            break;
+                        }
+                    }
+                }
+
+                if (filaCoincidente != null)
+                {
+                    dgvUsuarios.ClearSelection();
+                    filaCoincidente.Selected = true;
+                    if (filaCoincidente.Cells.Count > 0)
+                        dgvUsuarios.CurrentCell = filaCoincidente.Cells[0];
+                    _usuarioSelId = idPrevio;
+                }
+                else if (dgvUsuarios.Rows.Count > 0 && dgvUsuarios.Rows[0].DataBoundItem is UsuarioModel primero)
+                {
+                    dgvUsuarios.ClearSelection();
+                    dgvUsuarios.Rows[0].Selected = true;
+                    if (dgvUsuarios.Rows[0].Cells.Count > 0)
+                        dgvUsuarios.CurrentCell = dgvUsuarios.Rows[0].Cells[0];
+                    _usuarioSelId = primero.Id;
+                }
+                else
+                {
+                    _usuarioSelId = 0;
+                }
+            }
+            finally
+            {
+                _actualizandoGrid = false;
+            }
+        }
+
+        private void PoblarClientesDisponibles(IEnumerable<UsuarioModel> usuarios, IEnumerable<ClienteModel> clientes)
+        {
+            var vinculadosActivos = usuarios
+                .Where(u => u.Activo && u.ClienteId.HasValue)
+                .Select(u => u.ClienteId!.Value)
+                .ToHashSet();
+
+            var disponibles = clientes
+                .Where(c => !vinculadosActivos.Contains(c.Id))
+                .OrderBy(c => c.Apellidos)
+                .ThenBy(c => c.Nombres)
+                .ToList();
+
+            cboCliente.DataSource = null;
+            cboCliente.DataSource = disponibles;
+            if (disponibles.Count > 0)
+                cboCliente.SelectedIndex = 0;
         }
 
         private async void btnCrear_Click(object? sender, EventArgs e)
@@ -182,9 +273,7 @@ namespace Hotel.WindowsForms.Views
         private async Task CambiarEstadoAsync(bool activo)
         {
             if (_ctrl == null) return;
-            int usuarioId = _usuarioSelId > 0
-                ? _usuarioSelId
-                : (dgvUsuarios.CurrentRow?.DataBoundItem is UsuarioModel uActual ? uActual.Id : 0);
+            int usuarioId = ObtenerUsuarioSeleccionadoId();
             if (usuarioId == 0)
             {
                 MessageBox.Show("Seleccione primero un usuario de la tabla.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -211,18 +300,15 @@ namespace Hotel.WindowsForms.Views
             var usuariosRes = await _ctrl.ListarUsuariosAsync();
             if (IsDisposed) return;
 
-            var usuarios = new List<UsuarioModel>();
-            if (usuariosRes.Success && usuariosRes.Data != null)
+            if (!usuariosRes.Success || usuariosRes.Data == null)
             {
-                usuarios = usuariosRes.Data;
-                dgvUsuarios.DataSource = usuarios;
-                if (!usuarios.Any(u => u.Id == _usuarioSelId))
-                    _usuarioSelId = 0;
-            }
-            else
-            {
+                cboCliente.DataSource = null;
                 MostrarErrorSiActivo(ObtenerMensajeError(usuariosRes.Error, "No se pudo cargar el listado de usuarios."));
+                return;
             }
+
+            List<UsuarioModel> usuarios = usuariosRes.Data;
+            AplicarUsuariosYRestaurarSeleccion(usuarios);
 
             if (_clientesCtrl == null)
                 return;
@@ -232,21 +318,7 @@ namespace Hotel.WindowsForms.Views
 
             if (clientesRes.Success && clientesRes.Data != null)
             {
-                var vinculadosActivos = usuarios
-                    .Where(u => u.Activo && u.ClienteId.HasValue)
-                    .Select(u => u.ClienteId!.Value)
-                    .ToHashSet();
-
-                var disponibles = clientesRes.Data
-                    .Where(c => !vinculadosActivos.Contains(c.Id))
-                    .OrderBy(c => c.Apellidos)
-                    .ThenBy(c => c.Nombres)
-                    .ToList();
-
-                cboCliente.DataSource = null;
-                cboCliente.DataSource = disponibles;
-                if (disponibles.Count > 0)
-                    cboCliente.SelectedIndex = 0;
+                PoblarClientesDisponibles(usuarios, clientesRes.Data);
             }
             else
             {

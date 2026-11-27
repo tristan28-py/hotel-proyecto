@@ -60,8 +60,11 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitPrincipal.IsDisposed)
                 return;
 
-            int distanciaPrincipal = Math.Max(340, splitPrincipal.Width - 392);
-            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaPrincipal, 300, 320);
+            int minPanel1 = LogicalToDeviceUnits(300);
+            int minPanel2 = LogicalToDeviceUnits(320);
+            int anchoFormulario = LogicalToDeviceUnits(392);
+            int distanciaPrincipal = Math.Max(LogicalToDeviceUnits(340), splitPrincipal.Width - anchoFormulario);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaPrincipal, minPanel1, minPanel2);
             AjustarSplitIzquierdo();
         }
 
@@ -70,8 +73,10 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitIzquierdo.IsDisposed)
                 return;
 
-            int distanciaIzquierda = Math.Max(140, (int)(splitIzquierdo.Height * 0.56));
-            UiTheme.AjustarSplitSeguro(splitIzquierdo, distanciaIzquierda, 140, 130);
+            int minTop = LogicalToDeviceUnits(140);
+            int minBottom = LogicalToDeviceUnits(130);
+            int distanciaIzquierda = Math.Max(minTop, (int)(splitIzquierdo.Height * 0.56));
+            UiTheme.AjustarSplitSeguro(splitIzquierdo, distanciaIzquierda, minTop, minBottom);
         }
 
         private async void FrmClientes_Load(object? sender, EventArgs e)
@@ -179,6 +184,9 @@ namespace Hotel.WindowsForms.Views
         private async Task CargarHistorialAsync(int clienteId)
         {
             if (_ctrl == null) return;
+            dgvHistorial.DataSource = null;
+            lblResumenHist.Text = "Cargando historial de estadías...";
+
             var res = await _ctrl.ObtenerHistorialAsync(clienteId);
             if (IsDisposed || _idSeleccionado != clienteId) return;
 

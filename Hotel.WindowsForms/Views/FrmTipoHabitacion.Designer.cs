@@ -22,6 +22,7 @@ namespace Hotel.WindowsForms.Views
             splitPrincipal = new SplitContainer();
             pnlListado = new Panel();
             dgvTipos = new DataGridView();
+            pnlCardFormulario = new Panel();
             pnlFormulario = new Panel();
             btnEliminar = new Button();
             btnGuardar = new Button();
@@ -44,6 +45,7 @@ namespace Hotel.WindowsForms.Views
             splitPrincipal.SuspendLayout();
             pnlListado.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvTipos).BeginInit();
+            pnlCardFormulario.SuspendLayout();
             pnlFormulario.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numPrecio).BeginInit();
             ((System.ComponentModel.ISupportInitialize)numNinos).BeginInit();
@@ -85,7 +87,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // splitPrincipal.Panel2
             // 
-            splitPrincipal.Panel2.Controls.Add(pnlFormulario);
+            splitPrincipal.Panel2.Controls.Add(pnlCardFormulario);
             splitPrincipal.Panel2.Padding = new Padding(4, 6, 0, 0);
             splitPrincipal.Size = new Size(996, 564);
             splitPrincipal.SplitterDistance = 604;
@@ -121,12 +123,24 @@ namespace Hotel.WindowsForms.Views
             dgvTipos.TabIndex = 0;
             dgvTipos.CellClick += dgvTipos_CellClick;
             // 
+            // pnlCardFormulario
+            // 
+            pnlCardFormulario.BackColor = Color.White;
+            pnlCardFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlCardFormulario.Controls.Add(pnlFormulario);
+            pnlCardFormulario.Dock = DockStyle.Fill;
+            pnlCardFormulario.Location = new Point(4, 6);
+            pnlCardFormulario.Name = "pnlCardFormulario";
+            pnlCardFormulario.Padding = new Padding(2);
+            pnlCardFormulario.Size = new Size(380, 558);
+            pnlCardFormulario.TabIndex = 0;
+            // 
             // pnlFormulario
             // 
             pnlFormulario.AutoScroll = true;
             pnlFormulario.AutoScrollMinSize = new Size(334, 368);
             pnlFormulario.BackColor = Color.White;
-            pnlFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlFormulario.BorderStyle = BorderStyle.None;
             pnlFormulario.Controls.Add(btnEliminar);
             pnlFormulario.Controls.Add(btnGuardar);
             pnlFormulario.Controls.Add(btnNuevo);
@@ -142,10 +156,10 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(lblNombre);
             pnlFormulario.Controls.Add(lblSubtitulo);
             pnlFormulario.Dock = DockStyle.Fill;
-            pnlFormulario.Location = new Point(4, 6);
+            pnlFormulario.Location = new Point(2, 2);
             pnlFormulario.Name = "pnlFormulario";
-            pnlFormulario.Padding = new Padding(12);
-            pnlFormulario.Size = new Size(380, 558);
+            pnlFormulario.Padding = new Padding(10);
+            pnlFormulario.Size = new Size(374, 552);
             pnlFormulario.TabIndex = 0;
             // 
             // btnEliminar
@@ -198,10 +212,10 @@ namespace Hotel.WindowsForms.Views
             numPrecio.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numPrecio.DecimalPlaces = 2;
             numPrecio.Location = new Point(140, 262);
-            numPrecio.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            numPrecio.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             numPrecio.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numPrecio.Name = "numPrecio";
-            numPrecio.Size = new Size(212, 23);
+            numPrecio.Size = new Size(206, 23);
             numPrecio.TabIndex = 10;
             numPrecio.Value = new decimal(new int[] { 100, 0, 0, 0 });
             // 
@@ -209,19 +223,19 @@ namespace Hotel.WindowsForms.Views
             // 
             numNinos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numNinos.Location = new Point(140, 224);
-            numNinos.Maximum = new decimal(new int[] { 10, 0, 0, 0 });
+            numNinos.Maximum = new decimal(new int[] { 20, 0, 0, 0 });
             numNinos.Name = "numNinos";
-            numNinos.Size = new Size(212, 23);
+            numNinos.Size = new Size(206, 23);
             numNinos.TabIndex = 9;
             // 
             // numAdultos
             // 
             numAdultos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numAdultos.Location = new Point(140, 186);
-            numAdultos.Maximum = new decimal(new int[] { 10, 0, 0, 0 });
+            numAdultos.Maximum = new decimal(new int[] { 20, 0, 0, 0 });
             numAdultos.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numAdultos.Name = "numAdultos";
-            numAdultos.Size = new Size(212, 23);
+            numAdultos.Size = new Size(206, 23);
             numAdultos.TabIndex = 8;
             numAdultos.Value = new decimal(new int[] { 2, 0, 0, 0 });
             // 
@@ -231,7 +245,7 @@ namespace Hotel.WindowsForms.Views
             txtDescripcion.Location = new Point(140, 102);
             txtDescripcion.Multiline = true;
             txtDescripcion.Name = "txtDescripcion";
-            txtDescripcion.Size = new Size(212, 68);
+            txtDescripcion.Size = new Size(206, 68);
             txtDescripcion.TabIndex = 7;
             // 
             // txtNombre
@@ -239,7 +253,7 @@ namespace Hotel.WindowsForms.Views
             txtNombre.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtNombre.Location = new Point(140, 64);
             txtNombre.Name = "txtNombre";
-            txtNombre.Size = new Size(212, 23);
+            txtNombre.Size = new Size(206, 23);
             txtNombre.TabIndex = 6;
             // 
             // lblPrecio
@@ -323,6 +337,7 @@ namespace Hotel.WindowsForms.Views
             splitPrincipal.ResumeLayout(false);
             pnlListado.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvTipos).EndInit();
+            pnlCardFormulario.ResumeLayout(false);
             pnlFormulario.ResumeLayout(false);
             pnlFormulario.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)numPrecio).EndInit();
@@ -339,6 +354,7 @@ namespace Hotel.WindowsForms.Views
         private SplitContainer splitPrincipal;
         private Panel pnlListado;
         private DataGridView dgvTipos;
+        private Panel pnlCardFormulario;
         private Panel pnlFormulario;
         private Button btnEliminar;
         private Button btnGuardar;

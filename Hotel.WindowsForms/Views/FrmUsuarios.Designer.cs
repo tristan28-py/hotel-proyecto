@@ -22,6 +22,7 @@ namespace Hotel.WindowsForms.Views
             splitPrincipal = new SplitContainer();
             pnlListado = new Panel();
             dgvUsuarios = new DataGridView();
+            pnlCardFormulario = new Panel();
             pnlFormulario = new Panel();
             btnDesactivar = new Button();
             btnActivar = new Button();
@@ -44,6 +45,7 @@ namespace Hotel.WindowsForms.Views
             splitPrincipal.SuspendLayout();
             pnlListado.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvUsuarios).BeginInit();
+            pnlCardFormulario.SuspendLayout();
             pnlFormulario.SuspendLayout();
             SuspendLayout();
             // 
@@ -82,7 +84,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // splitPrincipal.Panel2
             // 
-            splitPrincipal.Panel2.Controls.Add(pnlFormulario);
+            splitPrincipal.Panel2.Controls.Add(pnlCardFormulario);
             splitPrincipal.Panel2.Padding = new Padding(4, 6, 0, 0);
             splitPrincipal.Size = new Size(996, 572);
             splitPrincipal.SplitterDistance = 604;
@@ -117,13 +119,26 @@ namespace Hotel.WindowsForms.Views
             dgvUsuarios.Size = new Size(582, 548);
             dgvUsuarios.TabIndex = 0;
             dgvUsuarios.CellClick += dgvUsuarios_CellClick;
+            dgvUsuarios.SelectionChanged += dgvUsuarios_SelectionChanged;
+            // 
+            // pnlCardFormulario
+            // 
+            pnlCardFormulario.BackColor = Color.White;
+            pnlCardFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlCardFormulario.Controls.Add(pnlFormulario);
+            pnlCardFormulario.Dock = DockStyle.Fill;
+            pnlCardFormulario.Location = new Point(4, 6);
+            pnlCardFormulario.Name = "pnlCardFormulario";
+            pnlCardFormulario.Padding = new Padding(2);
+            pnlCardFormulario.Size = new Size(380, 566);
+            pnlCardFormulario.TabIndex = 0;
             // 
             // pnlFormulario
             // 
             pnlFormulario.AutoScroll = true;
             pnlFormulario.AutoScrollMinSize = new Size(336, 380);
             pnlFormulario.BackColor = Color.White;
-            pnlFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlFormulario.BorderStyle = BorderStyle.None;
             pnlFormulario.Controls.Add(btnDesactivar);
             pnlFormulario.Controls.Add(btnActivar);
             pnlFormulario.Controls.Add(btnCrear);
@@ -139,10 +154,10 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(lblUser);
             pnlFormulario.Controls.Add(lblSubtitulo);
             pnlFormulario.Dock = DockStyle.Fill;
-            pnlFormulario.Location = new Point(4, 6);
+            pnlFormulario.Location = new Point(2, 2);
             pnlFormulario.Name = "pnlFormulario";
-            pnlFormulario.Padding = new Padding(12);
-            pnlFormulario.Size = new Size(380, 566);
+            pnlFormulario.Padding = new Padding(10);
+            pnlFormulario.Size = new Size(374, 560);
             pnlFormulario.TabIndex = 0;
             // 
             // btnDesactivar
@@ -185,7 +200,7 @@ namespace Hotel.WindowsForms.Views
             btnCrear.ForeColor = Color.White;
             btnCrear.Location = new Point(16, 236);
             btnCrear.Name = "btnCrear";
-            btnCrear.Size = new Size(336, 38);
+            btnCrear.Size = new Size(330, 38);
             btnCrear.TabIndex = 11;
             btnCrear.Text = "Crear cuenta de usuario";
             btnCrear.UseVisualStyleBackColor = false;
@@ -198,7 +213,7 @@ namespace Hotel.WindowsForms.Views
             cboCliente.FormattingEnabled = true;
             cboCliente.Location = new Point(140, 224);
             cboCliente.Name = "cboCliente";
-            cboCliente.Size = new Size(212, 23);
+            cboCliente.Size = new Size(206, 23);
             cboCliente.TabIndex = 10;
             cboCliente.Visible = false;
             cboCliente.SelectionChangeCommitted += cboCliente_SelectionChangeCommitted;
@@ -222,7 +237,7 @@ namespace Hotel.WindowsForms.Views
             cboRol.Items.AddRange(new object[] { "Recepcionista", "Administrador", "Cliente" });
             cboRol.Location = new Point(140, 184);
             cboRol.Name = "cboRol";
-            cboRol.Size = new Size(212, 23);
+            cboRol.Size = new Size(206, 23);
             cboRol.TabIndex = 8;
             cboRol.SelectedIndexChanged += cboRol_SelectedIndexChanged;
             // 
@@ -231,7 +246,7 @@ namespace Hotel.WindowsForms.Views
             txtNombreCompleto.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtNombreCompleto.Location = new Point(140, 144);
             txtNombreCompleto.Name = "txtNombreCompleto";
-            txtNombreCompleto.Size = new Size(212, 23);
+            txtNombreCompleto.Size = new Size(206, 23);
             txtNombreCompleto.TabIndex = 7;
             // 
             // txtPassword
@@ -240,7 +255,7 @@ namespace Hotel.WindowsForms.Views
             txtPassword.Location = new Point(140, 104);
             txtPassword.Name = "txtPassword";
             txtPassword.PasswordChar = '*';
-            txtPassword.Size = new Size(212, 23);
+            txtPassword.Size = new Size(206, 23);
             txtPassword.TabIndex = 6;
             // 
             // txtUsername
@@ -248,7 +263,7 @@ namespace Hotel.WindowsForms.Views
             txtUsername.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtUsername.Location = new Point(140, 64);
             txtUsername.Name = "txtUsername";
-            txtUsername.Size = new Size(212, 23);
+            txtUsername.Size = new Size(206, 23);
             txtUsername.TabIndex = 5;
             // 
             // lblRol
@@ -322,6 +337,7 @@ namespace Hotel.WindowsForms.Views
             splitPrincipal.ResumeLayout(false);
             pnlListado.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvUsuarios).EndInit();
+            pnlCardFormulario.ResumeLayout(false);
             pnlFormulario.ResumeLayout(false);
             pnlFormulario.PerformLayout();
             ResumeLayout(false);
@@ -335,6 +351,7 @@ namespace Hotel.WindowsForms.Views
         private SplitContainer splitPrincipal;
         private Panel pnlListado;
         private DataGridView dgvUsuarios;
+        private Panel pnlCardFormulario;
         private Panel pnlFormulario;
         private Button btnDesactivar;
         private Button btnActivar;

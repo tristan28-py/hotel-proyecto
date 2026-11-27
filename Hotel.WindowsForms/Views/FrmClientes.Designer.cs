@@ -29,6 +29,7 @@ namespace Hotel.WindowsForms.Views
             pnlHistorial = new Panel();
             dgvHistorial = new DataGridView();
             lblResumenHist = new Label();
+            pnlCardFormulario = new Panel();
             pnlFormulario = new Panel();
             btnGuardar = new Button();
             btnNuevo = new Button();
@@ -69,6 +70,7 @@ namespace Hotel.WindowsForms.Views
             ((System.ComponentModel.ISupportInitialize)dgvClientes).BeginInit();
             pnlHistorial.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvHistorial).BeginInit();
+            pnlCardFormulario.SuspendLayout();
             pnlFormulario.SuspendLayout();
             SuspendLayout();
             // 
@@ -153,7 +155,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // splitPrincipal.Panel2
             // 
-            splitPrincipal.Panel2.Controls.Add(pnlFormulario);
+            splitPrincipal.Panel2.Controls.Add(pnlCardFormulario);
             splitPrincipal.Panel2.Padding = new Padding(4, 8, 0, 0);
             splitPrincipal.Size = new Size(996, 566);
             splitPrincipal.SplitterDistance = 600;
@@ -240,6 +242,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblResumenHist
             // 
+            lblResumenHist.AutoEllipsis = true;
             lblResumenHist.Dock = DockStyle.Top;
             lblResumenHist.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             lblResumenHist.Location = new Point(8, 8);
@@ -249,12 +252,24 @@ namespace Hotel.WindowsForms.Views
             lblResumenHist.TabIndex = 0;
             lblResumenHist.Text = "Historial de estadías del huésped";
             // 
+            // pnlCardFormulario
+            // 
+            pnlCardFormulario.BackColor = Color.White;
+            pnlCardFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlCardFormulario.Controls.Add(pnlFormulario);
+            pnlCardFormulario.Dock = DockStyle.Fill;
+            pnlCardFormulario.Location = new Point(4, 8);
+            pnlCardFormulario.Name = "pnlCardFormulario";
+            pnlCardFormulario.Padding = new Padding(2);
+            pnlCardFormulario.Size = new Size(384, 558);
+            pnlCardFormulario.TabIndex = 0;
+            // 
             // pnlFormulario
             // 
             pnlFormulario.AutoScroll = true;
             pnlFormulario.AutoScrollMinSize = new Size(334, 556);
             pnlFormulario.BackColor = Color.White;
-            pnlFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlFormulario.BorderStyle = BorderStyle.None;
             pnlFormulario.Controls.Add(btnGuardar);
             pnlFormulario.Controls.Add(btnNuevo);
             pnlFormulario.Controls.Add(chkFrecuente);
@@ -282,10 +297,10 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(lblTipoDoc);
             pnlFormulario.Controls.Add(lblTituloForm);
             pnlFormulario.Dock = DockStyle.Fill;
-            pnlFormulario.Location = new Point(4, 8);
+            pnlFormulario.Location = new Point(2, 2);
             pnlFormulario.Name = "pnlFormulario";
-            pnlFormulario.Padding = new Padding(12);
-            pnlFormulario.Size = new Size(384, 558);
+            pnlFormulario.Padding = new Padding(10);
+            pnlFormulario.Size = new Size(378, 552);
             pnlFormulario.TabIndex = 0;
             // 
             // btnGuardar
@@ -571,6 +586,7 @@ namespace Hotel.WindowsForms.Views
             ((System.ComponentModel.ISupportInitialize)dgvClientes).EndInit();
             pnlHistorial.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvHistorial).EndInit();
+            pnlCardFormulario.ResumeLayout(false);
             pnlFormulario.ResumeLayout(false);
             pnlFormulario.PerformLayout();
             ResumeLayout(false);
@@ -591,6 +607,7 @@ namespace Hotel.WindowsForms.Views
         private Panel pnlHistorial;
         private DataGridView dgvHistorial;
         private Label lblResumenHist;
+        private Panel pnlCardFormulario;
         private Panel pnlFormulario;
         private Button btnGuardar;
         private Button btnNuevo;

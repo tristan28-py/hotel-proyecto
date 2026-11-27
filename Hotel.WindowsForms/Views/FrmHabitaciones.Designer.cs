@@ -53,6 +53,7 @@ namespace Hotel.WindowsForms.Views
             flpMapa = new FlowLayoutPanel();
             tabListado = new TabPage();
             dgvHabitaciones = new DataGridView();
+            pnlCardFormulario = new Panel();
             pnlFormulario = new Panel();
             btnDesactivar = new Button();
             btnEstadoRapido = new Button();
@@ -88,6 +89,7 @@ namespace Hotel.WindowsForms.Views
             tabMapa.SuspendLayout();
             tabListado.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvHabitaciones).BeginInit();
+            pnlCardFormulario.SuspendLayout();
             pnlFormulario.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numPiso).BeginInit();
             SuspendLayout();
@@ -319,7 +321,7 @@ namespace Hotel.WindowsForms.Views
             // 
             numFiltroCapacidad.Location = new Point(473, 11);
             numFiltroCapacidad.Margin = new Padding(3, 3, 10, 4);
-            numFiltroCapacidad.Maximum = new decimal(new int[] { 12, 0, 0, 0 });
+            numFiltroCapacidad.Maximum = new decimal(new int[] { 40, 0, 0, 0 });
             numFiltroCapacidad.Name = "numFiltroCapacidad";
             numFiltroCapacidad.Size = new Size(56, 23);
             numFiltroCapacidad.TabIndex = 5;
@@ -341,9 +343,9 @@ namespace Hotel.WindowsForms.Views
             numTarifaMin.Increment = new decimal(new int[] { 10, 0, 0, 0 });
             numTarifaMin.Location = new Point(616, 11);
             numTarifaMin.Margin = new Padding(3, 3, 10, 4);
-            numTarifaMin.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            numTarifaMin.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             numTarifaMin.Name = "numTarifaMin";
-            numTarifaMin.Size = new Size(82, 23);
+            numTarifaMin.Size = new Size(92, 23);
             numTarifaMin.TabIndex = 7;
             // 
             // lblTarifaMax
@@ -363,9 +365,9 @@ namespace Hotel.WindowsForms.Views
             numTarifaMax.Increment = new decimal(new int[] { 10, 0, 0, 0 });
             numTarifaMax.Location = new Point(788, 11);
             numTarifaMax.Margin = new Padding(3, 3, 10, 4);
-            numTarifaMax.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            numTarifaMax.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
             numTarifaMax.Name = "numTarifaMax";
-            numTarifaMax.Size = new Size(82, 23);
+            numTarifaMax.Size = new Size(92, 23);
             numTarifaMax.TabIndex = 9;
             // 
             // chkSoloActivas
@@ -489,7 +491,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // splitPrincipal.Panel2
             // 
-            splitPrincipal.Panel2.Controls.Add(pnlFormulario);
+            splitPrincipal.Panel2.Controls.Add(pnlCardFormulario);
             splitPrincipal.Panel2.Padding = new Padding(4, 8, 0, 0);
             splitPrincipal.Size = new Size(1046, 509);
             splitPrincipal.SplitterDistance = 652;
@@ -556,12 +558,24 @@ namespace Hotel.WindowsForms.Views
             dgvHabitaciones.TabIndex = 0;
             dgvHabitaciones.CellClick += dgvHabitaciones_CellClick;
             // 
+            // pnlCardFormulario
+            // 
+            pnlCardFormulario.BackColor = Color.White;
+            pnlCardFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlCardFormulario.Controls.Add(pnlFormulario);
+            pnlCardFormulario.Dock = DockStyle.Fill;
+            pnlCardFormulario.Location = new Point(4, 8);
+            pnlCardFormulario.Name = "pnlCardFormulario";
+            pnlCardFormulario.Padding = new Padding(2);
+            pnlCardFormulario.Size = new Size(382, 501);
+            pnlCardFormulario.TabIndex = 0;
+            // 
             // pnlFormulario
             // 
             pnlFormulario.AutoScroll = true;
             pnlFormulario.AutoScrollMinSize = new Size(336, 488);
             pnlFormulario.BackColor = Color.White;
-            pnlFormulario.BorderStyle = BorderStyle.FixedSingle;
+            pnlFormulario.BorderStyle = BorderStyle.None;
             pnlFormulario.Controls.Add(btnDesactivar);
             pnlFormulario.Controls.Add(btnEstadoRapido);
             pnlFormulario.Controls.Add(btnGuardar);
@@ -583,10 +597,10 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(lblNumero);
             pnlFormulario.Controls.Add(lblSeleccion);
             pnlFormulario.Dock = DockStyle.Fill;
-            pnlFormulario.Location = new Point(4, 8);
+            pnlFormulario.Location = new Point(2, 2);
             pnlFormulario.Name = "pnlFormulario";
-            pnlFormulario.Padding = new Padding(12);
-            pnlFormulario.Size = new Size(382, 501);
+            pnlFormulario.Padding = new Padding(10);
+            pnlFormulario.Size = new Size(376, 495);
             pnlFormulario.TabIndex = 0;
             // 
             // btnDesactivar
@@ -737,7 +751,7 @@ namespace Hotel.WindowsForms.Views
             // 
             numPiso.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numPiso.Location = new Point(112, 108);
-            numPiso.Maximum = new decimal(new int[] { 50, 0, 0, 0 });
+            numPiso.Maximum = new decimal(new int[] { 100, 0, 0, 0 });
             numPiso.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numPiso.Name = "numPiso";
             numPiso.Size = new Size(242, 23);
@@ -845,6 +859,7 @@ namespace Hotel.WindowsForms.Views
             tabMapa.ResumeLayout(false);
             tabListado.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvHabitaciones).EndInit();
+            pnlCardFormulario.ResumeLayout(false);
             pnlFormulario.ResumeLayout(false);
             pnlFormulario.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)numPiso).EndInit();
@@ -890,6 +905,7 @@ namespace Hotel.WindowsForms.Views
         private FlowLayoutPanel flpMapa;
         private TabPage tabListado;
         private DataGridView dgvHabitaciones;
+        private Panel pnlCardFormulario;
         private Panel pnlFormulario;
         private Button btnDesactivar;
         private Button btnEstadoRapido;

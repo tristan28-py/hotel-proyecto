@@ -39,8 +39,11 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitPrincipal.IsDisposed)
                 return;
 
-            int distanciaDeseada = Math.Max(320, splitPrincipal.Width - 384);
-            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, 280, 320);
+            int minPanel1 = LogicalToDeviceUnits(280);
+            int minPanel2 = LogicalToDeviceUnits(320);
+            int anchoFormulario = LogicalToDeviceUnits(384);
+            int distanciaDeseada = Math.Max(LogicalToDeviceUnits(320), splitPrincipal.Width - anchoFormulario);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, minPanel1, minPanel2);
         }
 
         private async void FrmTipoHabitacion_Load(object? sender, EventArgs e)

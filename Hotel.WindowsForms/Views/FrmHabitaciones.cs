@@ -13,6 +13,7 @@ namespace Hotel.WindowsForms.Views
 
         private readonly HotelAppContext? _app;
         private readonly HabitacionesMvcController? _ctrl;
+        private readonly Dictionary<int, Panel> _tarjetasPorId = new();
         private readonly Font _fontCardNum = new("Georgia", 12f);
         private readonly Font _fontCardTipo = new("Segoe UI", 8.5f);
         private readonly Font _fontCardTarifa = new("Segoe UI", 9.5f, FontStyle.Bold);
@@ -23,6 +24,7 @@ namespace Hotel.WindowsForms.Views
         private bool _suscritoTiempoReal;
         private bool _cargandoHabitaciones;
         private bool _refrescoPendiente;
+        private bool _refrescoPendienteInteractivo;
 
         public FrmHabitaciones()
         {
@@ -90,6 +92,7 @@ namespace Hotel.WindowsForms.Views
             Disposed += (_, _) =>
             {
                 DesuscribirTiempoReal();
+                _tarjetasPorId.Clear();
                 _fontCardNum.Dispose();
                 _fontCardTipo.Dispose();
                 _fontCardTarifa.Dispose();
@@ -122,8 +125,11 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitPrincipal.IsDisposed)
                 return;
 
-            int distanciaDeseada = Math.Max(340, splitPrincipal.Width - 384);
-            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, 300, 320);
+            int minPanel1 = LogicalToDeviceUnits(300);
+            int minPanel2 = LogicalToDeviceUnits(320);
+            int anchoFormulario = LogicalToDeviceUnits(384);
+            int distanciaDeseada = Math.Max(LogicalToDeviceUnits(340), splitPrincipal.Width - anchoFormulario);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, minPanel1, minPanel2);
         }
 
         private void DesuscribirTiempoReal()
@@ -168,9 +174,9 @@ namespace Hotel.WindowsForms.Views
                     {
                         await CargarHabitacionesAsync(desdeTiempoReal: true);
                     }
-                    catch (Exception ex)
+                    catch (Exception)
                     {
-                        MostrarErrorSiActivo($"Error al sincronizar habitaciones: {ex.Message}");
+                        // Evitar cuadros modales disruptivos por errores transitorios de sincronización en segundo plano.
                     }
                 }));
             }
@@ -187,6 +193,9 @@ namespace Hotel.WindowsForms.Views
             bool habilitar = chkFiltrarFechas.Checked;
             dtpDispInicio.Enabled = habilitar;
             dtpDispFin.Enabled = habilitar;
+            chkSoloActivas.Enabled = !habilitar;
+            if (habilitar)
+                chkSoloActivas.Checked = true;
         }
 
         private async void btnActualizar_Click(object? sender, EventArgs e)
@@ -280,9 +289,10 @@ namespace Hotel.WindowsForms.Views
             numFiltroCapacidad.Value = numFiltroCapacidad.Minimum;
             numTarifaMin.Value = numTarifaMin.Minimum;
             numTarifaMax.Value = numTarifaMax.Minimum;
+            chkFiltrarFechas.Checked = false;
+            chkSoloActivas.Enabled = true;
             chkSoloActivas.Checked = false;
             if (cboOrdenarPor.Items.Count > 0) cboOrdenarPor.SelectedIndex = 0;
-            chkFiltrarFechas.Checked = false;
             dtpDispInicio.Value = DateTime.Today;
             dtpDispFin.Value = DateTime.Today.AddDays(1);
         }
@@ -297,9 +307,9 @@ namespace Hotel.WindowsForms.Views
             opciones.AddRange(tipos);
 
             cboFiltroTipo.DataSource = null;
-            cboFiltroTipo.DataSource = opciones;
             cboFiltroTipo.DisplayMember = nameof(TipoHabitacionModel.Nombre);
             cboFiltroTipo.ValueMember = nameof(TipoHabitacionModel.Id);
+            cboFiltroTipo.DataSource = opciones;
 
             int idx = opciones.FindIndex(t => t.Id == tipoPrevio);
             cboFiltroTipo.SelectedIndex = idx >= 0 ? idx : 0;
@@ -315,9 +325,10 @@ namespace Hotel.WindowsForms.Views
             if (tiposRes.Success && tiposRes.Data != null)
             {
                 int tipoEditPrevio = cboTipo.SelectedValue is int id ? id : 0;
-                cboTipo.DataSource = new List<TipoHabitacionModel>(tiposRes.Data);
+                cboTipo.DataSource = null;
                 cboTipo.DisplayMember = nameof(TipoHabitacionModel.Nombre);
                 cboTipo.ValueMember = nameof(TipoHabitacionModel.Id);
+                cboTipo.DataSource = new List<TipoHabitacionModel>(tiposRes.Data);
                 if (tipoEditPrevio > 0 && tiposRes.Data.Any(t => t.Id == tipoEditPrevio))
                     cboTipo.SelectedValue = tipoEditPrevio;
 
@@ -366,6 +377,7 @@ namespace Hotel.WindowsForms.Views
             if (_cargandoHabitaciones)
             {
                 _refrescoPendiente = true;
+                _refrescoPendienteInteractivo |= !desdeTiempoReal;
                 return;
             }
 
@@ -414,6 +426,7 @@ namespace Hotel.WindowsForms.Views
             int? capacidadMin = numFiltroCapacidad.Value > 0 ? (int)numFiltroCapacidad.Value : null;
             string ordenClave = (cboOrdenarPor.SelectedItem as OpcionOrden)?.Clave ?? "numero";
 
+            string? errorApi = null;
             _cargandoHabitaciones = true;
             try
             {
@@ -445,7 +458,7 @@ namespace Hotel.WindowsForms.Views
 
                 if (!res.Success || res.Data == null)
                 {
-                    MostrarErrorSiActivo(ObtenerMensajeError(res.Error, "No se pudieron cargar las habitaciones."));
+                    errorApi = ObtenerMensajeError(res.Error, "No se pudieron cargar las habitaciones.");
                     return;
                 }
 
@@ -470,23 +483,32 @@ namespace Hotel.WindowsForms.Views
             finally
             {
                 _cargandoHabitaciones = false;
-                if (_refrescoPendiente && !IsDisposed)
-                {
-                    _refrescoPendiente = false;
-                    _ = RefrescarPendienteAsync();
-                }
+            }
+
+            if (errorApi != null && !desdeTiempoReal && !IsDisposed)
+            {
+                MostrarErrorSiActivo(errorApi);
+            }
+
+            if (_refrescoPendiente && !IsDisposed)
+            {
+                bool esInteractivo = _refrescoPendienteInteractivo;
+                _refrescoPendiente = false;
+                _refrescoPendienteInteractivo = false;
+                _ = RefrescarPendienteAsync(desdeTiempoReal: !esInteractivo);
             }
         }
 
-        private async Task RefrescarPendienteAsync()
+        private async Task RefrescarPendienteAsync(bool desdeTiempoReal)
         {
             try
             {
-                await CargarHabitacionesAsync();
+                await CargarHabitacionesAsync(desdeTiempoReal: desdeTiempoReal);
             }
             catch (Exception ex)
             {
-                MostrarErrorSiActivo($"Error al refrescar habitaciones: {ex.Message}");
+                if (!desdeTiempoReal)
+                    MostrarErrorSiActivo($"Error al refrescar habitaciones: {ex.Message}");
             }
         }
 
@@ -494,6 +516,7 @@ namespace Hotel.WindowsForms.Views
         {
             dgvHabitaciones.DataSource = habitaciones;
 
+            _tarjetasPorId.Clear();
             UiTheme.LimpiarControlesConDispose(flpMapa);
             flpMapa.SuspendLayout();
             try
@@ -598,27 +621,30 @@ namespace Hotel.WindowsForms.Views
                         AutoEllipsis = true
                     };
 
-                    EventHandler onSelect = (_, _) =>
-                    {
-                        CargarEnFormulario(h);
-                        foreach (Control c in flpMapa.Controls)
-                        {
-                            if (c is Panel p)
-                                UiTheme.EstilizarPanelTarjeta(p, p == card);
-                        }
-                    };
+                    EventHandler onSelect = (_, _) => CargarEnFormulario(h);
                     card.Click += onSelect;
                     foreach (Control child in new Control[] { pnlHeaderFoto, lblNum, lblTipo, lblTarifa, lblExtras })
                     {
                         child.Click += onSelect;
                         card.Controls.Add(child);
                     }
+
+                    _tarjetasPorId[h.Id] = card;
                     flpMapa.Controls.Add(card);
                 }
             }
             finally
             {
                 flpMapa.ResumeLayout(true);
+            }
+        }
+
+        private void ActualizarSeleccionTarjetas()
+        {
+            foreach (var (id, card) in _tarjetasPorId)
+            {
+                if (!card.IsDisposed)
+                    UiTheme.EstilizarPanelTarjeta(card, id == _idSeleccionado);
             }
         }
 
@@ -639,6 +665,7 @@ namespace Hotel.WindowsForms.Views
             chkFrigobar.Checked = h.TieneFrigobar;
             txtAmenidades.Text = h.AmenidadesAdicionales ?? string.Empty;
             chkActiva.Checked = h.Activa;
+            ActualizarSeleccionTarjetas();
         }
 
         private void LimpiarFormulario()
@@ -655,12 +682,13 @@ namespace Hotel.WindowsForms.Views
             chkFrigobar.Checked = false;
             txtAmenidades.Clear();
             chkActiva.Checked = true;
+            ActualizarSeleccionTarjetas();
         }
 
         private async Task GuardarAsync()
         {
             if (_ctrl == null) return;
-            if (cboTipo.SelectedValue == null)
+            if (cboTipo.SelectedValue is not int tipoId || tipoId <= 0)
             {
                 MessageBox.Show("Seleccione un tipo de habitación.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -671,7 +699,7 @@ namespace Hotel.WindowsForms.Views
                 Id = _idSeleccionado,
                 Numero = txtNumero.Text.Trim(),
                 Piso = (int)numPiso.Value,
-                TipoHabitacionId = (int)cboTipo.SelectedValue,
+                TipoHabitacionId = tipoId,
                 EstadoOperativo = cboEstado.SelectedItem?.ToString() ?? "Disponible",
                 TieneJacuzzi = chkJacuzzi.Checked,
                 TieneVistaMar = chkVistaMar.Checked,
