@@ -6,38 +6,98 @@ namespace Hotel.WindowsForms.Views
 {
     public partial class FrmRestauranteHuespedes : Form
     {
+        private sealed record OpcionHabitacion(int Id, string Texto)
+        {
+            public override string ToString() => Texto;
+        }
+
+        private sealed record OpcionEstadia(int Id, string Texto)
+        {
+            public override string ToString() => Texto;
+        }
+
         private readonly HotelAppContext? _app;
         private readonly RestauranteMvcController? _restCtrl;
         private readonly ReservacionesMvcController? _resCtrl;
+        private readonly HabitacionesMvcController? _habCtrl;
         private readonly List<(PlatilloModel Platillo, int Cantidad)> _carrito = new();
         private readonly Dictionary<int, PlatilloModel> _platillosCache = new();
+        private readonly List<PlatilloModel> _platillosCategoriaActual = new();
+
+        private readonly Font _fontCardNombre = new("Georgia", 10.25f);
+        private readonly Font _fontCardCategoria = new("Segoe UI", 8f, FontStyle.Bold);
+        private readonly Font _fontCardDesc = new("Segoe UI", 8.25f);
+        private readonly Font _fontCardPrecio = new("Georgia", 11f);
+        private readonly Font _fontCardTag = new("Segoe UI", 7.75f, FontStyle.Bold);
+
         private int? _pedidoEnEdicionId;
+        private bool _suscritoTiempoReal;
+        private bool _actualizandoFiltros;
+        private bool _actualizandoEstadias;
+        private bool _actualizandoComandas;
+        private bool _operacionEnCurso;
+        private bool _refrescoEnCurso;
+        private bool _refrescoPendiente;
+        private int _versionMenu;
+        private int _versionComandas;
+
+        private bool EsCliente =>
+            string.Equals(_app?.SesionActual?.Rol, "Cliente", StringComparison.OrdinalIgnoreCase);
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Action<string, string, MessageBoxIcon>? NotificarUsuarioOverride { get; set; }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Func<string, string, DialogResult>? ConfirmarUsuarioOverride { get; set; }
 
         public FrmRestauranteHuespedes()
         {
             InitializeComponent();
+
+            cboFiltroEstadoCmd.SelectedIndex = 0;
+            dtpFechaHoraDeseada.Value = ClampFechaPicker(DateTime.Now.AddMinutes(20), dtpFechaHoraDeseada);
+            dtpCmdDesde.Value = DateTime.Today.AddDays(-7);
+            dtpCmdDesde.Checked = false;
+            dtpCmdHasta.Value = DateTime.Today;
+            dtpCmdHasta.Checked = false;
+
+            PoblarFiltroHabitaciones(new List<HabitacionModel>());
+
             UiTheme.ConfigurarColumnas(dgvCarrito,
-                ("Nombre", "Platillo", 44, 130, null),
-                ("Cantidad", "Cant.", 16, 50, null),
-                ("Precio", "Precio", 20, 70, "C2"),
-                ("Subtotal", "Subtotal", 20, 75, "C2"));
+                ("Nombre", "Platillo", 44, 120, null),
+                ("Cantidad", "Cant.", 16, 48, null),
+                ("Precio", "Precio", 20, 68, "C2"),
+                ("Subtotal", "Subtotal", 20, 74, "C2"));
+
             UiTheme.ConfigurarColumnas(dgvComandas,
-                ("Id", "#", 8, 30, null),
-                ("HabitacionNumero", "Hab.", 11, 44, null),
-                ("ClienteNombre", "Huésped", 24, 90, null),
-                ("EstadoPedido", "Estado", 26, 94, null),
-                ("Total", "Total", 18, 66, "C2"),
-                ("EsRoomService", "Room", 13, 50, null));
+                ("Id", "#", 8, 36, null),
+                ("HabitacionNumero", "Hab.", 10, 48, null),
+                ("ClienteNombre", "Huésped", 20, 86, null),
+                ("FechaHoraDeseada", "Entrega", 18, 96, null),
+                ("EstadoPedido", "Estado", 18, 92, null),
+                ("Total", "Total", 14, 66, "C2"),
+                ("EsRoomService", "Room", 12, 48, null));
+            dgvComandas.CellFormatting += dgvComandas_CellFormatting;
 
             UiTheme.AplicarEstiloFormulario(this);
-            UiTheme.EstilizarPanelTarjeta(pnlFiltro);
+
+            UiTheme.ConfigurarBarraFiltros(flpFiltroMenu);
+            UiTheme.ConfigurarBarraFiltros(flpFiltrosComandas);
+            UiTheme.ConfigurarBarraFiltros(flpAccionesComandas);
+            flpAccionesComandas.BackColor = UiTheme.Blanco;
+            flpAccionesComandas.Padding = new Padding(2, 4, 2, 4);
+
+            UiTheme.EstilizarBotonSecundario(btnActualizarMenu);
             UiTheme.EstilizarBotonPrimario(btnEnviarPedido);
             UiTheme.EstilizarBotonSecundario(btnLimpiarCarrito);
+            UiTheme.EstilizarBotonPrimario(btnFiltrarCmd);
+            UiTheme.EstilizarBotonSecundario(btnLimpiarCmd);
             UiTheme.EstilizarBotonSecundario(btnCocina);
             UiTheme.EstilizarBotonSecundario(btnCamino);
             UiTheme.EstilizarBotonSecundario(btnEntregado);
             UiTheme.EstilizarBotonSecundario(btnEditarCmd);
             UiTheme.EstilizarBotonPeligro(btnCancelarCmd);
+
             btnEnviarPedido.Text = "Cargar a habitación";
             rdoMesa.Text = "Mesa salón";
             btnCocina.Text = "En cocina";
@@ -46,53 +106,215 @@ namespace Hotel.WindowsForms.Views
             lblComandas.Text = "Comandas activas";
             lblHuesped.Text = "Huésped con estadía activa:";
             lblCategoria.Text = "Categoría:";
+
+            Resize += (_, _) => AjustarSplits();
+            splitPrincipal.SizeChanged += (_, _) => AjustarSplits();
+            splitDerecho.SizeChanged += (_, _) => AjustarSplitDerecho();
+            pnlPedido.SizeChanged += (_, _) => ActualizarAnchoAccionesPedido();
+
+            Disposed += (_, _) =>
+            {
+                DesuscribirTiempoReal();
+                UiTheme.LimpiarControlesConDispose(flpMenu);
+                _fontCardNombre.Dispose();
+                _fontCardCategoria.Dispose();
+                _fontCardDesc.Dispose();
+                _fontCardPrecio.Dispose();
+                _fontCardTag.Dispose();
+            };
+
+            AjustarSplits();
+            ActualizarAnchoAccionesPedido();
+            ActualizarBotonesComanda();
         }
 
         public FrmRestauranteHuespedes(HotelAppContext app) : this()
         {
+            ArgumentNullException.ThrowIfNull(app);
             _app = app;
             _restCtrl = new RestauranteMvcController(app.Api);
             _resCtrl = new ReservacionesMvcController(app.Api);
+            _habCtrl = new HabitacionesMvcController(app.Api);
 
-            if (app.SesionActual?.Rol == "Cliente")
+            if (EsCliente)
             {
                 btnCocina.Visible = false;
                 btnCamino.Visible = false;
                 btnEntregado.Visible = false;
-                btnEditarCmd.Location = new Point(10, 32);
-                btnEditarCmd.Size = new Size(106, 28);
-                btnCancelarCmd.Location = new Point(124, 32);
-                btnCancelarCmd.Size = new Size(106, 28);
-                lblComandas.Text = "Mis Pedidos Realizados";
+                lblFiltroHabCmd.Visible = false;
+                cboFiltroHabCmd.Visible = false;
+                lblComandas.Text = "Mis pedidos realizados";
             }
 
             _app.Realtime.RestauranteActualizado += OnTiempoReal;
             _app.Realtime.ReservacionesActualizadas += OnTiempoReal;
+            _suscritoTiempoReal = true;
+        }
+
+        private void AjustarSplits()
+        {
+            if (IsDisposed || splitPrincipal.IsDisposed)
+                return;
+
+            int minPanel1 = LogicalToDeviceUnits(280);
+            int minPanel2 = LogicalToDeviceUnits(320);
+            int anchoDerecho = Math.Clamp(
+                (int)(splitPrincipal.Width * 0.48),
+                LogicalToDeviceUnits(360),
+                LogicalToDeviceUnits(580));
+            int distanciaPrincipal = Math.Max(minPanel1, splitPrincipal.Width - anchoDerecho);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaPrincipal, minPanel1, minPanel2);
+            AjustarSplitDerecho();
+        }
+
+        private void AjustarSplitDerecho()
+        {
+            if (IsDisposed || splitDerecho.IsDisposed)
+                return;
+
+            int minTop = LogicalToDeviceUnits(210);
+            int minBottom = LogicalToDeviceUnits(190);
+            int distancia = Math.Max(minTop, (int)(splitDerecho.Height * 0.50));
+            UiTheme.AjustarSplitSeguro(splitDerecho, distancia, minTop, minBottom);
+        }
+
+        private void ActualizarAnchoAccionesPedido()
+        {
+            if (IsDisposed || pnlPedido.IsDisposed || flpAccionesPedido.IsDisposed)
+                return;
+
+            int ancho = Math.Max(LogicalToDeviceUnits(220), pnlPedido.ClientSize.Width - LogicalToDeviceUnits(24));
+            var nuevoMax = new Size(ancho, 0);
+            if (flpAccionesPedido.MaximumSize != nuevoMax)
+                flpAccionesPedido.MaximumSize = nuevoMax;
+        }
+
+        private void DesuscribirTiempoReal()
+        {
+            if (!_suscritoTiempoReal || _app == null)
+                return;
+
+            _app.Realtime.RestauranteActualizado -= OnTiempoReal;
+            _app.Realtime.ReservacionesActualizadas -= OnTiempoReal;
+            _suscritoTiempoReal = false;
         }
 
         private async void FrmRestauranteHuespedes_Load(object? sender, EventArgs e)
         {
-            await CargarDatosAsync();
+            try
+            {
+                await CargarDatosAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudieron cargar los datos del restaurante: {ex.Message}");
+            }
         }
 
         private void FrmRestauranteHuespedes_FormClosed(object? sender, FormClosedEventArgs e)
         {
-            if (_app != null)
-            {
-                _app.Realtime.RestauranteActualizado -= OnTiempoReal;
-                _app.Realtime.ReservacionesActualizadas -= OnTiempoReal;
-            }
+            DesuscribirTiempoReal();
         }
 
         private void OnTiempoReal()
         {
-            if (IsHandleCreated && !IsDisposed)
-                BeginInvoke(async () => await CargarDatosAsync());
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            try
+            {
+                BeginInvoke(new Action(async () =>
+                {
+                    if (IsDisposed || !IsHandleCreated)
+                        return;
+
+                    try
+                    {
+                        await RefrescarDesdeTiempoRealAsync();
+                    }
+                    catch (Exception)
+                    {
+                        // Evitar cuadros modales disruptivos en sincronización de fondo.
+                    }
+                }));
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        private async Task RefrescarDesdeTiempoRealAsync()
+        {
+            if (_refrescoEnCurso)
+            {
+                _refrescoPendiente = true;
+                return;
+            }
+
+            _refrescoEnCurso = true;
+            try
+            {
+                do
+                {
+                    _refrescoPendiente = false;
+                    await CargarDatosAsync(mostrarErrores: false, desdeTiempoReal: true);
+                }
+                while (_refrescoPendiente && !IsDisposed);
+            }
+            finally
+            {
+                _refrescoEnCurso = false;
+            }
         }
 
         private async void cboCategoria_SelectedIndexChanged(object? sender, EventArgs e)
         {
-            await CargarMenuAsync();
+            if (_actualizandoFiltros)
+                return;
+
+            try
+            {
+                await CargarMenuAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudo cargar el menú de la categoría: {ex.Message}");
+            }
+        }
+
+        private void txtBuscarPlatillo_TextChanged(object? sender, EventArgs e)
+        {
+            RenderizarMenuCards();
+        }
+
+        private async void btnActualizarMenu_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await CargarDatosAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudo actualizar el restaurante: {ex.Message}");
+            }
+        }
+
+        private async void cboEstadiaActiva_SelectedIndexChanged(object? sender, EventArgs e)
+        {
+            if (_actualizandoEstadias || _pedidoEnEdicionId.HasValue || !EsCliente)
+                return;
+
+            try
+            {
+                await CargarComandasAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudieron actualizar sus pedidos: {ex.Message}");
+            }
         }
 
         private void rdoRoomService_CheckedChanged(object? sender, EventArgs e)
@@ -108,7 +330,9 @@ namespace Hotel.WindowsForms.Views
 
         private void dgvCarrito_CellDoubleClick(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex < 0 || e.RowIndex >= _carrito.Count) return;
+            if (e.RowIndex < 0 || e.RowIndex >= _carrito.Count)
+                return;
+
             var item = _carrito[e.RowIndex];
             if (item.Cantidad > 1)
                 _carrito[e.RowIndex] = (item.Platillo, item.Cantidad - 1);
@@ -119,214 +343,442 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnEnviarPedido_Click(object? sender, EventArgs e)
         {
-            await EnviarPedidoAsync();
+            try
+            {
+                await EnviarPedidoAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al enviar el pedido: {ex.Message}");
+            }
         }
 
-        private async void btnCocina_Click(object? sender, EventArgs e) => await AvanzarComandaAsync("EnCocina");
-        private async void btnCamino_Click(object? sender, EventArgs e) => await AvanzarComandaAsync("EnCamino");
-        private async void btnEntregado_Click(object? sender, EventArgs e) => await AvanzarComandaAsync("Entregado");
+        private async void btnFiltrarCmd_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await CargarComandasAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al filtrar comandas: {ex.Message}");
+            }
+        }
+
+        private async void btnLimpiarCmd_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                RestablecerFiltrosComandas();
+                await CargarComandasAsync(mostrarErrores: true);
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al limpiar los filtros de comandas: {ex.Message}");
+            }
+        }
+
+        private void dgvComandas_SelectionChanged(object? sender, EventArgs e)
+        {
+            if (_actualizandoComandas)
+                return;
+
+            ActualizarBotonesComanda();
+        }
+
+        private static void dgvComandas_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (sender is DataGridView grid &&
+                e.RowIndex >= 0 &&
+                e.ColumnIndex >= 0 &&
+                grid.Columns[e.ColumnIndex].DataPropertyName == "FechaHoraDeseada" &&
+                e.Value is DateTime dt)
+            {
+                if (dt == DateTime.MinValue)
+                {
+                    e.Value = "-";
+                }
+                else
+                {
+                    DateTime local = dt.Kind == DateTimeKind.Unspecified
+                        ? DateTime.SpecifyKind(dt, DateTimeKind.Utc).ToLocalTime()
+                        : dt.ToLocalTime();
+                    e.Value = local.ToString("dd/MM HH:mm");
+                }
+                e.FormattingApplied = true;
+            }
+        }
+
+        private async void btnCocina_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await AvanzarComandaAsync("EnCocina");
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cambiar el estado de la comanda: {ex.Message}");
+            }
+        }
+
+        private async void btnCamino_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await AvanzarComandaAsync("EnCamino");
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cambiar el estado de la comanda: {ex.Message}");
+            }
+        }
+
+        private async void btnEntregado_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await AvanzarComandaAsync("Entregado");
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cambiar el estado de la comanda: {ex.Message}");
+            }
+        }
 
         private void btnEditarCmd_Click(object? sender, EventArgs e)
         {
-            if (dgvComandas.CurrentRow?.DataBoundItem is not PedidoRestauranteModel ped)
-            {
-                MessageBox.Show("Seleccione un pedido de la lista de comandas.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-
-            if (ped.EstadoPedido != "Recibido")
-            {
-                MessageBox.Show(
-                    $"Solo se pueden modificar pedidos en estado 'Recibido'. Estado actual: '{ped.EstadoPedido}'.",
-                    "Edicion no permitida",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
-
-            _pedidoEnEdicionId = ped.Id;
-            _carrito.Clear();
-            foreach (var d in ped.Detalles)
-            {
-                var platillo = _platillosCache.TryGetValue(d.PlatilloId, out var cached)
-                    ? cached
-                    : new PlatilloModel
-                    {
-                        Id = d.PlatilloId,
-                        Nombre = d.PlatilloNombre ?? $"Platillo #{d.PlatilloId}",
-                        Precio = d.PrecioUnitario
-                    };
-                _carrito.Add((platillo, d.Cantidad));
-            }
-
-            cboEstadiaActiva.SelectedValue = ped.ReservacionId;
-            cboEstadiaActiva.Enabled = false;
-            rdoRoomService.Checked = ped.EsRoomService;
-            rdoMesa.Checked = !ped.EsRoomService;
-            txtMesa.Text = ped.NumeroMesa ?? string.Empty;
-            txtInstrucciones.Text = ped.InstruccionesEspeciales ?? string.Empty;
-
-            btnEnviarPedido.Text = $"Guardar pedido #{ped.Id}";
-            UiTheme.EstilizarBotonPrimario(btnEnviarPedido);
-            btnLimpiarCarrito.Text = "Cancelar ed.";
-            ActualizarTotalCarrito();
+            EditarComandaSeleccionada();
         }
 
         private async void btnCancelarCmd_Click(object? sender, EventArgs e)
         {
-            if (_restCtrl == null || dgvComandas.CurrentRow?.DataBoundItem is not PedidoRestauranteModel ped) return;
-            var res = await _restCtrl.CancelarPedidoAsync(ped.Id);
-            if (!res.Success) MessageBox.Show(res.Error, "No se puede cancelar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            else
+            try
             {
-                if (_pedidoEnEdicionId == ped.Id)
-                    SalirModoEdicion(limpiarCarrito: true);
-                await CargarComandasAsync();
+                await CancelarComandaSeleccionadaAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cancelar el pedido: {ex.Message}");
             }
         }
 
-        private async Task CargarDatosAsync()
+        private void RestablecerFiltrosComandas()
         {
-            if (_restCtrl == null || _resCtrl == null) return;
+            if (cboFiltroEstadoCmd.Items.Count > 0)
+                cboFiltroEstadoCmd.SelectedIndex = 0;
+
+            dtpCmdDesde.Checked = false;
+            dtpCmdHasta.Checked = false;
+
+            if (cboFiltroHabCmd.Items.Count > 0)
+                cboFiltroHabCmd.SelectedIndex = 0;
+        }
+
+        private void PoblarFiltroHabitaciones(List<HabitacionModel> habitaciones)
+        {
+            int habPrevia = cboFiltroHabCmd.SelectedValue is int idPrev ? idPrev : 0;
+            var opciones = new List<OpcionHabitacion> { new(0, "Todas las hab.") };
+            opciones.AddRange(habitaciones
+                .OrderBy(h => h.Numero, StringComparer.OrdinalIgnoreCase)
+                .Select(h => new OpcionHabitacion(
+                    h.Id,
+                    string.IsNullOrWhiteSpace(h.TipoHabitacionNombre)
+                        ? $"Hab. {h.Numero}"
+                        : $"Hab. {h.Numero} - {h.TipoHabitacionNombre}")));
+
+            _actualizandoFiltros = true;
+            try
+            {
+                cboFiltroHabCmd.DataSource = null;
+                cboFiltroHabCmd.DisplayMember = nameof(OpcionHabitacion.Texto);
+                cboFiltroHabCmd.ValueMember = nameof(OpcionHabitacion.Id);
+                cboFiltroHabCmd.DataSource = opciones;
+
+                if (habPrevia > 0 && opciones.Any(o => o.Id == habPrevia))
+                    cboFiltroHabCmd.SelectedValue = habPrevia;
+                else if (cboFiltroHabCmd.Items.Count > 0)
+                    cboFiltroHabCmd.SelectedIndex = 0;
+            }
+            finally
+            {
+                _actualizandoFiltros = false;
+            }
+        }
+
+        internal async Task CargarDatosAsync(bool mostrarErrores = true, bool desdeTiempoReal = false)
+        {
+            if (_restCtrl == null || _resCtrl == null)
+                return;
 
             var catsRes = await _restCtrl.ListarCategoriasAsync(soloActivas: true);
-            var cats = new List<CategoriaPlatilloModel> { new() { Id = 0, Nombre = "-- Todas --" } };
-            if (catsRes.Success && catsRes.Data != null) cats.AddRange(catsRes.Data);
-            cboCategoria.DataSource = cats;
-            cboCategoria.DisplayMember = "Nombre";
-            cboCategoria.ValueMember = "Id";
+            if (IsDisposed)
+                return;
 
-            int? clienteId = _app?.SesionActual?.Rol == "Cliente" ? _app.SesionActual.ClienteId : null;
-            var enCursoRes = await _resCtrl.BuscarAsync(estado: "EnCurso", clienteId: clienteId);
-            if (enCursoRes.Success && enCursoRes.Data != null)
+            if (catsRes.Success && catsRes.Data != null)
             {
-                var items = enCursoRes.Data.Select(r => new
+                int catPrevia = cboCategoria.SelectedValue is int idCat ? idCat : 0;
+                var cats = new List<CategoriaPlatilloModel> { new() { Id = 0, Nombre = "Todas las categorías" } };
+                cats.AddRange(catsRes.Data);
+
+                _actualizandoFiltros = true;
+                try
                 {
-                    r.Id,
-                    Texto = $"Hab {r.HabitacionNumero} - {r.ClienteNombreCompleto} ({r.Codigo})"
-                }).ToList();
-                cboEstadiaActiva.DataSource = items;
-                cboEstadiaActiva.DisplayMember = "Texto";
-                cboEstadiaActiva.ValueMember = "Id";
+                    cboCategoria.DataSource = null;
+                    cboCategoria.DisplayMember = nameof(CategoriaPlatilloModel.Nombre);
+                    cboCategoria.ValueMember = nameof(CategoriaPlatilloModel.Id);
+                    cboCategoria.DataSource = cats;
+
+                    if (cats.Any(c => c.Id == catPrevia))
+                        cboCategoria.SelectedValue = catPrevia;
+                    else if (cboCategoria.Items.Count > 0)
+                        cboCategoria.SelectedIndex = 0;
+                }
+                finally
+                {
+                    _actualizandoFiltros = false;
+                }
+            }
+            else if (mostrarErrores)
+            {
+                NotificarUsuario(
+                    ObtenerMensajeError(catsRes.Error, "No se pudieron cargar las categorías del menú."),
+                    "Menú del restaurante",
+                    MessageBoxIcon.Warning);
             }
 
-            await CargarMenuAsync();
-            await CargarComandasAsync();
+            if (!EsCliente && _habCtrl != null)
+            {
+                var habsRes = await _habCtrl.ListarHabitacionesAsync();
+                if (IsDisposed)
+                    return;
+
+                if (habsRes.Success && habsRes.Data != null)
+                {
+                    PoblarFiltroHabitaciones(habsRes.Data);
+                }
+                else if (mostrarErrores)
+                {
+                    NotificarUsuario(
+                        ObtenerMensajeError(habsRes.Error, "No se pudo cargar el listado de habitaciones para filtrar comandas."),
+                        "Filtro de habitaciones",
+                        MessageBoxIcon.Warning);
+                }
+            }
+
+            int? clienteId = EsCliente ? _app?.SesionActual?.ClienteId : null;
+            var enCursoRes = await _resCtrl.BuscarAsync(estado: "EnCurso", clienteId: clienteId);
+            if (IsDisposed)
+                return;
+
+            if (enCursoRes.Success && enCursoRes.Data != null)
+            {
+                int? estadiaPrevia = cboEstadiaActiva.SelectedValue is int idEst ? idEst : null;
+                var items = enCursoRes.Data.Select(r => new OpcionEstadia(
+                    r.Id,
+                    $"Hab. {r.HabitacionNumero} - {r.ClienteNombreCompleto} ({r.Codigo})")).ToList();
+
+                _actualizandoEstadias = true;
+                try
+                {
+                    cboEstadiaActiva.DataSource = null;
+                    cboEstadiaActiva.DisplayMember = nameof(OpcionEstadia.Texto);
+                    cboEstadiaActiva.ValueMember = nameof(OpcionEstadia.Id);
+                    cboEstadiaActiva.DataSource = items;
+
+                    if (estadiaPrevia.HasValue && items.Any(x => x.Id == estadiaPrevia.Value))
+                        cboEstadiaActiva.SelectedValue = estadiaPrevia.Value;
+                }
+                finally
+                {
+                    _actualizandoEstadias = false;
+                }
+            }
+            else if (mostrarErrores)
+            {
+                NotificarUsuario(
+                    ObtenerMensajeError(enCursoRes.Error, "No se pudieron cargar las estadías activas."),
+                    "Estadías activas",
+                    MessageBoxIcon.Warning);
+            }
+
+            await CargarMenuAsync(mostrarErrores);
+            await CargarComandasAsync(mostrarErrores, desdeTiempoReal);
         }
 
-        private async Task CargarMenuAsync()
+        internal async Task CargarMenuAsync(bool mostrarErrores = true)
         {
-            if (_restCtrl == null) return;
+            if (_restCtrl == null)
+                return;
+
+            int version = ++_versionMenu;
             int? catId = cboCategoria.SelectedValue is int id && id > 0 ? id : null;
             var res = await _restCtrl.ListarPlatillosAsync(catId, soloDisponibles: true);
-            if (!res.Success || res.Data == null) return;
+            if (IsDisposed || version != _versionMenu)
+                return;
 
-            flpMenu.SuspendLayout();
-            flpMenu.Controls.Clear();
+            if (!res.Success || res.Data == null)
+            {
+                if (mostrarErrores)
+                {
+                    NotificarUsuario(
+                        ObtenerMensajeError(res.Error, "No se pudo cargar el menú de platillos."),
+                        "Menú del restaurante",
+                        MessageBoxIcon.Warning);
+                }
+                return;
+            }
+
+            _platillosCategoriaActual.Clear();
             foreach (var p in res.Data)
             {
                 _platillosCache[p.Id] = p;
-                Image fotoActual = ImagenPlatilloHelper.ObtenerImagenPorCategoria(p.CategoriaNombre);
-
-                var card = new Panel
-                {
-                    Width = 254,
-                    Height = 252,
-                    BackColor = Color.White,
-                    Margin = new Padding(6)
-                };
-                UiTheme.EstilizarPanelTarjeta(card);
-
-                var pnlFoto = new Panel
-                {
-                    Location = new Point(1, 1),
-                    Size = new Size(252, 110),
-                    BackColor = UiTheme.SuperficieLino
-                };
-                UiTheme.HabilitarDoubleBuffer(pnlFoto);
-                pnlFoto.Paint += (_, pe) =>
-                {
-                    var g = pe.Graphics;
-                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-
-                    var rect = new Rectangle(0, 0, pnlFoto.Width, pnlFoto.Height);
-                    UiTheme.DibujarImagenCover(g, fotoActual, rect, radioSuperior: 9f);
-
-                    string tagTiempo = $"{p.TiempoPreparacionMinutos} min";
-                    using var fTag = new Font("Segoe UI", 7.75f, FontStyle.Bold);
-                    var sz = TextRenderer.MeasureText(tagTiempo, fTag);
-                    var tRect = new RectangleF(pnlFoto.Width - sz.Width - 20, 8, sz.Width + 12, 20);
-                    using var tPath = UiTheme.CrearRutaRedondeada(tRect, 10f);
-                    using var tBg = new SolidBrush(Color.FromArgb(185, 22, 37, 32));
-                    g.FillPath(tBg, tPath);
-                    TextRenderer.DrawText(g, tagTiempo, fTag, Rectangle.Round(tRect), Color.White,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                };
-
-                if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
-                {
-                    _ = Task.Run(async () =>
-                    {
-                        var imgRemota = await ImagenPlatilloHelper.CargarImagenRemotaOCategoriaAsync(p.ImagenUrl, p.CategoriaNombre);
-                        fotoActual = imgRemota;
-                        if (!pnlFoto.IsDisposed && pnlFoto.IsHandleCreated)
-                            pnlFoto.BeginInvoke(() => pnlFoto.Invalidate());
-                    });
-                }
-
-                var lblNombre = new Label
-                {
-                    Text = p.Nombre,
-                    Font = new Font("Georgia", 10.25f),
-                    ForeColor = UiTheme.TextoOscuro,
-                    Location = new Point(12, 118),
-                    Size = new Size(228, 22),
-                    AutoEllipsis = true
-                };
-                var lblCat = new Label
-                {
-                    Text = p.CategoriaNombre ?? "Cocina",
-                    ForeColor = UiTheme.DoradoHotel,
-                    Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                    Location = new Point(12, 141),
-                    Size = new Size(228, 17),
-                    AutoEllipsis = true
-                };
-                var lblDesc = new Label
-                {
-                    Text = p.Descripcion ?? string.Empty,
-                    ForeColor = UiTheme.TextoSuave,
-                    Font = new Font("Segoe UI", 8.25f),
-                    Location = new Point(12, 160),
-                    Size = new Size(228, 36),
-                    AutoEllipsis = true
-                };
-                var lblPrecio = new Label
-                {
-                    Text = $"${p.Precio:N2}",
-                    ForeColor = UiTheme.TextoOscuro,
-                    Font = new Font("Georgia", 11f),
-                    Location = new Point(12, 208),
-                    Size = new Size(88, 26)
-                };
-                var btnAgregar = new Button
-                {
-                    Text = "+ Agregar",
-                    Location = new Point(108, 204),
-                    Size = new Size(132, 34)
-                };
-                UiTheme.EstilizarBotonSecundario(btnAgregar);
-                btnAgregar.Click += (_, _) => AgregarAlCarrito(p);
-
-                card.Controls.AddRange([btnAgregar, lblPrecio, lblDesc, lblCat, lblNombre, pnlFoto]);
-                flpMenu.Controls.Add(card);
+                _platillosCategoriaActual.Add(p);
             }
-            flpMenu.ResumeLayout();
+
+            RenderizarMenuCards();
         }
 
-        private void AgregarAlCarrito(PlatilloModel p)
+        private void RenderizarMenuCards()
         {
+            if (IsDisposed || flpMenu.IsDisposed)
+                return;
+
+            string filtroTexto = txtBuscarPlatillo.Text.Trim();
+            IEnumerable<PlatilloModel> visibles = string.IsNullOrWhiteSpace(filtroTexto)
+                ? _platillosCategoriaActual
+                : _platillosCategoriaActual.Where(p =>
+                    (p.Nombre?.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                    (p.Descripcion?.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ?? false));
+
+            UiTheme.LimpiarControlesConDispose(flpMenu);
+            flpMenu.SuspendLayout();
+            try
+            {
+                foreach (var p in visibles)
+                {
+                    Image fotoActual = ImagenPlatilloHelper.ObtenerImagenPorCategoria(p.CategoriaNombre);
+
+                    var card = new Panel
+                    {
+                        Width = 246,
+                        Height = 250,
+                        BackColor = Color.White,
+                        Margin = new Padding(6)
+                    };
+                    UiTheme.EstilizarPanelTarjeta(card);
+
+                    var pnlFoto = new Panel
+                    {
+                        Location = new Point(1, 1),
+                        Size = new Size(244, 108),
+                        BackColor = UiTheme.SuperficieLino
+                    };
+                    UiTheme.HabilitarDoubleBuffer(pnlFoto);
+                    pnlFoto.Paint += (_, pe) =>
+                    {
+                        if (IsDisposed || pnlFoto.IsDisposed)
+                            return;
+
+                        var g = pe.Graphics;
+                        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                        var rect = new Rectangle(0, 0, pnlFoto.Width, pnlFoto.Height);
+                        UiTheme.DibujarImagenCover(g, fotoActual, rect, radioSuperior: 9f);
+
+                        string tagTiempo = $"{p.TiempoPreparacionMinutos} min";
+                        var sz = TextRenderer.MeasureText(tagTiempo, _fontCardTag);
+                        var tRect = new RectangleF(pnlFoto.Width - sz.Width - 20, 8, sz.Width + 12, 20);
+                        using var tPath = UiTheme.CrearRutaRedondeada(tRect, 10f);
+                        using var tBg = new SolidBrush(Color.FromArgb(185, 22, 37, 32));
+                        g.FillPath(tBg, tPath);
+                        TextRenderer.DrawText(g, tagTiempo, _fontCardTag, Rectangle.Round(tRect), Color.White,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                    };
+
+                    if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
+                    {
+                        _ = Task.Run(async () =>
+                        {
+                            try
+                            {
+                                var imgRemota = await ImagenPlatilloHelper.CargarImagenRemotaOCategoriaAsync(p.ImagenUrl, p.CategoriaNombre);
+                                if (!IsDisposed && !pnlFoto.IsDisposed && pnlFoto.IsHandleCreated)
+                                {
+                                    pnlFoto.BeginInvoke(() =>
+                                    {
+                                        if (!IsDisposed && !pnlFoto.IsDisposed)
+                                        {
+                                            fotoActual = imgRemota;
+                                            pnlFoto.Invalidate();
+                                        }
+                                    });
+                                }
+                            }
+                            catch (Exception)
+                            {
+                                // Mantener fotografía de respaldo por categoría
+                            }
+                        });
+                    }
+
+                    var lblNombre = new Label
+                    {
+                        Text = p.Nombre,
+                        Font = _fontCardNombre,
+                        ForeColor = UiTheme.TextoOscuro,
+                        Location = new Point(12, 116),
+                        Size = new Size(220, 22),
+                        AutoEllipsis = true
+                    };
+                    var lblCat = new Label
+                    {
+                        Text = p.CategoriaNombre ?? "Cocina",
+                        ForeColor = UiTheme.DoradoHotel,
+                        Font = _fontCardCategoria,
+                        Location = new Point(12, 139),
+                        Size = new Size(220, 17),
+                        AutoEllipsis = true
+                    };
+                    var lblDesc = new Label
+                    {
+                        Text = p.Descripcion ?? string.Empty,
+                        ForeColor = UiTheme.TextoSuave,
+                        Font = _fontCardDesc,
+                        Location = new Point(12, 158),
+                        Size = new Size(220, 36),
+                        AutoEllipsis = true
+                    };
+                    var lblPrecio = new Label
+                    {
+                        Text = $"${p.Precio:N2}",
+                        ForeColor = UiTheme.TextoOscuro,
+                        Font = _fontCardPrecio,
+                        Location = new Point(12, 206),
+                        Size = new Size(88, 26)
+                    };
+                    var btnAgregar = new Button
+                    {
+                        Text = "+ Agregar",
+                        Location = new Point(106, 202),
+                        Size = new Size(126, 34)
+                    };
+                    UiTheme.EstilizarBotonSecundario(btnAgregar);
+                    btnAgregar.Click += (_, _) => AgregarAlCarrito(p);
+
+                    card.Controls.AddRange([btnAgregar, lblPrecio, lblDesc, lblCat, lblNombre, pnlFoto]);
+                    flpMenu.Controls.Add(card);
+                }
+            }
+            finally
+            {
+                flpMenu.ResumeLayout(true);
+            }
+        }
+
+        internal void AgregarAlCarrito(PlatilloModel p)
+        {
+            ArgumentNullException.ThrowIfNull(p);
             int idx = _carrito.FindIndex(x => x.Platillo.Id == p.Id);
             if (idx >= 0) _carrito[idx] = (p, _carrito[idx].Cantidad + 1);
             else _carrito.Add((p, 1));
@@ -348,12 +800,86 @@ namespace Hotel.WindowsForms.Views
             lblTotalPedido.Text = $"Subtotal: {sub:C2} | Recargo: {recargo:C2} | Total: {(sub + recargo):C2}";
         }
 
-        private async Task EnviarPedidoAsync()
+        internal void EditarComandaSeleccionada()
         {
-            if (_restCtrl == null) return;
+            var ped = ObtenerComandaSeleccionada();
+            if (ped == null)
+            {
+                NotificarUsuario("Seleccione un pedido de la lista de comandas.", "Aviso", MessageBoxIcon.Information);
+                return;
+            }
+
+            if (!string.Equals(ped.EstadoPedido, "Recibido", StringComparison.OrdinalIgnoreCase))
+            {
+                NotificarUsuario(
+                    $"Solo se pueden modificar pedidos en estado 'Recibido'. Estado actual: '{ped.EstadoPedido}'.",
+                    "Edición no permitida",
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            _pedidoEnEdicionId = ped.Id;
+            _carrito.Clear();
+            foreach (var d in ped.Detalles ?? new List<DetallePedidoModel>())
+            {
+                var platillo = _platillosCache.TryGetValue(d.PlatilloId, out var cached)
+                    ? cached
+                    : new PlatilloModel
+                    {
+                        Id = d.PlatilloId,
+                        Nombre = d.PlatilloNombre ?? $"Platillo #{d.PlatilloId}",
+                        Precio = d.PrecioUnitario
+                    };
+                _carrito.Add((platillo, d.Cantidad));
+            }
+
+            _actualizandoEstadias = true;
+            try
+            {
+                if (cboEstadiaActiva.DataSource is IEnumerable<OpcionEstadia> estadias &&
+                    estadias.Any(x => x.Id == ped.ReservacionId))
+                {
+                    cboEstadiaActiva.SelectedValue = ped.ReservacionId;
+                }
+                cboEstadiaActiva.Enabled = false;
+            }
+            finally
+            {
+                _actualizandoEstadias = false;
+            }
+
+            rdoRoomService.Checked = ped.EsRoomService;
+            rdoMesa.Checked = !ped.EsRoomService;
+            txtMesa.Text = ped.NumeroMesa ?? string.Empty;
+            txtInstrucciones.Text = ped.InstruccionesEspeciales ?? string.Empty;
+
+            DateTime fechaLocal = ped.FechaHoraDeseada == default
+                ? DateTime.Now.AddMinutes(20)
+                : ped.FechaHoraDeseada.Kind == DateTimeKind.Unspecified
+                    ? DateTime.SpecifyKind(ped.FechaHoraDeseada, DateTimeKind.Utc).ToLocalTime()
+                    : ped.FechaHoraDeseada.ToLocalTime();
+            dtpFechaHoraDeseada.Value = ClampFechaPicker(fechaLocal, dtpFechaHoraDeseada);
+
+            btnEnviarPedido.Text = $"Guardar pedido #{ped.Id}";
+            UiTheme.EstilizarBotonPrimario(btnEnviarPedido);
+            btnLimpiarCarrito.Text = "Cancelar ed.";
+            ActualizarTotalCarrito();
+        }
+
+        internal async Task EnviarPedidoAsync()
+        {
+            if (_operacionEnCurso || _restCtrl == null)
+                return;
+
             if (_carrito.Count == 0)
             {
-                MessageBox.Show("Agregue al menos un platillo.", "Validacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                NotificarUsuario("Agregue al menos un platillo al carrito.", "Validación", MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (rdoMesa.Checked && string.IsNullOrWhiteSpace(txtMesa.Text))
+            {
+                NotificarUsuario("Debe indicar el número de mesa para pedidos en salón.", "Validación", MessageBoxIcon.Warning);
                 return;
             }
 
@@ -361,57 +887,91 @@ namespace Hotel.WindowsForms.Views
                 .Select(x => new CrearPedidoItemModel { PlatilloId = x.Platillo.Id, Cantidad = x.Cantidad })
                 .ToList();
 
-            if (_pedidoEnEdicionId.HasValue)
+            bool esRoomService = rdoRoomService.Checked;
+            string? numeroMesa = rdoMesa.Checked ? txtMesa.Text.Trim() : null;
+            string? instrucciones = string.IsNullOrWhiteSpace(txtInstrucciones.Text) ? null : txtInstrucciones.Text.Trim();
+            DateTime fechaDeseadaUtc = dtpFechaHoraDeseada.Value.ToUniversalTime();
+            int? pedidoEnEdicion = _pedidoEnEdicionId;
+
+            if (pedidoEnEdicion.HasValue)
             {
-                int pedidoId = _pedidoEnEdicionId.Value;
+                int pedidoId = pedidoEnEdicion.Value;
                 var modReq = new ModificarPedidoRequestModel
                 {
-                    FechaHoraDeseada = DateTime.UtcNow,
-                    EsRoomService = rdoRoomService.Checked,
-                    NumeroMesa = rdoMesa.Checked ? txtMesa.Text.Trim() : null,
-                    InstruccionesEspeciales = txtInstrucciones.Text.Trim(),
+                    FechaHoraDeseada = fechaDeseadaUtc,
+                    EsRoomService = esRoomService,
+                    NumeroMesa = numeroMesa,
+                    InstruccionesEspeciales = instrucciones,
                     Items = itemsReq
                 };
 
-                var modRes = await _restCtrl.ModificarPedidoAsync(pedidoId, modReq);
-                if (!modRes.Success)
+                EstablecerOperacionEnCurso(true);
+                try
                 {
-                    MessageBox.Show(modRes.Error, "No se pudo modificar el pedido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
+                    var modRes = await _restCtrl.ModificarPedidoAsync(pedidoId, modReq);
+                    if (IsDisposed)
+                        return;
 
-                SalirModoEdicion(limpiarCarrito: true);
-                MessageBox.Show($"Pedido #{pedidoId} actualizado correctamente.", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                await CargarComandasAsync();
+                    if (!modRes.Success)
+                    {
+                        NotificarUsuario(
+                            ObtenerMensajeError(modRes.Error, "No se pudo modificar el pedido."),
+                            "No se pudo modificar el pedido",
+                            MessageBoxIcon.Warning);
+                        return;
+                    }
+
+                    SalirModoEdicion(limpiarCarrito: true);
+                    NotificarUsuario($"Pedido #{pedidoId} actualizado correctamente.", "Éxito", MessageBoxIcon.Information);
+                    await CargarComandasAsync(mostrarErrores: true);
+                }
+                finally
+                {
+                    EstablecerOperacionEnCurso(false);
+                }
                 return;
             }
 
-            if (cboEstadiaActiva.SelectedValue is not int reservaId)
+            if (cboEstadiaActiva.SelectedValue is not int reservaId || reservaId <= 0)
             {
-                MessageBox.Show("No hay ninguna habitacion con estadia 'EnCurso' seleccionada.", "Validacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                NotificarUsuario("No hay ninguna habitación con estadía 'EnCurso' seleccionada.", "Validación", MessageBoxIcon.Warning);
                 return;
             }
 
             var req = new CrearPedidoRequestModel
             {
                 ReservacionId = reservaId,
-                FechaHoraDeseada = DateTime.UtcNow,
-                EsRoomService = rdoRoomService.Checked,
-                NumeroMesa = rdoMesa.Checked ? txtMesa.Text.Trim() : null,
-                InstruccionesEspeciales = txtInstrucciones.Text.Trim(),
+                FechaHoraDeseada = fechaDeseadaUtc,
+                EsRoomService = esRoomService,
+                NumeroMesa = numeroMesa,
+                InstruccionesEspeciales = instrucciones,
                 Items = itemsReq
             };
 
-            var res = await _restCtrl.CrearPedidoAsync(req);
-            if (!res.Success)
+            EstablecerOperacionEnCurso(true);
+            try
             {
-                MessageBox.Show(res.Error, "No se pudo cargar el pedido", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+                var res = await _restCtrl.CrearPedidoAsync(req);
+                if (IsDisposed)
+                    return;
 
-            SalirModoEdicion(limpiarCarrito: true);
-            MessageBox.Show("Pedido enviado a cocina y cargado al folio de la habitacion.", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            await CargarComandasAsync();
+                if (!res.Success)
+                {
+                    NotificarUsuario(
+                        ObtenerMensajeError(res.Error, "No se pudo registrar el pedido."),
+                        "No se pudo cargar el pedido",
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                SalirModoEdicion(limpiarCarrito: true);
+                NotificarUsuario("Pedido enviado a cocina y cargado al folio de la habitación.", "Éxito", MessageBoxIcon.Information);
+                await CargarComandasAsync(mostrarErrores: true);
+            }
+            finally
+            {
+                EstablecerOperacionEnCurso(false);
+            }
         }
 
         private void SalirModoEdicion(bool limpiarCarrito)
@@ -426,29 +986,323 @@ namespace Hotel.WindowsForms.Views
                 _carrito.Clear();
                 txtInstrucciones.Clear();
                 txtMesa.Clear();
+                dtpFechaHoraDeseada.Value = ClampFechaPicker(DateTime.Now.AddMinutes(20), dtpFechaHoraDeseada);
             }
             ActualizarTotalCarrito();
         }
 
-        private async Task CargarComandasAsync()
+        internal async Task CargarComandasAsync(bool mostrarErrores = true, bool desdeTiempoReal = false)
         {
-            if (_restCtrl == null) return;
-            int? resId = _app?.SesionActual?.Rol == "Cliente" && cboEstadiaActiva.SelectedValue is int id ? id : null;
-            if (_app?.SesionActual?.Rol == "Cliente" && resId == null)
+            if (_restCtrl == null)
+                return;
+
+            DateOnly? desde = dtpCmdDesde.Checked ? DateOnly.FromDateTime(dtpCmdDesde.Value) : null;
+            DateOnly? hasta = dtpCmdHasta.Checked ? DateOnly.FromDateTime(dtpCmdHasta.Value) : null;
+
+            if (desde.HasValue && hasta.HasValue && hasta.Value < desde.Value)
             {
-                dgvComandas.DataSource = new List<PedidoRestauranteModel>();
+                if (mostrarErrores)
+                {
+                    NotificarUsuario(
+                        "La fecha final ('Hasta') no puede ser anterior a la fecha inicial ('Desde').",
+                        "Rango de fechas inválido",
+                        MessageBoxIcon.Warning);
+                }
                 return;
             }
-            var res = await _restCtrl.ListarPedidosAsync(reservacionId: resId);
-            if (res.Success) dgvComandas.DataSource = res.Data;
+
+            string? estado = cboFiltroEstadoCmd.SelectedItem is string est &&
+                             !string.Equals(est, "Todos", StringComparison.OrdinalIgnoreCase)
+                ? est
+                : null;
+
+            int? clienteId = null;
+            int? reservacionId = null;
+            int? habitacionId = null;
+
+            if (EsCliente)
+            {
+                clienteId = _app?.SesionActual?.ClienteId;
+                if (!clienteId.HasValue)
+                {
+                    EnlazarComandas(new List<PedidoRestauranteModel>());
+                    return;
+                }
+
+                if (cboEstadiaActiva.SelectedValue is int resId && resId > 0)
+                    reservacionId = resId;
+            }
+            else
+            {
+                if (cboFiltroHabCmd.SelectedValue is int habId && habId > 0)
+                    habitacionId = habId;
+            }
+
+            int version = ++_versionComandas;
+            var res = await _restCtrl.ListarPedidosAsync(
+                reservacionId: reservacionId,
+                estado: estado,
+                clienteId: clienteId,
+                habitacionId: habitacionId,
+                desde: desde,
+                hasta: hasta);
+
+            if (IsDisposed || version != _versionComandas)
+                return;
+
+            if (res.Success && res.Data != null)
+            {
+                EnlazarComandas(res.Data);
+            }
+            else if (mostrarErrores && !desdeTiempoReal)
+            {
+                NotificarUsuario(
+                    ObtenerMensajeError(res.Error, "No se pudieron cargar las comandas."),
+                    "Comandas",
+                    MessageBoxIcon.Warning);
+            }
         }
 
-        private async Task AvanzarComandaAsync(string nuevoEstado)
+        private void EnlazarComandas(List<PedidoRestauranteModel> pedidos)
         {
-            if (_restCtrl == null || dgvComandas.CurrentRow?.DataBoundItem is not PedidoRestauranteModel ped) return;
-            var res = await _restCtrl.CambiarEstadoPedidoAsync(ped.Id, nuevoEstado);
-            if (!res.Success) MessageBox.Show(res.Error, "Transicion invalida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            else await CargarComandasAsync();
+            int? pedidoPrevioId = ObtenerComandaSeleccionada()?.Id;
+
+            _actualizandoComandas = true;
+            try
+            {
+                dgvComandas.DataSource = pedidos.ToList();
+
+                if (dgvComandas.Rows.Count > 0)
+                {
+                    DataGridViewRow filaSeleccion = pedidoPrevioId.HasValue
+                        ? dgvComandas.Rows
+                            .Cast<DataGridViewRow>()
+                            .FirstOrDefault(r => r.DataBoundItem is PedidoRestauranteModel p && p.Id == pedidoPrevioId.Value)
+                            ?? dgvComandas.Rows[0]
+                        : dgvComandas.Rows[0];
+
+                    filaSeleccion.Selected = true;
+                    dgvComandas.CurrentCell = filaSeleccion.Cells[0];
+                }
+            }
+            finally
+            {
+                _actualizandoComandas = false;
+            }
+
+            ActualizarBotonesComanda();
+        }
+
+        internal async Task AvanzarComandaAsync(string nuevoEstado)
+        {
+            if (_operacionEnCurso || _restCtrl == null)
+                return;
+
+            var ped = ObtenerComandaSeleccionada();
+            if (ped == null)
+            {
+                NotificarUsuario("Seleccione un pedido de la lista de comandas.", "Aviso", MessageBoxIcon.Information);
+                return;
+            }
+
+            if (string.Equals(nuevoEstado, "EnCamino", StringComparison.OrdinalIgnoreCase) && !ped.EsRoomService)
+            {
+                NotificarUsuario(
+                    "El estado 'En camino' solo aplica a pedidos de Room Service. Para pedidos en mesa avance directamente a 'Entregado'.",
+                    "Transición inválida",
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (string.Equals(nuevoEstado, "Entregado", StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(ped.EstadoPedido, "EnCocina", StringComparison.OrdinalIgnoreCase) &&
+                ped.EsRoomService)
+            {
+                NotificarUsuario(
+                    "Los pedidos de Room Service deben pasar por 'En camino' antes de marcarse como 'Entregado'.",
+                    "Transición inválida",
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            int pedidoId = ped.Id;
+            EstablecerOperacionEnCurso(true);
+            try
+            {
+                var res = await _restCtrl.CambiarEstadoPedidoAsync(pedidoId, nuevoEstado);
+                if (IsDisposed)
+                    return;
+
+                if (!res.Success)
+                {
+                    NotificarUsuario(
+                        ObtenerMensajeError(res.Error, "No se pudo cambiar el estado del pedido."),
+                        "Transición inválida",
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                await CargarComandasAsync(mostrarErrores: true);
+            }
+            finally
+            {
+                EstablecerOperacionEnCurso(false);
+            }
+        }
+
+        internal async Task CancelarComandaSeleccionadaAsync()
+        {
+            if (_operacionEnCurso || _restCtrl == null)
+                return;
+
+            var ped = ObtenerComandaSeleccionada();
+            if (ped == null)
+            {
+                NotificarUsuario("Seleccione un pedido de la lista de comandas.", "Aviso", MessageBoxIcon.Information);
+                return;
+            }
+
+            int pedidoId = ped.Id;
+            if (ConfirmarUsuario("¿Desea cancelar este pedido de restaurante?", "Confirmar cancelación") != DialogResult.Yes)
+                return;
+
+            EstablecerOperacionEnCurso(true);
+            try
+            {
+                var res = await _restCtrl.CancelarPedidoAsync(pedidoId);
+                if (IsDisposed)
+                    return;
+
+                if (!res.Success)
+                {
+                    NotificarUsuario(
+                        ObtenerMensajeError(res.Error, "No se pudo cancelar el pedido."),
+                        "No se puede cancelar",
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (_pedidoEnEdicionId == pedidoId)
+                    SalirModoEdicion(limpiarCarrito: true);
+
+                await CargarComandasAsync(mostrarErrores: true);
+            }
+            finally
+            {
+                EstablecerOperacionEnCurso(false);
+            }
+        }
+
+        private PedidoRestauranteModel? ObtenerComandaSeleccionada()
+        {
+            if (dgvComandas.CurrentRow?.DataBoundItem is PedidoRestauranteModel actual)
+                return actual;
+
+            if (dgvComandas.SelectedRows.Count > 0 &&
+                dgvComandas.SelectedRows[0].DataBoundItem is PedidoRestauranteModel sel)
+                return sel;
+
+            return null;
+        }
+
+        private void ActualizarBotonesComanda()
+        {
+            if (IsDisposed)
+                return;
+
+            if (_operacionEnCurso)
+            {
+                btnCocina.Enabled = false;
+                btnCamino.Enabled = false;
+                btnEntregado.Enabled = false;
+                btnEditarCmd.Enabled = false;
+                btnCancelarCmd.Enabled = false;
+                return;
+            }
+
+            var ped = ObtenerComandaSeleccionada();
+            if (ped == null)
+            {
+                btnCocina.Enabled = false;
+                btnCamino.Enabled = false;
+                btnEntregado.Enabled = false;
+                btnEditarCmd.Enabled = false;
+                btnCancelarCmd.Enabled = false;
+                return;
+            }
+
+            bool esRecibido = string.Equals(ped.EstadoPedido, "Recibido", StringComparison.OrdinalIgnoreCase);
+            bool esEnCocina = string.Equals(ped.EstadoPedido, "EnCocina", StringComparison.OrdinalIgnoreCase);
+            bool esEnCamino = string.Equals(ped.EstadoPedido, "EnCamino", StringComparison.OrdinalIgnoreCase);
+
+            btnCocina.Enabled = esRecibido;
+            btnCamino.Enabled = esEnCocina && ped.EsRoomService;
+            btnEntregado.Enabled = esEnCamino || (esEnCocina && !ped.EsRoomService);
+            btnEditarCmd.Enabled = esRecibido;
+            btnCancelarCmd.Enabled = esRecibido;
+        }
+
+        private void EstablecerOperacionEnCurso(bool enCurso)
+        {
+            _operacionEnCurso = enCurso;
+            if (IsDisposed)
+                return;
+
+            bool habilitado = !enCurso;
+            btnEnviarPedido.Enabled = habilitado;
+            btnLimpiarCarrito.Enabled = habilitado;
+            btnFiltrarCmd.Enabled = habilitado;
+            btnLimpiarCmd.Enabled = habilitado;
+            ActualizarBotonesComanda();
+        }
+
+        private static DateTime ClampFechaPicker(DateTime valor, DateTimePicker picker)
+        {
+            if (valor < picker.MinDate) return picker.MinDate;
+            if (valor > picker.MaxDate) return picker.MaxDate;
+            return valor;
+        }
+
+        private static string ObtenerMensajeError(string? error, string respaldo) =>
+            string.IsNullOrWhiteSpace(error) ? respaldo : error;
+
+        private void MostrarErrorSiActivo(string mensaje, string titulo = "Restaurante")
+        {
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            NotificarUsuario(mensaje, titulo, MessageBoxIcon.Warning);
+        }
+
+        private void NotificarUsuario(string mensaje, string titulo, MessageBoxIcon icono)
+        {
+            if (NotificarUsuarioOverride != null)
+            {
+                NotificarUsuarioOverride(mensaje, titulo, icono);
+                return;
+            }
+
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, icono);
+        }
+
+        private DialogResult ConfirmarUsuario(string mensaje, string titulo)
+        {
+            if (ConfirmarUsuarioOverride != null)
+                return ConfirmarUsuarioOverride(mensaje, titulo);
+
+            if (IsDisposed || !IsHandleCreated)
+                return DialogResult.No;
+
+            return MessageBox.Show(
+                this,
+                mensaje,
+                titulo,
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2);
         }
     }
 }

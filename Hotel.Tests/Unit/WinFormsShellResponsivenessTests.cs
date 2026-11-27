@@ -1985,6 +1985,677 @@ namespace Hotel.Tests.Unit
             });
         }
 
+        [Fact]
+        public void Task5_RestauranteYPlatillos_RedimensionanYCumprenContratosUi()
+        {
+            EjecutarEnSta(() =>
+            {
+                var tamanos = new[]
+                {
+                    new Size(760, 520),
+                    new Size(1100, 700),
+                    new Size(1600, 960)
+                };
+
+                var appStaff = new HotelAppContext("http://localhost:5295");
+                appStaff.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Administrador Prueba",
+                    Rol = "Administrador",
+                    Token = "token-staff"
+                });
+
+                // 1. FrmPlatillos: 2-tab TabControl ("Platillos" y "Categorías"), controles completos, clamping y resize seguro
+                using (var frmPlatillos = new FrmPlatillos(appStaff))
+                {
+                    frmPlatillos.CreateControl();
+                    _ = frmPlatillos.Handle;
+
+                    var tabCatalogo = EncontrarControl<TabControl>(frmPlatillos, "tabCatalogo");
+                    Assert.Equal(2, tabCatalogo.TabPages.Count);
+                    Assert.Equal("Platillos", tabCatalogo.TabPages[0].Text);
+                    Assert.Equal("Categorías", tabCatalogo.TabPages[1].Text);
+
+                    var splitPlatillos = EncontrarControl<SplitContainer>(frmPlatillos, "splitPlatillos");
+                    var splitCategorias = EncontrarControl<SplitContainer>(frmPlatillos, "splitCategorias");
+                    var dgvPlatillos = EncontrarControl<DataGridView>(frmPlatillos, "dgvPlatillos");
+                    var dgvCategorias = EncontrarControl<DataGridView>(frmPlatillos, "dgvCategorias");
+                    var chkActivo = EncontrarControl<CheckBox>(frmPlatillos, "chkActivo");
+                    var txtImagenUrl = EncontrarControl<TextBox>(frmPlatillos, "txtImagenUrl");
+                    var numPrecio = EncontrarControl<NumericUpDown>(frmPlatillos, "numPrecio");
+                    var numTiempo = EncontrarControl<NumericUpDown>(frmPlatillos, "numTiempo");
+                    var txtCatNombre = EncontrarControl<TextBox>(frmPlatillos, "txtCatNombre");
+                    var txtCatDesc = EncontrarControl<TextBox>(frmPlatillos, "txtCatDesc");
+                    var chkCatActivo = EncontrarControl<CheckBox>(frmPlatillos, "chkCatActivo");
+                    var btnNuevaCategoria = EncontrarControl<Button>(frmPlatillos, "btnNuevaCategoria");
+                    var btnGuardarCategoria = EncontrarControl<Button>(frmPlatillos, "btnGuardarCategoria");
+                    var btnDesactivarCategoria = EncontrarControl<Button>(frmPlatillos, "btnDesactivarCategoria");
+                    var pnlFormPlatillo = EncontrarControl<Panel>(frmPlatillos, "pnlFormPlatillo");
+                    var pnlFormCategoria = EncontrarControl<Panel>(frmPlatillos, "pnlFormCategoria");
+
+                    Assert.NotNull(chkActivo);
+                    Assert.NotNull(txtImagenUrl);
+                    Assert.NotNull(dgvCategorias);
+                    Assert.NotNull(txtCatNombre);
+                    Assert.NotNull(txtCatDesc);
+                    Assert.NotNull(chkCatActivo);
+                    Assert.NotNull(btnNuevaCategoria);
+                    Assert.NotNull(btnGuardarCategoria);
+                    Assert.NotNull(btnDesactivarCategoria);
+                    Assert.True(pnlFormPlatillo.AutoScroll);
+                    Assert.True(pnlFormCategoria.AutoScroll);
+                    Assert.Contains(dgvPlatillos.Columns.Cast<DataGridViewColumn>(), c => c.DataPropertyName == "Activo");
+                    Assert.Contains(dgvCategorias.Columns.Cast<DataGridViewColumn>(), c => c.DataPropertyName == "Activo");
+
+                    // Clamping seguro con valores fuera de rango
+                    var exClampAlto = Record.Exception(() => frmPlatillos.CargarPlatilloEnFormulario(new PlatilloModel
+                    {
+                        Id = 99,
+                        CategoriaId = 1,
+                        Nombre = "Langosta Real",
+                        Precio = 9999999m,
+                        TiempoPreparacionMinutos = 9999,
+                        Disponible = true,
+                        Activo = false,
+                        ImagenUrl = "https://hotel.example/langosta.jpg"
+                    }));
+                    Assert.Null(exClampAlto);
+                    Assert.Equal(numPrecio.Maximum, numPrecio.Value);
+                    Assert.Equal(numTiempo.Maximum, numTiempo.Value);
+                    Assert.False(chkActivo.Checked);
+                    Assert.Equal("https://hotel.example/langosta.jpg", txtImagenUrl.Text);
+
+                    var exClampBajo = Record.Exception(() => frmPlatillos.CargarPlatilloEnFormulario(new PlatilloModel
+                    {
+                        Id = 100,
+                        CategoriaId = 1,
+                        Nombre = "Muestra",
+                        Precio = -50m,
+                        TiempoPreparacionMinutos = -10,
+                        Disponible = false,
+                        Activo = true
+                    }));
+                    Assert.Null(exClampBajo);
+                    Assert.Equal(numPrecio.Minimum, numPrecio.Value);
+                    Assert.Equal(numTiempo.Minimum, numTiempo.Value);
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmPlatillos.Size = tamano;
+                            frmPlatillos.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                        Assert.True(splitPlatillos.Panel1.Width > 0 && splitPlatillos.Panel2.Width > 0,
+                            $"splitPlatillos inválido en {tamano}: P1={splitPlatillos.Panel1.Width}, P2={splitPlatillos.Panel2.Width}");
+
+                        tabCatalogo.SelectedIndex = 1;
+                        frmPlatillos.PerformLayout();
+                        Assert.True(splitCategorias.Panel1.Width > 0 && splitCategorias.Panel2.Width > 0,
+                            $"splitCategorias inválido en {tamano}: P1={splitCategorias.Panel1.Width}, P2={splitCategorias.Panel2.Width}");
+
+                        tabCatalogo.SelectedIndex = 0;
+                        frmPlatillos.PerformLayout();
+                    }
+                }
+
+                // 2. FrmRestauranteHuespedes (Staff): dtpFechaHoraDeseada, filtros con cboFiltroHabCmd visible, resize y desuscripción en FormClosed
+                int subsAntesStaff = ContarSuscriptoresEvento(appStaff.Realtime, "RestauranteActualizado");
+                using (var frmRestStaff = new FrmRestauranteHuespedes(appStaff))
+                {
+                    frmRestStaff.CreateControl();
+                    _ = frmRestStaff.Handle;
+
+                    Assert.Equal(subsAntesStaff + 1, ContarSuscriptoresEvento(appStaff.Realtime, "RestauranteActualizado"));
+
+                    var dtpFechaHoraDeseada = EncontrarControl<DateTimePicker>(frmRestStaff, "dtpFechaHoraDeseada");
+                    var cboFiltroEstadoCmd = EncontrarControl<ComboBox>(frmRestStaff, "cboFiltroEstadoCmd");
+                    var dtpCmdDesde = EncontrarControl<DateTimePicker>(frmRestStaff, "dtpCmdDesde");
+                    var dtpCmdHasta = EncontrarControl<DateTimePicker>(frmRestStaff, "dtpCmdHasta");
+                    var cboFiltroHabCmd = EncontrarControl<ComboBox>(frmRestStaff, "cboFiltroHabCmd");
+                    var splitPrincipal = EncontrarControl<SplitContainer>(frmRestStaff, "splitPrincipal");
+                    var splitDerecho = EncontrarControl<SplitContainer>(frmRestStaff, "splitDerecho");
+                    var pnlPedido = EncontrarControl<Panel>(frmRestStaff, "pnlPedido");
+
+                    Assert.Equal(DateTimePickerFormat.Custom, dtpFechaHoraDeseada.Format);
+                    Assert.Equal("dd/MM/yyyy HH:mm", dtpFechaHoraDeseada.CustomFormat);
+                    Assert.NotNull(cboFiltroEstadoCmd);
+                    Assert.True(dtpCmdDesde.ShowCheckBox);
+                    Assert.True(dtpCmdHasta.ShowCheckBox);
+                    Assert.True(TieneEstadoVisiblePropio(cboFiltroHabCmd));
+                    Assert.True(pnlPedido.AutoScroll);
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmRestStaff.Size = tamano;
+                            frmRestStaff.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                        Assert.True(splitPrincipal.Panel1.Width > 0 && splitPrincipal.Panel2.Width > 0,
+                            $"splitPrincipal inválido (Staff) en {tamano}: P1={splitPrincipal.Panel1.Width}, P2={splitPrincipal.Panel2.Width}");
+                        Assert.True(splitDerecho.Panel1.Height > 0 && splitDerecho.Panel2.Height > 0,
+                            $"splitDerecho inválido (Staff) en {tamano}: P1={splitDerecho.Panel1.Height}, P2={splitDerecho.Panel2.Height}");
+                    }
+
+                    var onFormClosed = typeof(Form).GetMethod("OnFormClosed", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(onFormClosed);
+                    onFormClosed!.Invoke(frmRestStaff, new object[] { new FormClosedEventArgs(CloseReason.UserClosing) });
+                    Assert.Equal(subsAntesStaff, ContarSuscriptoresEvento(appStaff.Realtime, "RestauranteActualizado"));
+                }
+
+                // 3. FrmRestauranteHuespedes (Cliente): cboFiltroHabCmd oculto, resize seguro y desuscripción en Dispose() directo
+                var appCliente = new HotelAppContext("http://localhost:5295");
+                appCliente.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 7,
+                    ClienteId = 42,
+                    Username = "huesped",
+                    NombreCompleto = "Huésped Prueba",
+                    Rol = "Cliente",
+                    Token = "token-cliente"
+                });
+
+                int subsAntesCliente = ContarSuscriptoresEvento(appCliente.Realtime, "RestauranteActualizado");
+                var frmRestCliente = new FrmRestauranteHuespedes(appCliente);
+                try
+                {
+                    frmRestCliente.CreateControl();
+                    _ = frmRestCliente.Handle;
+
+                    Assert.Equal(subsAntesCliente + 1, ContarSuscriptoresEvento(appCliente.Realtime, "RestauranteActualizado"));
+
+                    var cboFiltroHabCmd = EncontrarControl<ComboBox>(frmRestCliente, "cboFiltroHabCmd");
+                    var splitPrincipal = EncontrarControl<SplitContainer>(frmRestCliente, "splitPrincipal");
+                    var splitDerecho = EncontrarControl<SplitContainer>(frmRestCliente, "splitDerecho");
+
+                    Assert.False(TieneEstadoVisiblePropio(cboFiltroHabCmd));
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmRestCliente.Size = tamano;
+                            frmRestCliente.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                        Assert.True(splitPrincipal.Panel1.Width > 0 && splitPrincipal.Panel2.Width > 0);
+                        Assert.True(splitDerecho.Panel1.Height > 0 && splitDerecho.Panel2.Height > 0);
+                    }
+                }
+                finally
+                {
+                    frmRestCliente.Dispose();
+                }
+
+                Assert.Equal(subsAntesCliente, ContarSuscriptoresEvento(appCliente.Realtime, "RestauranteActualizado"));
+            });
+        }
+
+        [Fact]
+        public void Task5_FrmPlatillosYComandas_VerbosHttpAntiHuerfanosYCancelacionConfirmada()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                // Parte A: FrmPlatillos (POST vs PUT platillos, POST/PUT/DELETE categorías + HTTP 409 anti-huérfanos)
+                var solicitudesPlatillos = new List<(string Method, string PathAndQuery, string Body)>();
+                var categorias = new List<CategoriaPlatilloModel>
+                {
+                    new() { Id = 1, Nombre = "Entradas", Descripcion = "Platos ligeros", Activo = true },
+                    new() { Id = 2, Nombre = "Postres", Descripcion = "Dulces de la casa", Activo = true }
+                };
+                var platillos = new List<PlatilloModel>
+                {
+                    new()
+                    {
+                        Id = 10,
+                        CategoriaId = 1,
+                        CategoriaNombre = "Entradas",
+                        Nombre = "Ceviche Costero",
+                        Descripcion = "Corvina fresca",
+                        Precio = 14.50m,
+                        TiempoPreparacionMinutos = 15,
+                        Disponible = true,
+                        Activo = true,
+                        ImagenUrl = "https://hotel.example/ceviche.jpg"
+                    }
+                };
+
+                using var handlerPlatillos = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+                    string pathAndQuery = req.RequestUri.PathAndQuery;
+                    string body = req.Content != null ? await req.Content.ReadAsStringAsync() : string.Empty;
+                    solicitudesPlatillos.Add((req.Method.Method, pathAndQuery, body));
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/categorias", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(categorias);
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/platillos", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(platillos);
+
+                    if (req.Method == HttpMethod.Post && path.EndsWith("/api/restaurante/platillos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var dto = JsonSerializer.Deserialize<PlatilloModel>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+                        dto.Id = 11;
+                        dto.CategoriaNombre = categorias.First(c => c.Id == dto.CategoriaId).Nombre;
+                        platillos.Add(dto);
+                        return JsonResponse(dto, HttpStatusCode.Created);
+                    }
+
+                    if (req.Method == HttpMethod.Put && path.EndsWith("/api/restaurante/platillos/10", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var dto = JsonSerializer.Deserialize<PlatilloModel>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+                        dto.Id = 10;
+                        return JsonResponse(dto);
+                    }
+
+                    if (req.Method == HttpMethod.Post && path.EndsWith("/api/restaurante/categorias", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var dto = JsonSerializer.Deserialize<CategoriaPlatilloModel>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+                        dto.Id = 3;
+                        categorias.Add(dto);
+                        return JsonResponse(dto, HttpStatusCode.Created);
+                    }
+
+                    if (req.Method == HttpMethod.Put && path.EndsWith("/api/restaurante/categorias/2", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var dto = JsonSerializer.Deserialize<CategoriaPlatilloModel>(body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+                        dto.Id = 2;
+                        var cat = categorias.First(c => c.Id == 2);
+                        cat.Nombre = dto.Nombre;
+                        cat.Descripcion = dto.Descripcion;
+                        cat.Activo = dto.Activo;
+                        return JsonResponse(cat);
+                    }
+
+                    if (req.Method == HttpMethod.Delete && path.EndsWith("/api/restaurante/categorias/1", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return JsonResponse(
+                            new
+                            {
+                                success = false,
+                                error = "No se puede desactivar la categoría porque tiene 1 platillo(s) activo(s) dependiente(s).",
+                                statusCode = 409
+                            },
+                            HttpStatusCode.Conflict);
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                var appPlatillos = new HotelAppContext(new HotelApiClient("http://localhost:5295", handlerPlatillos));
+                using (var frmPlatillos = new FrmPlatillos(appPlatillos))
+                {
+                    var avisos = new List<(string Mensaje, string Titulo, MessageBoxIcon Icono)>();
+                    frmPlatillos.NotificarUsuarioOverride = (m, t, i) => avisos.Add((m, t, i));
+                    frmPlatillos.ConfirmarUsuarioOverride = (_, _) => DialogResult.Yes;
+                    frmPlatillos.CreateControl();
+                    _ = frmPlatillos.Handle;
+
+                    await frmPlatillos.CargarTodoAsync();
+
+                    var cboCategoria = EncontrarControl<ComboBox>(frmPlatillos, "cboCategoria");
+                    var txtNombre = EncontrarControl<TextBox>(frmPlatillos, "txtNombre");
+                    var txtDescripcion = EncontrarControl<TextBox>(frmPlatillos, "txtDescripcion");
+                    var numPrecio = EncontrarControl<NumericUpDown>(frmPlatillos, "numPrecio");
+                    var numTiempo = EncontrarControl<NumericUpDown>(frmPlatillos, "numTiempo");
+                    var txtImagenUrl = EncontrarControl<TextBox>(frmPlatillos, "txtImagenUrl");
+                    var chkDisponible = EncontrarControl<CheckBox>(frmPlatillos, "chkDisponible");
+                    var chkActivo = EncontrarControl<CheckBox>(frmPlatillos, "chkActivo");
+                    var txtCatNombre = EncontrarControl<TextBox>(frmPlatillos, "txtCatNombre");
+                    var txtCatDesc = EncontrarControl<TextBox>(frmPlatillos, "txtCatDesc");
+                    var chkCatActivo = EncontrarControl<CheckBox>(frmPlatillos, "chkCatActivo");
+
+                    // 1. Crear nuevo platillo -> POST api/restaurante/platillos
+                    cboCategoria.SelectedValue = 1;
+                    txtNombre.Text = "Carpaccio de Pulpo";
+                    txtDescripcion.Text = "Aceite de oliva y limón";
+                    numPrecio.Value = 18.75m;
+                    numTiempo.Value = 12;
+                    txtImagenUrl.Text = "https://hotel.example/pulpo.jpg";
+                    chkDisponible.Checked = true;
+                    chkActivo.Checked = true;
+                    await frmPlatillos.GuardarPlatilloAsync();
+
+                    var postPlatillo = Assert.Single(solicitudesPlatillos, s => s.Method == "POST" && s.PathAndQuery.Equals("/api/restaurante/platillos", StringComparison.OrdinalIgnoreCase));
+                    Assert.Contains("Carpaccio de Pulpo", postPlatillo.Body);
+                    Assert.Contains("https://hotel.example/pulpo.jpg", postPlatillo.Body);
+
+                    // 2. Editar platillo existente -> PUT api/restaurante/platillos/10 (NO POST) con Activo e ImagenUrl
+                    frmPlatillos.CargarPlatilloEnFormulario(platillos[0]);
+                    txtNombre.Text = "Ceviche Costero Especial";
+                    txtImagenUrl.Text = "https://hotel.example/ceviche-v2.jpg";
+                    chkActivo.Checked = false;
+                    await frmPlatillos.GuardarPlatilloAsync();
+
+                    var putPlatillo = Assert.Single(solicitudesPlatillos, s => s.Method == "PUT" && s.PathAndQuery.Equals("/api/restaurante/platillos/10", StringComparison.OrdinalIgnoreCase));
+                    var putPlatilloDto = JsonSerializer.Deserialize<PlatilloModel>(putPlatillo.Body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+                    Assert.Equal(10, putPlatilloDto.Id);
+                    Assert.False(putPlatilloDto.Activo);
+                    Assert.Equal("https://hotel.example/ceviche-v2.jpg", putPlatilloDto.ImagenUrl);
+                    Assert.Single(solicitudesPlatillos, s => s.Method == "POST" && s.PathAndQuery.Equals("/api/restaurante/platillos", StringComparison.OrdinalIgnoreCase));
+
+                    // 3. Crear categoría -> POST api/restaurante/categorias y sincroniza cboCategoria
+                    txtCatNombre.Text = "Vinos";
+                    txtCatDesc.Text = "Cava seleccionada";
+                    chkCatActivo.Checked = true;
+                    await frmPlatillos.GuardarCategoriaAsync();
+
+                    Assert.Single(solicitudesPlatillos, s => s.Method == "POST" && s.PathAndQuery.Equals("/api/restaurante/categorias", StringComparison.OrdinalIgnoreCase));
+                    Assert.Contains(cboCategoria.Items.Cast<CategoriaPlatilloModel>(), c => c.Id == 3 && c.Nombre == "Vinos");
+
+                    // 4. Editar categoría existente -> PUT api/restaurante/categorias/2
+                    frmPlatillos.CargarCategoriaEnFormulario(categorias[1]);
+                    txtCatNombre.Text = "Postres Artesanales";
+                    txtCatDesc.Text = "Repostería diaria";
+                    await frmPlatillos.GuardarCategoriaAsync();
+
+                    Assert.Single(solicitudesPlatillos, s => s.Method == "PUT" && s.PathAndQuery.Equals("/api/restaurante/categorias/2", StringComparison.OrdinalIgnoreCase));
+
+                    // 5. Desactivar categoría con platillos activos -> DELETE api/restaurante/categorias/1 y muestra HTTP 409 anti-huérfanos
+                    avisos.Clear();
+                    frmPlatillos.CargarCategoriaEnFormulario(categorias[0]);
+                    await frmPlatillos.DesactivarCategoriaAsync();
+
+                    Assert.Single(solicitudesPlatillos, s => s.Method == "DELETE" && s.PathAndQuery.Equals("/api/restaurante/categorias/1", StringComparison.OrdinalIgnoreCase));
+                    Assert.Contains(avisos, a => a.Mensaje.Contains("platillo(s) activo(s)", StringComparison.OrdinalIgnoreCase));
+                }
+
+                // Parte B: FrmRestauranteHuespedes (UTC FechaHoraDeseada en POST/PUT, filtros Staff & Cliente, confirmación cancelación)
+                var solicitudesRest = new List<(string Method, string PathAndQuery, string Body)>();
+                int cancelacionesEnviadas = 0;
+
+                using var handlerRest = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+                    string pathAndQuery = req.RequestUri.PathAndQuery;
+                    string body = req.Content != null ? await req.Content.ReadAsStringAsync() : string.Empty;
+                    solicitudesRest.Add((req.Method.Method, pathAndQuery, body));
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/categorias", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<CategoriaPlatilloModel> { new() { Id = 1, Nombre = "Entradas", Activo = true } });
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/platillos", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<PlatilloModel>
+                        {
+                            new() { Id = 10, CategoriaId = 1, CategoriaNombre = "Entradas", Nombre = "Ceviche", Precio = 15m, TiempoPreparacionMinutos = 10, Disponible = true, Activo = true }
+                        });
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/habitaciones", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<HabitacionModel>
+                        {
+                            new() { Id = 7, Numero = "305", TipoHabitacionNombre = "Suite", Activa = true }
+                        });
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<ReservacionModel>
+                        {
+                            new() { Id = 50, Codigo = "RES-050", ClienteId = 42, ClienteNombreCompleto = "Ana Morales", HabitacionId = 7, HabitacionNumero = "305", Estado = "EnCurso" }
+                        });
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<PedidoRestauranteModel>
+                        {
+                            new()
+                            {
+                                Id = 88,
+                                ReservacionId = 50,
+                                HabitacionNumero = "305",
+                                ClienteNombre = "Ana Morales",
+                                FechaPedido = DateTime.UtcNow,
+                                FechaHoraDeseada = new DateTime(2026, 11, 27, 20, 30, 0, DateTimeKind.Utc),
+                                EstadoPedido = "Recibido",
+                                EsRoomService = true,
+                                Subtotal = 15m,
+                                RecargoServicio = 1.50m,
+                                Total = 16.50m,
+                                Detalles = new List<DetallePedidoModel>
+                                {
+                                    new() { Id = 1, PedidoId = 88, PlatilloId = 10, PlatilloNombre = "Ceviche", Cantidad = 1, PrecioUnitario = 15m, Subtotal = 15m }
+                                }
+                            }
+                        });
+
+                    if (req.Method == HttpMethod.Post && path.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new PedidoRestauranteModel { Id = 89, ReservacionId = 50, EstadoPedido = "Recibido" }, HttpStatusCode.Created);
+
+                    if (req.Method == HttpMethod.Put && path.EndsWith("/api/restaurante/pedidos/88", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new PedidoRestauranteModel { Id = 88, ReservacionId = 50, EstadoPedido = "Recibido" });
+
+                    if (req.Method == HttpMethod.Post && path.EndsWith("/api/restaurante/pedidos/88/cancelar", StringComparison.OrdinalIgnoreCase))
+                    {
+                        Interlocked.Increment(ref cancelacionesEnviadas);
+                        return JsonResponse(new PedidoRestauranteModel { Id = 88, ReservacionId = 50, EstadoPedido = "Cancelado" });
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                // B1: Sesión Staff
+                var appRestStaff = new HotelAppContext(new HotelApiClient("http://localhost:5295", handlerRest));
+                appRestStaff.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "recepcion",
+                    NombreCompleto = "Recepción Prueba",
+                    Rol = "Recepcionista",
+                    Token = "token-staff"
+                });
+
+                using (var frmRest = new FrmRestauranteHuespedes(appRestStaff))
+                {
+                    DialogResult respuestaConfirmacion = DialogResult.No;
+                    frmRest.NotificarUsuarioOverride = (_, _, _) => { };
+                    frmRest.ConfirmarUsuarioOverride = (_, _) => respuestaConfirmacion;
+                    frmRest.CreateControl();
+                    _ = frmRest.Handle;
+
+                    await frmRest.CargarDatosAsync();
+
+                    var dtpFechaHoraDeseada = EncontrarControl<DateTimePicker>(frmRest, "dtpFechaHoraDeseada");
+                    var cboFiltroEstadoCmd = EncontrarControl<ComboBox>(frmRest, "cboFiltroEstadoCmd");
+                    var dtpCmdDesde = EncontrarControl<DateTimePicker>(frmRest, "dtpCmdDesde");
+                    var dtpCmdHasta = EncontrarControl<DateTimePicker>(frmRest, "dtpCmdHasta");
+                    var cboFiltroHabCmd = EncontrarControl<ComboBox>(frmRest, "cboFiltroHabCmd");
+
+                    // 1. Crear pedido -> envía FechaHoraDeseada en UTC (con sufijo Z)
+                    var fechaLocalDeseada = new DateTime(2026, 11, 28, 13, 45, 0, DateTimeKind.Local);
+                    dtpFechaHoraDeseada.Value = fechaLocalDeseada;
+                    frmRest.AgregarAlCarrito(new PlatilloModel { Id = 10, Nombre = "Ceviche", Precio = 15m });
+                    await frmRest.EnviarPedidoAsync();
+
+                    var postPedido = Assert.Single(solicitudesRest, s => s.Method == "POST" && s.PathAndQuery.Equals("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase));
+                    using (var docPost = JsonDocument.Parse(postPedido.Body))
+                    {
+                        string fechaRaw = docPost.RootElement.EnumerateObject()
+                            .Single(p => p.Name.Equals("FechaHoraDeseada", StringComparison.OrdinalIgnoreCase))
+                            .Value.GetString()!;
+                        Assert.EndsWith("Z", fechaRaw, StringComparison.OrdinalIgnoreCase);
+                        var parsed = DateTime.Parse(fechaRaw, null, System.Globalization.DateTimeStyles.RoundtripKind);
+                        Assert.Equal(DateTimeKind.Utc, parsed.Kind);
+                        Assert.Equal(fechaLocalDeseada.ToUniversalTime(), parsed);
+                    }
+
+                    // 2. Modificar pedido existente -> envía PUT con FechaHoraDeseada en UTC
+                    frmRest.EditarComandaSeleccionada();
+                    var fechaLocalMod = new DateTime(2026, 11, 28, 18, 15, 0, DateTimeKind.Local);
+                    dtpFechaHoraDeseada.Value = fechaLocalMod;
+                    await frmRest.EnviarPedidoAsync();
+
+                    var putPedido = Assert.Single(solicitudesRest, s => s.Method == "PUT" && s.PathAndQuery.Equals("/api/restaurante/pedidos/88", StringComparison.OrdinalIgnoreCase));
+                    using (var docPut = JsonDocument.Parse(putPedido.Body))
+                    {
+                        string fechaRaw = docPut.RootElement.EnumerateObject()
+                            .Single(p => p.Name.Equals("FechaHoraDeseada", StringComparison.OrdinalIgnoreCase))
+                            .Value.GetString()!;
+                        Assert.EndsWith("Z", fechaRaw, StringComparison.OrdinalIgnoreCase);
+                        var parsed = DateTime.Parse(fechaRaw, null, System.Globalization.DateTimeStyles.RoundtripKind);
+                        Assert.Equal(DateTimeKind.Utc, parsed.Kind);
+                        Assert.Equal(fechaLocalMod.ToUniversalTime(), parsed);
+                    }
+
+                    // 3. Filtros de comandas Staff: estado, desde, hasta y habitacionId
+                    solicitudesRest.Clear();
+                    cboFiltroEstadoCmd.SelectedItem = "EnCocina";
+                    dtpCmdDesde.Checked = true;
+                    dtpCmdDesde.Value = new DateTime(2026, 11, 20);
+                    dtpCmdHasta.Checked = true;
+                    dtpCmdHasta.Value = new DateTime(2026, 11, 27);
+                    cboFiltroHabCmd.SelectedValue = 7;
+                    await frmRest.CargarComandasAsync();
+
+                    var getStaff = Assert.Single(solicitudesRest, s => s.Method == "GET" && s.PathAndQuery.StartsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase));
+                    Assert.Contains("estado=EnCocina", getStaff.PathAndQuery);
+                    Assert.Contains("desde=2026-11-20", getStaff.PathAndQuery);
+                    Assert.Contains("hasta=2026-11-27", getStaff.PathAndQuery);
+                    Assert.Contains("habitacionId=7", getStaff.PathAndQuery);
+
+                    // 3b. Validación de rango de fechas invertido (hasta < desde) no consulta la API
+                    solicitudesRest.Clear();
+                    dtpCmdDesde.Value = new DateTime(2026, 11, 28);
+                    dtpCmdHasta.Value = new DateTime(2026, 11, 20);
+                    await frmRest.CargarComandasAsync();
+                    Assert.Empty(solicitudesRest);
+                    dtpCmdDesde.Checked = false;
+                    dtpCmdHasta.Checked = false;
+
+                    // 4. Cancelar pedido: DialogResult.No -> 0 llamadas; DialogResult.Yes -> 1 llamada POST .../88/cancelar
+                    respuestaConfirmacion = DialogResult.No;
+                    await frmRest.CancelarComandaSeleccionadaAsync();
+                    Assert.Equal(0, cancelacionesEnviadas);
+
+                    respuestaConfirmacion = DialogResult.Yes;
+                    await frmRest.CancelarComandaSeleccionadaAsync();
+                    Assert.Equal(1, cancelacionesEnviadas);
+                }
+
+                // B2: Sesión Cliente -> filtros envían clienteId y NO habitacionId
+                var appRestCliente = new HotelAppContext(new HotelApiClient("http://localhost:5295", handlerRest));
+                appRestCliente.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 7,
+                    ClienteId = 42,
+                    Username = "huesped",
+                    NombreCompleto = "Ana Morales",
+                    Rol = "Cliente",
+                    Token = "token-cliente"
+                });
+
+                using (var frmRestCliente = new FrmRestauranteHuespedes(appRestCliente))
+                {
+                    frmRestCliente.NotificarUsuarioOverride = (_, _, _) => { };
+                    frmRestCliente.CreateControl();
+                    _ = frmRestCliente.Handle;
+
+                    await frmRestCliente.CargarDatosAsync();
+
+                    var cboFiltroEstadoCmd = EncontrarControl<ComboBox>(frmRestCliente, "cboFiltroEstadoCmd");
+                    var dtpCmdDesde = EncontrarControl<DateTimePicker>(frmRestCliente, "dtpCmdDesde");
+                    var dtpCmdHasta = EncontrarControl<DateTimePicker>(frmRestCliente, "dtpCmdHasta");
+
+                    solicitudesRest.Clear();
+                    cboFiltroEstadoCmd.SelectedItem = "Recibido";
+                    dtpCmdDesde.Checked = true;
+                    dtpCmdDesde.Value = new DateTime(2026, 11, 22);
+                    dtpCmdHasta.Checked = true;
+                    dtpCmdHasta.Value = new DateTime(2026, 11, 27);
+                    await frmRestCliente.CargarComandasAsync();
+
+                    var getCliente = Assert.Single(solicitudesRest, s => s.Method == "GET" && s.PathAndQuery.StartsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase));
+                    Assert.Contains("clienteId=42", getCliente.PathAndQuery);
+                    Assert.Contains("estado=Recibido", getCliente.PathAndQuery);
+                    Assert.Contains("desde=2026-11-22", getCliente.PathAndQuery);
+                    Assert.Contains("hasta=2026-11-27", getCliente.PathAndQuery);
+                    Assert.DoesNotContain("habitacionId=", getCliente.PathAndQuery);
+                }
+
+                // B3: Transiciones Room Service vs Mesa + descarte de refresco lento obsoleto (_versionComandas)
+                var tcsLentaComandas = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var tcsComandasEnVuelo = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                int llamadasComandas = 0;
+
+                using var handlerTransiciones = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    if (req.Method == HttpMethod.Get && req.RequestUri!.AbsolutePath.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int n = Interlocked.Increment(ref llamadasComandas);
+                        if (n == 1)
+                        {
+                            tcsComandasEnVuelo.TrySetResult(true);
+                            return await tcsLentaComandas.Task;
+                        }
+
+                        return JsonResponse(new List<PedidoRestauranteModel>
+                        {
+                            new() { Id = 201, ReservacionId = 50, EstadoPedido = "EnCocina", EsRoomService = false, NumeroMesa = "M4", Total = 25m },
+                            new() { Id = 202, ReservacionId = 50, EstadoPedido = "EnCocina", EsRoomService = true, Total = 33m }
+                        });
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                var appTrans = new HotelAppContext(new HotelApiClient("http://localhost:5295", handlerTransiciones));
+                appTrans.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Admin",
+                    Rol = "Administrador",
+                    Token = "token-staff"
+                });
+
+                using (var frmTrans = new FrmRestauranteHuespedes(appTrans))
+                {
+                    var avisosTrans = new List<string>();
+                    frmTrans.NotificarUsuarioOverride = (m, _, _) => avisosTrans.Add(m);
+                    frmTrans.CreateControl();
+                    _ = frmTrans.Handle;
+
+                    var dgvComandas = EncontrarControl<DataGridView>(frmTrans, "dgvComandas");
+                    var btnCamino = EncontrarControl<Button>(frmTrans, "btnCamino");
+                    var btnEntregado = EncontrarControl<Button>(frmTrans, "btnEntregado");
+
+                    // Lanzar refresco lento en segundo plano, luego consulta explícita más nueva
+                    Task refrescoLento = frmTrans.CargarComandasAsync(mostrarErrores: false, desdeTiempoReal: true);
+                    await tcsComandasEnVuelo.Task;
+
+                    await frmTrans.CargarComandasAsync(mostrarErrores: true);
+                    Assert.Equal(2, dgvComandas.Rows.Count);
+
+                    // Respuesta obsoleta llega después y NO debe sobrescribir la grilla actual
+                    tcsLentaComandas.TrySetResult(JsonResponse(new List<PedidoRestauranteModel>
+                    {
+                        new() { Id = 999, ReservacionId = 1, EstadoPedido = "Cancelado", Total = 1m }
+                    }));
+                    await refrescoLento;
+
+                    Assert.Equal(2, dgvComandas.Rows.Count);
+                    Assert.Equal(201, Assert.IsType<PedidoRestauranteModel>(dgvComandas.Rows[0].DataBoundItem).Id);
+
+                    // Mesa en estado EnCocina: EnCamino deshabilitado y bloqueado; Entregado habilitado
+                    dgvComandas.CurrentCell = dgvComandas.Rows[0].Cells[0];
+                    Assert.False(btnCamino.Enabled);
+                    Assert.True(btnEntregado.Enabled);
+                    await frmTrans.AvanzarComandaAsync("EnCamino");
+                    Assert.Contains(avisosTrans, m => m.Contains("Room Service", StringComparison.OrdinalIgnoreCase));
+
+                    // Room Service en estado EnCocina: EnCamino habilitado; Entregado deshabilitado y bloqueado
+                    avisosTrans.Clear();
+                    dgvComandas.CurrentCell = dgvComandas.Rows[1].Cells[0];
+                    Assert.True(btnCamino.Enabled);
+                    Assert.False(btnEntregado.Enabled);
+                    await frmTrans.AvanzarComandaAsync("Entregado");
+                    Assert.Contains(avisosTrans, m => m.Contains("En camino", StringComparison.OrdinalIgnoreCase));
+                }
+            });
+        }
+
         private static T? EncontrarAncestro<T>(Control control) where T : Control
         {
             Control? actual = control.Parent;
