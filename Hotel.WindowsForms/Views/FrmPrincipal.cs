@@ -13,11 +13,16 @@ namespace Hotel.WindowsForms.Views
         private readonly ReservacionesMvcController? _resCtrl;
         private readonly Image? _fotoHero;
         private readonly Image? _fotoSuiteDestacada;
+        private readonly Font _fontNavActivo = new("Segoe UI", 9.25f, FontStyle.Bold);
+        private readonly Font _fontNavNormal = new("Segoe UI", 9.25f, FontStyle.Regular);
 
         private Form? _formularioActivo;
         private Button? _botonNavActivo;
         private bool _menuExpandido = true;
         private bool _ajustandoDashboard;
+        private bool _cerrando;
+        private bool _cargandoDashboard;
+        private bool _refrescoPendiente;
         private Color _colorPuntoAviso = UiTheme.ColoresEstado("Disponible").Punto;
         private DashboardKpiModel? _ultimoKpi;
 
@@ -44,7 +49,14 @@ namespace Hotel.WindowsForms.Views
             pnlSuperior.Resize += (_, _) => AjustarBarraSuperior();
             pnlDashboard.Resize += (_, _) => AjustarLayoutDashboard();
             flpAccesos.SizeChanged += (_, _) => AjustarLayoutDashboard();
-            Disposed += (_, _) => DesuscribirEventosRealtime();
+            Disposed += (_, _) =>
+            {
+                _cerrando = true;
+                DesuscribirEventosRealtime();
+                CerrarFormularioActivo();
+                _fontNavActivo.Dispose();
+                _fontNavNormal.Dispose();
+            };
 
             AjustarBarraSuperior();
             AjustarLayoutDashboard();
@@ -376,40 +388,57 @@ namespace Hotel.WindowsForms.Views
 
         private void AjustarLayoutDashboard()
         {
-            if (_ajustandoDashboard || IsDisposed || pnlDashboard.IsDisposed)
+            if (_ajustandoDashboard || _cerrando || IsDisposed || pnlDashboard.IsDisposed)
                 return;
 
-            int anchoCliente = pnlDashboard.ClientSize.Width;
-            int altoCliente = pnlDashboard.ClientSize.Height;
-            if (anchoCliente <= 0 || altoCliente <= 0)
+            if (pnlDashboard.ClientSize.Width <= 0 || pnlDashboard.ClientSize.Height <= 0)
                 return;
 
             _ajustandoDashboard = true;
             try
             {
-                int anchoUtil = Math.Max(300, anchoCliente - pnlDashboard.Padding.Horizontal);
-                var maxAccesos = new Size(anchoUtil, 0);
-                if (flpAccesos.MaximumSize != maxAccesos)
+                for (int paso = 0; paso < 2; paso++)
                 {
-                    flpAccesos.MaximumSize = maxAccesos;
-                }
+                    Size clienteAntes = pnlDashboard.ClientSize;
+                    int anchoCliente = clienteAntes.Width;
+                    int altoCliente = clienteAntes.Height;
+                    if (anchoCliente <= 0 || altoCliente <= 0)
+                        break;
 
-                if (_tlpInferior != null && !_tlpInferior.IsDisposed)
-                {
-                    int altoAccesos = Math.Max(flpAccesos.Height, flpAccesos.GetPreferredSize(maxAccesos).Height);
-
-                    int altoSuperior = pnlDashboard.Padding.Vertical
-                        + pnlHero.Height
-                        + pnlAlertaLimpieza.Height
-                        + tlpKpis.Height
-                        + altoAccesos;
-
-                    int altoDisponible = altoCliente - altoSuperior - 2;
-                    int nuevoAlto = Math.Max(300, altoDisponible);
-                    if (_tlpInferior.Height != nuevoAlto)
+                    pnlDashboard.SuspendLayout();
+                    try
                     {
-                        _tlpInferior.Height = nuevoAlto;
+                        int anchoUtil = Math.Max(300, anchoCliente - pnlDashboard.Padding.Horizontal);
+                        var maxAccesos = new Size(anchoUtil, 0);
+                        if (flpAccesos.MaximumSize != maxAccesos)
+                        {
+                            flpAccesos.MaximumSize = maxAccesos;
+                        }
+
+                        if (_tlpInferior != null && !_tlpInferior.IsDisposed)
+                        {
+                            int altoAccesos = flpAccesos.GetPreferredSize(maxAccesos).Height;
+                            int altoSuperior = pnlDashboard.Padding.Vertical
+                                + pnlHero.Height
+                                + pnlAlertaLimpieza.Height
+                                + tlpKpis.Height
+                                + altoAccesos;
+
+                            int altoDisponible = altoCliente - altoSuperior - 2;
+                            int nuevoAlto = Math.Max(300, altoDisponible);
+                            if (_tlpInferior.Height != nuevoAlto)
+                            {
+                                _tlpInferior.Height = nuevoAlto;
+                            }
+                        }
                     }
+                    finally
+                    {
+                        pnlDashboard.ResumeLayout(true);
+                    }
+
+                    if (pnlDashboard.ClientSize == clienteAntes)
+                        break;
                 }
             }
             finally
@@ -560,7 +589,7 @@ namespace Hotel.WindowsForms.Views
             using var bMute = new SolidBrush(UiTheme.TextoSuave);
             using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
-            int offsetPct = donutRect.Width >= 100 ? 8 : 6;
+            int offsetPct = donutRect.Width >= 100 ? 8 : donutRect.Width >= 72 ? 6 : 0;
             int offsetCap = donutRect.Width >= 100 ? 18 : 13;
             g.DrawString($"{k.PorcentajeOcupacion:0}%", fPct, bDark, new RectangleF(donutRect.X, donutRect.Y - offsetPct, donutRect.Width, donutRect.Height), sf);
             if (donutRect.Width >= 72)
@@ -691,7 +720,7 @@ namespace Hotel.WindowsForms.Views
                 bool esActivo = btn == activo;
                 btn.BackColor = esActivo ? UiTheme.SidebarActivo : UiTheme.SidebarFondo;
                 btn.ForeColor = esActivo ? UiTheme.TextoSobreOscuro : UiTheme.TextoSuaveOscuro;
-                btn.Font = new Font("Segoe UI", 9.25f, esActivo ? FontStyle.Bold : FontStyle.Regular);
+                btn.Font = esActivo ? _fontNavActivo : _fontNavNormal;
                 btn.Invalidate();
             }
         }
@@ -774,8 +803,15 @@ namespace Hotel.WindowsForms.Views
 
         private async void FrmPrincipal_Load(object? sender, EventArgs e)
         {
-            if (_app == null) return;
-            await ConectarYRefrescarAsync();
+            if (_app == null || _cerrando || IsDisposed) return;
+            try
+            {
+                await ConectarYRefrescarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorDashboard($"No se pudo inicializar el panel principal: {ex.Message}");
+            }
         }
 
         private void DesuscribirEventosRealtime()
@@ -795,7 +831,7 @@ namespace Hotel.WindowsForms.Views
             Form activo = _formularioActivo;
             _formularioActivo = null;
 
-            if (pnlContenedor.Controls.Contains(activo))
+            if (!pnlContenedor.IsDisposed && pnlContenedor.Controls.Contains(activo))
             {
                 pnlContenedor.Controls.Remove(activo);
             }
@@ -809,6 +845,7 @@ namespace Hotel.WindowsForms.Views
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            _cerrando = true;
             DesuscribirEventosRealtime();
             CerrarFormularioActivo();
             base.OnFormClosed(e);
@@ -816,19 +853,28 @@ namespace Hotel.WindowsForms.Views
 
         private async void FrmPrincipal_FormClosing(object? sender, FormClosingEventArgs e)
         {
-            if (e.Cancel || _app == null) return;
+            if (e.Cancel) return;
+            _cerrando = true;
             DesuscribirEventosRealtime();
-            await _app.Realtime.DesconectarAsync();
+            if (_app == null) return;
+            try
+            {
+                await _app.Realtime.DesconectarAsync();
+            }
+            catch
+            {
+                // Evitar excepciones no controladas al desconectar SignalR durante el cierre
+            }
         }
 
         private void OnEstadoRealtime(bool conectado)
         {
-            if (IsDisposed || !IsHandleCreated) return;
+            if (_cerrando || IsDisposed || !IsHandleCreated) return;
             try
             {
                 BeginInvoke(() =>
                 {
-                    if (IsDisposed) return;
+                    if (_cerrando || IsDisposed) return;
                     ActualizarBadgeConexion(conectado);
                 });
             }
@@ -838,13 +884,20 @@ namespace Hotel.WindowsForms.Views
 
         private void OnDashboardRealtime()
         {
-            if (IsDisposed || !IsHandleCreated) return;
+            if (_cerrando || IsDisposed || !IsHandleCreated) return;
             try
             {
                 BeginInvoke(async () =>
                 {
-                    if (IsDisposed) return;
-                    await CargarDashboardAsync();
+                    if (_cerrando || IsDisposed || !pnlDashboard.Visible) return;
+                    try
+                    {
+                        await CargarDashboardAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        MostrarErrorDashboard($"No se pudo actualizar el panel en tiempo real: {ex.Message}");
+                    }
                 });
             }
             catch (ObjectDisposedException) { }
@@ -983,28 +1036,37 @@ namespace Hotel.WindowsForms.Views
 
         private async Task ConectarYRefrescarAsync()
         {
-            if (_app == null || IsDisposed) return;
+            if (_app == null || _cerrando || IsDisposed) return;
             bool saludOk = await _app.Api.VerificarSaludAsync();
-            if (IsDisposed) return;
+            if (_cerrando || IsDisposed) return;
 
             if (saludOk)
             {
+                if (_cerrando || IsDisposed) return;
                 await _app.Realtime.ConectarAsync(_app.Api.BaseUrl, _app.SesionActual?.Token);
-                if (IsDisposed) return;
+                if (_cerrando || IsDisposed) return;
                 await CargarDashboardAsync();
             }
             else
             {
                 ActualizarBadgeConexion(false);
-                _colorPuntoAviso = UiTheme.ColoresEstado("Cancelada").Punto;
-                lblAlertaLimpieza.Text = $"No se pudo establecer conexión con el servidor ({_app.Api.BaseUrl}).";
-                pnlAlertaLimpieza.Invalidate();
+                MostrarErrorDashboard($"No se pudo establecer conexión con el servidor ({_app.Api.BaseUrl}).");
             }
+        }
+
+        private void MostrarErrorDashboard(string mensaje)
+        {
+            if (_cerrando || IsDisposed || pnlAlertaLimpieza.IsDisposed || lblAlertaLimpieza.IsDisposed)
+                return;
+
+            _colorPuntoAviso = UiTheme.ColoresEstado("Cancelada").Punto;
+            lblAlertaLimpieza.Text = mensaje;
+            pnlAlertaLimpieza.Invalidate();
         }
 
         private void ActualizarBadgeConexion(bool conectado)
         {
-            if (IsDisposed) return;
+            if (_cerrando || IsDisposed) return;
             var (fondo, texto, _) = UiTheme.ColoresEstado(conectado ? "Disponible" : "Cancelada");
             lblEstadoRealtime.Text = conectado ? "En línea" : "Sin conexión";
             lblEstadoRealtime.BackColor = fondo;
@@ -1014,64 +1076,123 @@ namespace Hotel.WindowsForms.Views
 
         private async Task CargarDashboardAsync()
         {
-            if (IsDisposed) return;
+            if (_cerrando || IsDisposed) return;
 
-            if (RolActual == "Cliente")
+            if (_cargandoDashboard)
             {
-                if (_resCtrl == null || _app?.SesionActual?.ClienteId is not int clienteId) return;
-                var resMis = await _resCtrl.BuscarAsync(clienteId: clienteId);
-                if (IsDisposed || !resMis.Success || resMis.Data == null) return;
-
-                var lista = resMis.Data;
-                var activas = lista.Count(r => r.Estado == "EnCurso");
-                var restTotal = lista.Where(r => r.Estado != "Cancelada").Sum(r => r.TotalConsumosRestaurante);
-                var saldoTotal = lista.Where(r => r.Estado != "Cancelada").Sum(r => r.SaldoPendiente);
-
-                lblKpiOcupacion.Text = lista.Count.ToString();
-                lblKpiLlegadas.Text = activas.ToString();
-                lblKpiSalidas.Text = restTotal.ToString("C2");
-                lblKpiIngresos.Text = saldoTotal.ToString("C2");
-
-                if (_dgvRecientes != null)
-                    _dgvRecientes.DataSource = lista.Take(6).ToList();
-
-                var enCurso = lista.FirstOrDefault(r => r.Estado == "EnCurso");
-                _colorPuntoAviso = UiTheme.ColoresEstado(enCurso != null ? "Disponible" : "Reservada").Punto;
-                lblAlertaLimpieza.Text = enCurso != null
-                    ? $"Estadía activa en habitación {enCurso.HabitacionNumero} ({enCurso.Codigo}). Puede solicitar servicio a la habitación con cargo a su folio."
-                    : "No tiene una estadía activa en este momento. Explore nuestras suites disponibles para planear su próxima visita.";
-                pnlAlertaLimpieza.Invalidate();
+                _refrescoPendiente = true;
                 return;
             }
 
-            if (_reportesCtrl == null) return;
-            var res = await _reportesCtrl.ObtenerDashboardAsync();
-            if (IsDisposed) return;
-
-            if (res.Success && res.Data != null)
+            _cargandoDashboard = true;
+            try
             {
-                var k = res.Data;
-                _ultimoKpi = k;
-                lblKpiOcupacion.Text = $"{k.PorcentajeOcupacion}% ({k.HabitacionesOcupadas}/{k.TotalHabitacionesActivas})";
-                lblKpiLlegadas.Text = k.LlegadasPendientesHoy.ToString();
-                lblKpiSalidas.Text = k.SalidasProgramadasHoy.ToString();
-                lblKpiIngresos.Text = RolActual == "Administrador"
-                    ? k.IngresosDelMes.ToString("C2")
-                    : k.PedidosActivosCocina.ToString();
-
-                _colorPuntoAviso = UiTheme.ColoresEstado(k.HabitacionesEnLimpieza > 0 ? "EnLimpieza" : "Disponible").Punto;
-                lblAlertaLimpieza.Text = k.HabitacionesEnLimpieza > 0
-                    ? $"{k.HabitacionesEnLimpieza} habitación(es) pendiente(s) de limpieza · {k.HabitacionesDisponibles} disponibles · {k.PedidosActivosCocina} comanda(s) activas en cocina."
-                    : $"Todas las habitaciones están listas · {k.HabitacionesDisponibles} disponibles · {k.PedidosActivosCocina} comanda(s) activas en cocina.";
-                pnlAlertaLimpieza.Invalidate();
-                _pnlGraficoDonut?.Invalidate();
+                do
+                {
+                    _refrescoPendiente = false;
+                    await CargarDashboardInternoAsync();
+                }
+                while (_refrescoPendiente && !_cerrando && !IsDisposed && pnlDashboard.Visible);
             }
-
-            if (_resCtrl != null && _dgvRecientes != null)
+            finally
             {
-                var resRecientes = await _resCtrl.BuscarAsync();
-                if (!IsDisposed && resRecientes.Success && resRecientes.Data != null)
-                    _dgvRecientes.DataSource = resRecientes.Data.Take(8).ToList();
+                _cargandoDashboard = false;
+            }
+        }
+
+        private async Task CargarDashboardInternoAsync()
+        {
+            if (_cerrando || IsDisposed) return;
+
+            try
+            {
+                if (RolActual == "Cliente")
+                {
+                    if (_resCtrl == null || _app?.SesionActual?.ClienteId is not int clienteId) return;
+                    var resMis = await _resCtrl.BuscarAsync(clienteId: clienteId);
+                    if (_cerrando || IsDisposed) return;
+
+                    if (!resMis.Success || resMis.Data == null)
+                    {
+                        string error = string.IsNullOrWhiteSpace(resMis.Error)
+                            ? "No se pudieron cargar sus reservaciones desde el servidor."
+                            : $"No se pudieron cargar sus reservaciones: {resMis.Error}";
+                        MostrarErrorDashboard(error);
+                        return;
+                    }
+
+                    var lista = resMis.Data;
+                    var activas = lista.Count(r => r.Estado == "EnCurso");
+                    var restTotal = lista.Where(r => r.Estado != "Cancelada").Sum(r => r.TotalConsumosRestaurante);
+                    var saldoTotal = lista.Where(r => r.Estado != "Cancelada").Sum(r => r.SaldoPendiente);
+
+                    lblKpiOcupacion.Text = lista.Count.ToString();
+                    lblKpiLlegadas.Text = activas.ToString();
+                    lblKpiSalidas.Text = restTotal.ToString("C2");
+                    lblKpiIngresos.Text = saldoTotal.ToString("C2");
+
+                    if (_dgvRecientes != null)
+                        _dgvRecientes.DataSource = lista.Take(6).ToList();
+
+                    var enCurso = lista.FirstOrDefault(r => r.Estado == "EnCurso");
+                    _colorPuntoAviso = UiTheme.ColoresEstado(enCurso != null ? "Disponible" : "Reservada").Punto;
+                    lblAlertaLimpieza.Text = enCurso != null
+                        ? $"Estadía activa en habitación {enCurso.HabitacionNumero} ({enCurso.Codigo}). Puede solicitar servicio a la habitación con cargo a su folio."
+                        : "No tiene una estadía activa en este momento. Explore nuestras suites disponibles para planear su próxima visita.";
+                    pnlAlertaLimpieza.Invalidate();
+                    return;
+                }
+
+                if (_reportesCtrl == null) return;
+                var res = await _reportesCtrl.ObtenerDashboardAsync();
+                if (_cerrando || IsDisposed) return;
+
+                if (res.Success && res.Data != null)
+                {
+                    var k = res.Data;
+                    _ultimoKpi = k;
+                    lblKpiOcupacion.Text = $"{k.PorcentajeOcupacion}% ({k.HabitacionesOcupadas}/{k.TotalHabitacionesActivas})";
+                    lblKpiLlegadas.Text = k.LlegadasPendientesHoy.ToString();
+                    lblKpiSalidas.Text = k.SalidasProgramadasHoy.ToString();
+                    lblKpiIngresos.Text = RolActual == "Administrador"
+                        ? k.IngresosDelMes.ToString("C2")
+                        : k.PedidosActivosCocina.ToString();
+
+                    _colorPuntoAviso = UiTheme.ColoresEstado(k.HabitacionesEnLimpieza > 0 ? "EnLimpieza" : "Disponible").Punto;
+                    lblAlertaLimpieza.Text = k.HabitacionesEnLimpieza > 0
+                        ? $"{k.HabitacionesEnLimpieza} habitación(es) pendiente(s) de limpieza · {k.HabitacionesDisponibles} disponibles · {k.PedidosActivosCocina} comanda(s) activas en cocina."
+                        : $"Todas las habitaciones están listas · {k.HabitacionesDisponibles} disponibles · {k.PedidosActivosCocina} comanda(s) activas en cocina.";
+                    pnlAlertaLimpieza.Invalidate();
+                    _pnlGraficoDonut?.Invalidate();
+                }
+                else
+                {
+                    string error = string.IsNullOrWhiteSpace(res.Error)
+                        ? "No se pudieron obtener los indicadores operativos del servidor."
+                        : $"No se pudieron obtener los indicadores del hotel: {res.Error}";
+                    MostrarErrorDashboard(error);
+                }
+
+                if (_resCtrl != null && _dgvRecientes != null)
+                {
+                    var resRecientes = await _resCtrl.BuscarAsync();
+                    if (_cerrando || IsDisposed) return;
+                    if (resRecientes.Success && resRecientes.Data != null)
+                    {
+                        _dgvRecientes.DataSource = resRecientes.Data.Take(8).ToList();
+                    }
+                    else if (res.Success)
+                    {
+                        string errorRec = string.IsNullOrWhiteSpace(resRecientes.Error)
+                            ? "No se pudieron actualizar las reservaciones recientes."
+                            : $"No se pudieron actualizar las reservaciones recientes: {resRecientes.Error}";
+                        MostrarErrorDashboard(errorRec);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorDashboard($"Ocurrió un error al actualizar el resumen operativo: {ex.Message}");
             }
         }
     }

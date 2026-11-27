@@ -54,6 +54,7 @@ namespace Hotel.Tests.Unit
 
                 int anchoMarcaMinimo = 0;
                 int anchoMarcaMaximo = 0;
+                int maxContenedorEsperado = frm.LogicalToDeviceUnits(460);
 
                 foreach (var tamano in tamanos)
                 {
@@ -66,7 +67,7 @@ namespace Hotel.Tests.Unit
                     });
 
                     Assert.Null(ex);
-                    Assert.InRange(pnlMarca.Width, 340, 560);
+                    Assert.InRange(pnlMarca.Width, frm.LogicalToDeviceUnits(340), frm.LogicalToDeviceUnits(560));
                     Assert.True(tabAuth.Width > 300, $"tabAuth.Width={tabAuth.Width} en {tamano}");
                     Assert.True(tabAuth.Height > 300, $"tabAuth.Height={tabAuth.Height} en {tamano}");
                     Assert.True(lblNombreHotel.Bottom < btnDemoAdmin.Top,
@@ -75,10 +76,10 @@ namespace Hotel.Tests.Unit
                         $"btnDemoAdmin ({btnDemoAdmin.Bottom}) excedió pnlMarca ({pnlMarca.ClientSize.Height}) en {tamano}");
                     Assert.True(btnDemoCliente.Right <= pnlMarca.ClientSize.Width,
                         $"btnDemoCliente ({btnDemoCliente.Right}) excedió ancho de pnlMarca ({pnlMarca.ClientSize.Width}) en {tamano}");
-                    Assert.True(pnlLoginContenedor.Width <= 460,
-                        $"pnlLoginContenedor.Width={pnlLoginContenedor.Width} debe respetar máximo ~460px en {tamano}");
-                    Assert.True(pnlRegistroContenedor.Width <= 460,
-                        $"pnlRegistroContenedor.Width={pnlRegistroContenedor.Width} debe respetar máximo ~460px en {tamano}");
+                    Assert.True(pnlLoginContenedor.Width <= maxContenedorEsperado,
+                        $"pnlLoginContenedor.Width={pnlLoginContenedor.Width} excedió {maxContenedorEsperado} en {tamano}");
+                    Assert.True(pnlRegistroContenedor.Width <= maxContenedorEsperado,
+                        $"pnlRegistroContenedor.Width={pnlRegistroContenedor.Width} excedió {maxContenedorEsperado} en {tamano}");
 
                     if (tamano == new Size(900, 600))
                         anchoMarcaMinimo = pnlMarca.Width;
@@ -88,8 +89,95 @@ namespace Hotel.Tests.Unit
 
                 Assert.True(anchoMarcaMaximo > anchoMarcaMinimo,
                     $"pnlMarca debe escalar al agrandar ventana: 900x600={anchoMarcaMinimo}, 1920x1080={anchoMarcaMaximo}");
-                Assert.True(pnlLoginContenedor.Left > 12,
+                Assert.True(pnlLoginContenedor.Left > frm.LogicalToDeviceUnits(12),
                     $"pnlLoginContenedor debe centrarse en pantallas amplias (Left={pnlLoginContenedor.Left})");
+            });
+        }
+
+        [Fact]
+        public void FrmLogin_CambioPestanaRegistroCentraYRestablecerLimpiaPiiYRechazaTokenMalformado()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                using var frm = new FrmLogin(app);
+                frm.WindowState = FormWindowState.Normal;
+                frm.CreateControl();
+                _ = frm.Handle;
+                frm.Size = new Size(1280, 720);
+                frm.PerformLayout();
+
+                var tabAuth = EncontrarControl<TabControl>(frm, "tabAuth");
+                var btnIngresar = EncontrarControl<Button>(frm, "btnIngresar");
+                var btnRegistrar = EncontrarControl<Button>(frm, "btnRegistrar");
+                var pnlRegistroContenedor = EncontrarControl<Panel>(frm, "pnlRegistroContenedor");
+                var txtPassword = EncontrarControl<TextBox>(frm, "txtPassword");
+                var txtRegUser = EncontrarControl<TextBox>(frm, "txtRegUser");
+                var txtRegPass = EncontrarControl<TextBox>(frm, "txtRegPass");
+                var txtRegNumDoc = EncontrarControl<TextBox>(frm, "txtRegNumDoc");
+                var txtRegNombres = EncontrarControl<TextBox>(frm, "txtRegNombres");
+                var txtRegApellidos = EncontrarControl<TextBox>(frm, "txtRegApellidos");
+                var txtRegEmail = EncontrarControl<TextBox>(frm, "txtRegEmail");
+                var txtRegTel = EncontrarControl<TextBox>(frm, "txtRegTel");
+                var cboRegTipoDoc = EncontrarControl<ComboBox>(frm, "cboRegTipoDoc");
+
+                _ = tabAuth.Handle;
+                tabAuth.SelectedIndex = 1;
+                frm.PerformLayout();
+
+                Assert.Same(btnRegistrar, frm.AcceptButton);
+                Assert.True(pnlRegistroContenedor.Left > frm.LogicalToDeviceUnits(12),
+                    $"pnlRegistroContenedor debe centrarse al abrir pestaña Registro (Left={pnlRegistroContenedor.Left})");
+
+                txtPassword.Text = "Secreta123!";
+                txtRegUser.Text = "huesped.prueba";
+                txtRegPass.Text = "ClaveReg456!";
+                txtRegNumDoc.Text = "1-2345-6789";
+                txtRegNombres.Text = "Sofía";
+                txtRegApellidos.Text = "Méndez";
+                txtRegEmail.Text = "sofia@ejemplo.com";
+                txtRegTel.Text = "8888-9999";
+                cboRegTipoDoc.SelectedIndex = 2;
+
+                var restablecer = typeof(FrmLogin).GetMethod(
+                    "RestablecerEstadoTrasCierreSesion",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(restablecer);
+                restablecer!.Invoke(frm, null);
+
+                Assert.Equal(string.Empty, txtPassword.Text);
+                Assert.Equal(string.Empty, txtRegUser.Text);
+                Assert.Equal(string.Empty, txtRegPass.Text);
+                Assert.Equal(string.Empty, txtRegNumDoc.Text);
+                Assert.Equal(string.Empty, txtRegNombres.Text);
+                Assert.Equal(string.Empty, txtRegApellidos.Text);
+                Assert.Equal(string.Empty, txtRegEmail.Text);
+                Assert.Equal(string.Empty, txtRegTel.Text);
+                Assert.Equal(0, cboRegTipoDoc.SelectedIndex);
+                Assert.Equal(0, tabAuth.SelectedIndex);
+                Assert.Same(btnIngresar, frm.AcceptButton);
+
+                var abrirPrincipal = typeof(FrmLogin).GetMethod(
+                    "AbrirPrincipal",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(abrirPrincipal);
+
+                foreach (string tokenInvalido in new[] { "", "   ", "token\r\ninyectado", "token con espacios" })
+                {
+                    Assert.False(HotelApiClient.EsTokenValidoParaHeader(tokenInvalido));
+                    abrirPrincipal!.Invoke(frm, new object[]
+                    {
+                        new LoginResponseModel
+                        {
+                            UsuarioId = 9,
+                            Username = "invalido",
+                            NombreCompleto = "Prueba Token",
+                            Rol = "Cliente",
+                            Token = tokenInvalido
+                        }
+                    });
+                    Assert.Null(app.SesionActual);
+                }
             });
         }
 
@@ -109,6 +197,7 @@ namespace Hotel.Tests.Unit
                 _ = frm.Handle;
 
                 var pnlMenuLateral = EncontrarControl<Panel>(frm, "pnlMenuLateral");
+                var pnlDashboard = EncontrarControl<Panel>(frm, "pnlDashboard");
                 var flpAccesos = EncontrarControl<FlowLayoutPanel>(frm, "flpAccesos");
                 var pnlSuperior = EncontrarControl<Panel>(frm, "pnlSuperior");
                 var btnCerrarSesion = EncontrarControl<Button>(frm, "btnCerrarSesion");
@@ -119,6 +208,10 @@ namespace Hotel.Tests.Unit
                 Assert.True(flpAccesos.AutoSize);
                 Assert.True(flpAccesos.WrapContents);
                 Assert.True(lblTituloApp.AutoEllipsis);
+                Assert.True(EncontrarControl<Label>(frm, "lblKpiOcupacion").AutoEllipsis);
+                Assert.True(EncontrarControl<Label>(frm, "lblKpiLlegadas").AutoEllipsis);
+                Assert.True(EncontrarControl<Label>(frm, "lblKpiSalidas").AutoEllipsis);
+                Assert.True(EncontrarControl<Label>(frm, "lblKpiIngresos").AutoEllipsis);
 
                 var tamanos = new[]
                 {
@@ -129,6 +222,7 @@ namespace Hotel.Tests.Unit
 
                 int altoInferior620 = 0;
                 int altoInferior1080 = 0;
+                int altoVentana1080Real = 0;
 
                 foreach (var tamano in tamanos)
                 {
@@ -149,11 +243,24 @@ namespace Hotel.Tests.Unit
                     if (tamano == new Size(960, 620))
                         altoInferior620 = tlpInferior.Height;
                     if (tamano == new Size(1920, 1080))
+                    {
                         altoInferior1080 = tlpInferior.Height;
+                        altoVentana1080Real = frm.Height;
+                    }
                 }
 
-                Assert.True(altoInferior1080 > altoInferior620,
-                    $"tlpInferior debe crecer en 1080p: 960x620={altoInferior620}, 1920x1080={altoInferior1080}");
+                if (altoVentana1080Real >= 860)
+                {
+                    Assert.True(altoInferior1080 > altoInferior620,
+                        $"tlpInferior debe crecer en ventana amplia: 960x620={altoInferior620}, {frm.Size}={altoInferior1080}");
+                }
+
+                // Verificación independiente de la resolución física del monitor/CI simulando viewport 1080p
+                pnlDashboard.Dock = DockStyle.None;
+                pnlDashboard.Size = new Size(1650, 980);
+                pnlDashboard.PerformLayout();
+                Assert.True(tlpInferior.Height > altoInferior620 && tlpInferior.Height >= 450,
+                    $"tlpInferior en viewport 1650x980 debe superar {altoInferior620} y >= 450 (actual={tlpInferior.Height})");
             });
         }
 
@@ -197,6 +304,133 @@ namespace Hotel.Tests.Unit
                 Assert.True(estadoDer <= usuarioIzq, $"Badge conexión ({estadoDer}) solapa chip usuario ({usuarioIzq}).");
                 Assert.True(usuarioDer <= salirIzq, $"Chip usuario ({usuarioDer}) solapa botón Salir ({salirIzq}).");
                 Assert.True(salirDer <= pnlSuperior.ClientSize.Width, $"Botón Salir ({salirDer}) excede barra ({pnlSuperior.ClientSize.Width}).");
+            });
+        }
+
+        [Fact]
+        public void FrmPrincipal_RolClienteMuestraSuiteDestacadaYOcultaCheckIn()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                app.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 14,
+                    Username = "ana.solis",
+                    NombreCompleto = "Ana Solís",
+                    Rol = "Cliente",
+                    ClienteId = 7,
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+
+                using var frm = new FrmPrincipal(app);
+                frm.WindowState = FormWindowState.Normal;
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var btnAccesoCheckIn = EncontrarControl<Button>(frm, "btnAccesoCheckIn");
+                var suiteField = typeof(FrmPrincipal).GetField("_pnlSuiteDestacada", BindingFlags.Instance | BindingFlags.NonPublic);
+                var donutField = typeof(FrmPrincipal).GetField("_pnlGraficoDonut", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(suiteField);
+                Assert.NotNull(donutField);
+
+                var pnlSuite = Assert.IsType<Panel>(suiteField!.GetValue(frm));
+                var pnlDonut = Assert.IsType<Panel>(donutField!.GetValue(frm));
+
+                Assert.False(TieneEstadoVisiblePropio(btnAccesoCheckIn));
+                Assert.True(TieneEstadoVisiblePropio(pnlSuite));
+                Assert.False(TieneEstadoVisiblePropio(pnlDonut));
+
+                foreach (var tamano in new[] { new Size(960, 620), new Size(1920, 1080) })
+                {
+                    var ex = Record.Exception(() =>
+                    {
+                        frm.Size = tamano;
+                        frm.PerformLayout();
+                        using var bmp = new Bitmap(Math.Max(1, pnlSuite.Width), Math.Max(1, pnlSuite.Height));
+                        pnlSuite.DrawToBitmap(bmp, new Rectangle(Point.Empty, pnlSuite.Size));
+                    });
+                    Assert.Null(ex);
+                }
+            });
+        }
+
+        [Fact]
+        public void FrmPrincipal_AccesosRapidosEnvuelvenYDesenvuelvenSinSolaparTlpInferior()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                using var frm = new FrmPrincipal(app);
+                frm.WindowState = FormWindowState.Normal;
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var flpAccesos = EncontrarControl<FlowLayoutPanel>(frm, "flpAccesos");
+                var tlpInferior = EncontrarControl<TableLayoutPanel>(frm, "tlpInferior");
+
+                frm.Size = new Size(960, 620);
+                frm.PerformLayout();
+                int altoEstrecho = flpAccesos.Height;
+                Assert.True(flpAccesos.Bottom <= tlpInferior.Top,
+                    $"flpAccesos.Bottom ({flpAccesos.Bottom}) solapa tlpInferior.Top ({tlpInferior.Top}) en 960x620");
+
+                frm.Size = new Size(1366, 768);
+                frm.PerformLayout();
+                int altoAmplio = flpAccesos.Height;
+                Assert.True(altoAmplio < altoEstrecho,
+                    $"flpAccesos debe contraerse al pasar de 2 filas ({altoEstrecho}) a 1 fila ({altoAmplio})");
+                Assert.True(flpAccesos.Bottom <= tlpInferior.Top,
+                    $"flpAccesos.Bottom ({flpAccesos.Bottom}) solapa tlpInferior.Top ({tlpInferior.Top}) en 1366x768");
+
+                frm.Size = new Size(960, 620);
+                frm.PerformLayout();
+                Assert.Equal(altoEstrecho, flpAccesos.Height);
+                Assert.True(flpAccesos.Bottom <= tlpInferior.Top,
+                    $"flpAccesos.Bottom ({flpAccesos.Bottom}) solapa tlpInferior.Top ({tlpInferior.Top}) al volver a 960x620");
+            });
+        }
+
+        [Fact]
+        public void FrmPrincipal_AbrirFormularioCierraYDisponeFormularioAnterior()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                using var frm = new FrmPrincipal(app);
+                frm.WindowState = FormWindowState.Normal;
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var pnlContenedor = EncontrarControl<Panel>(frm, "pnlContenedor");
+                var btnClientes = EncontrarControl<Button>(frm, "btnClientes");
+                var btnHabitaciones = EncontrarControl<Button>(frm, "btnHabitaciones");
+                var abrirFormulario = typeof(FrmPrincipal).GetMethod(
+                    "AbrirFormulario",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(abrirFormulario);
+
+                var hijo1 = new Form { Name = "FrmHijoUno" };
+                var hijo2 = new Form { Name = "FrmHijoDos" };
+
+                abrirFormulario!.Invoke(frm, new object[] { hijo1, btnClientes });
+                Assert.False(hijo1.IsDisposed);
+                Assert.Equal(DockStyle.Fill, hijo1.Dock);
+                Assert.Same(pnlContenedor, hijo1.Parent);
+
+                abrirFormulario.Invoke(frm, new object[] { hijo2, btnHabitaciones });
+                Assert.True(hijo1.IsDisposed);
+                Assert.False(pnlContenedor.Controls.Contains(hijo1));
+                Assert.False(hijo2.IsDisposed);
+                Assert.Equal(DockStyle.Fill, hijo2.Dock);
+                Assert.Same(pnlContenedor, hijo2.Parent);
+
+                var onFormClosed = typeof(Form).GetMethod(
+                    "OnFormClosed",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(onFormClosed);
+                onFormClosed!.Invoke(frm, new object[] { new FormClosedEventArgs(CloseReason.UserClosing) });
+                Assert.True(hijo2.IsDisposed);
             });
         }
 
@@ -279,6 +513,13 @@ namespace Hotel.Tests.Unit
                     Assert.Null(ex);
                 }
             });
+        }
+
+        private static bool TieneEstadoVisiblePropio(Control control)
+        {
+            var getState = typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.NotNull(getState);
+            return (bool)getState!.Invoke(control, new object[] { 0x00000002 })!;
         }
 
         private static int ContarSuscriptoresEvento(object instancia, string nombreEvento)

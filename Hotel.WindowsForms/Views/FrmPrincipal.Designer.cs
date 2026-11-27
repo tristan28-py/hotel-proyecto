@@ -560,6 +560,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblKpiOcupacion
             // 
+            lblKpiOcupacion.AutoEllipsis = true;
             lblKpiOcupacion.Dock = DockStyle.Fill;
             lblKpiOcupacion.Font = new Font("Georgia", 18F);
             lblKpiOcupacion.ForeColor = Color.FromArgb(35, 33, 30);
@@ -572,6 +573,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblTitOcupacion
             // 
+            lblTitOcupacion.AutoEllipsis = true;
             lblTitOcupacion.Dock = DockStyle.Top;
             lblTitOcupacion.Font = new Font("Segoe UI", 9F);
             lblTitOcupacion.ForeColor = Color.FromArgb(109, 103, 94);
@@ -608,6 +610,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblKpiLlegadas
             // 
+            lblKpiLlegadas.AutoEllipsis = true;
             lblKpiLlegadas.Dock = DockStyle.Fill;
             lblKpiLlegadas.Font = new Font("Georgia", 21F);
             lblKpiLlegadas.ForeColor = Color.FromArgb(35, 33, 30);
@@ -620,6 +623,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblTitLlegadas
             // 
+            lblTitLlegadas.AutoEllipsis = true;
             lblTitLlegadas.Dock = DockStyle.Top;
             lblTitLlegadas.Font = new Font("Segoe UI", 9F);
             lblTitLlegadas.ForeColor = Color.FromArgb(109, 103, 94);
@@ -656,6 +660,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblKpiSalidas
             // 
+            lblKpiSalidas.AutoEllipsis = true;
             lblKpiSalidas.Dock = DockStyle.Fill;
             lblKpiSalidas.Font = new Font("Georgia", 21F);
             lblKpiSalidas.ForeColor = Color.FromArgb(35, 33, 30);
@@ -668,6 +673,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblTitSalidas
             // 
+            lblTitSalidas.AutoEllipsis = true;
             lblTitSalidas.Dock = DockStyle.Top;
             lblTitSalidas.Font = new Font("Segoe UI", 9F);
             lblTitSalidas.ForeColor = Color.FromArgb(109, 103, 94);
@@ -704,6 +710,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblKpiIngresos
             // 
+            lblKpiIngresos.AutoEllipsis = true;
             lblKpiIngresos.Dock = DockStyle.Fill;
             lblKpiIngresos.Font = new Font("Georgia", 19F);
             lblKpiIngresos.ForeColor = Color.FromArgb(31, 53, 46);
@@ -716,6 +723,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // lblTitIngresos
             // 
+            lblTitIngresos.AutoEllipsis = true;
             lblTitIngresos.Dock = DockStyle.Top;
             lblTitIngresos.Font = new Font("Segoe UI", 9F);
             lblTitIngresos.ForeColor = Color.FromArgb(109, 103, 94);

@@ -2,6 +2,7 @@ using System.Drawing.Drawing2D;
 using Hotel.WindowsForms.Controllers;
 using Hotel.WindowsForms.Helpers;
 using Hotel.WindowsForms.Models;
+using Hotel.WindowsForms.Services;
 
 namespace Hotel.WindowsForms.Views
 {
@@ -10,13 +11,25 @@ namespace Hotel.WindowsForms.Views
         private readonly HotelAppContext? _app;
         private readonly AuthMvcController? _authCtrl;
         private readonly Image? _fotoHero;
+        private readonly int _baseAnchoLogin;
+        private readonly int _baseAltoLogin;
+        private readonly int _baseAnchoRegistro;
+        private readonly int _baseAltoRegistro;
+        private readonly int _baseBtnDemoAlto;
         private bool _ajustandoLayout;
-        private int _marcaSeparatorY = 538;
+        private bool _autenticando;
+        private int _marcaSeparatorY;
         private int _apiCheckVersion;
 
         public FrmLogin()
         {
             InitializeComponent();
+            _baseAnchoLogin = pnlLoginContenedor.Width;
+            _baseAltoLogin = pnlLoginContenedor.Height;
+            _baseAnchoRegistro = pnlRegistroContenedor.Width;
+            _baseAltoRegistro = pnlRegistroContenedor.Height;
+            _baseBtnDemoAlto = btnDemoAdmin.Height;
+
             cboRegTipoDoc.SelectedIndex = 0;
             _fotoHero = ImagenPlatilloHelper.ObtenerFotoHero();
 
@@ -29,7 +42,7 @@ namespace Hotel.WindowsForms.Views
 
             // Tabs limpios y modernos en el panel derecho (sin pestañas grises clásicas)
             UiTheme.EstilizarTabControl(tabAuth);
-            tabAuth.ItemSize = new Size(210, 38);
+            tabAuth.ItemSize = new Size(LogicalToDeviceUnits(210), LogicalToDeviceUnits(38));
             tabLogin.BackColor = Color.White;
             tabRegistro.BackColor = Color.White;
             tabLogin.AutoScroll = true;
@@ -46,15 +59,27 @@ namespace Hotel.WindowsForms.Views
             EstilizarBotonSobreFoto(btnDemoCliente, destacado: false);
 
             Resize += (_, _) => AjustarLayoutResponsive();
-            pnlMarca.Resize += (_, _) => AjustarLayoutMarca();
-            tabAuth.Resize += (_, _) => AjustarPestanasYContenedores();
+            pnlMarca.Resize += (_, _) =>
+            {
+                if (!_ajustandoLayout) AjustarLayoutMarca();
+            };
+            tabAuth.Resize += (_, _) =>
+            {
+                if (!_ajustandoLayout) AjustarPestanasYContenedores();
+            };
             tabAuth.SelectedIndexChanged += (_, _) =>
             {
                 AcceptButton = tabAuth.SelectedIndex == 0 ? btnIngresar : btnRegistrar;
-                CentrarContenedoresAuth();
+                if (!_ajustandoLayout) CentrarContenedoresAuth();
             };
-            tabLogin.Resize += (_, _) => CentrarPanelEnTab(tabLogin, pnlLoginContenedor);
-            tabRegistro.Resize += (_, _) => CentrarPanelEnTab(tabRegistro, pnlRegistroContenedor);
+            tabLogin.Resize += (_, _) =>
+            {
+                if (!_ajustandoLayout) CentrarPanelEnTab(tabLogin, pnlLoginContenedor);
+            };
+            tabRegistro.Resize += (_, _) =>
+            {
+                if (!_ajustandoLayout) CentrarPanelEnTab(tabRegistro, pnlRegistroContenedor);
+            };
             lblEstadoApi.SizeChanged += (_, _) => AjustarAlturaContenedorLogin();
             Load += (_, _) =>
             {
@@ -107,7 +132,9 @@ namespace Hotel.WindowsForms.Views
             _ajustandoLayout = true;
             try
             {
-                int anchoMarca = Math.Clamp((int)(ClientSize.Width * 0.43), 340, 560);
+                int minMarca = LogicalToDeviceUnits(340);
+                int maxMarca = LogicalToDeviceUnits(560);
+                int anchoMarca = Math.Clamp((int)(ClientSize.Width * 0.43), minMarca, maxMarca);
                 if (pnlMarca.Width != anchoMarca)
                 {
                     pnlMarca.Width = anchoMarca;
@@ -132,24 +159,24 @@ namespace Hotel.WindowsForms.Views
             if (w <= 0 || h <= 0)
                 return;
 
-            int padX = Math.Clamp(w / 14, 24, 34);
-            int contentW = Math.Max(220, w - padX * 2);
+            int padX = Math.Clamp(w / 14, LogicalToDeviceUnits(24), LogicalToDeviceUnits(34));
+            int contentW = Math.Max(LogicalToDeviceUnits(220), w - padX * 2);
 
-            const int btnH = 32;
-            int bottomMargin = Math.Clamp(h / 24, 20, 32);
-            int btnY = Math.Max(220, h - bottomMargin - btnH);
-            int lblDemoH = Math.Max(15, lblAccesosDemo.GetPreferredSize(new Size(contentW, 0)).Height);
-            int lblDemoY = Math.Max(195, btnY - lblDemoH - 8);
-            int lineY = Math.Max(180, lblDemoY - 14);
+            int btnH = Math.Max(_baseBtnDemoAlto, LogicalToDeviceUnits(32));
+            int bottomMargin = Math.Clamp(h / 24, LogicalToDeviceUnits(20), LogicalToDeviceUnits(32));
+            int btnY = Math.Max(LogicalToDeviceUnits(220), h - bottomMargin - btnH);
+            int lblDemoH = Math.Max(LogicalToDeviceUnits(15), lblAccesosDemo.GetPreferredSize(new Size(contentW, 0)).Height);
+            int lblDemoY = Math.Max(LogicalToDeviceUnits(195), btnY - lblDemoH - LogicalToDeviceUnits(8));
+            int lineY = Math.Max(LogicalToDeviceUnits(180), lblDemoY - LogicalToDeviceUnits(14));
             _marcaSeparatorY = lineY;
 
             // Distribución horizontal de botones demo sin recorte lateral
-            int gap = w >= 420 ? 10 : 8;
+            int gap = w >= LogicalToDeviceUnits(420) ? LogicalToDeviceUnits(10) : LogicalToDeviceUnits(8);
             int anchoBotones = contentW - gap * 2;
             int baseW = anchoBotones / 3;
-            int adminW = baseW + 8;
-            int recepW = baseW - 2;
-            int clienteW = Math.Max(70, anchoBotones - adminW - recepW);
+            int adminW = baseW + LogicalToDeviceUnits(8);
+            int recepW = baseW - LogicalToDeviceUnits(2);
+            int clienteW = Math.Max(LogicalToDeviceUnits(70), anchoBotones - adminW - recepW);
 
             pnlMarca.SuspendLayout();
             try
@@ -166,16 +193,16 @@ namespace Hotel.WindowsForms.Views
                 lblNombreHotel.MaximumSize = new Size(contentW, 0);
 
                 int descH = lblDescripcionMarca.GetPreferredSize(new Size(contentW, 0)).Height;
-                int descY = Math.Max(120, lineY - 18 - descH);
-                int lineaY = Math.Max(104, descY - 14);
+                int descY = Math.Max(LogicalToDeviceUnits(120), lineY - LogicalToDeviceUnits(18) - descH);
+                int lineaY = Math.Max(LogicalToDeviceUnits(104), descY - LogicalToDeviceUnits(14));
 
                 int subH = lblSubtituloMarca.GetPreferredSize(new Size(contentW, 0)).Height;
-                int subY = Math.Max(78, lineaY - 10 - subH);
+                int subY = Math.Max(LogicalToDeviceUnits(78), lineaY - LogicalToDeviceUnits(10) - subH);
 
                 int titH = lblNombreHotel.GetPreferredSize(new Size(contentW, 0)).Height;
-                int titY = Math.Max(24, subY - 6 - titH);
+                int titY = Math.Max(LogicalToDeviceUnits(24), subY - LogicalToDeviceUnits(6) - titH);
 
-                lblNombreHotel.Location = new Point(padX - 2, titY);
+                lblNombreHotel.Location = new Point(Math.Max(0, padX - LogicalToDeviceUnits(2)), titY);
                 lblSubtituloMarca.Location = new Point(padX, subY);
                 pnlLineaDorada.Location = new Point(padX, lineaY);
                 lblDescripcionMarca.Location = new Point(padX, descY);
@@ -196,10 +223,14 @@ namespace Hotel.WindowsForms.Views
             int anchoTabArea = tabAuth.ClientSize.Width;
             if (anchoTabArea > 0)
             {
-                int anchoPestana = Math.Clamp((anchoTabArea - 12) / 2, 140, 220);
-                if (tabAuth.ItemSize.Width != anchoPestana)
+                int anchoPestana = Math.Clamp(
+                    (anchoTabArea - LogicalToDeviceUnits(12)) / 2,
+                    LogicalToDeviceUnits(140),
+                    LogicalToDeviceUnits(220));
+                int altoPestana = LogicalToDeviceUnits(38);
+                if (tabAuth.ItemSize.Width != anchoPestana || tabAuth.ItemSize.Height != altoPestana)
                 {
-                    tabAuth.ItemSize = new Size(anchoPestana, 38);
+                    tabAuth.ItemSize = new Size(anchoPestana, altoPestana);
                 }
             }
 
@@ -217,7 +248,8 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || pnlLoginContenedor.IsDisposed)
                 return;
 
-            int altoDeseado = Math.Max(430, lblEstadoApi.Bottom + 20);
+            int altoBase = Math.Max(_baseAltoLogin, LogicalToDeviceUnits(430));
+            int altoDeseado = Math.Max(altoBase, lblEstadoApi.Bottom + LogicalToDeviceUnits(20));
             if (pnlLoginContenedor.Height != altoDeseado)
             {
                 pnlLoginContenedor.Height = altoDeseado;
@@ -235,33 +267,51 @@ namespace Hotel.WindowsForms.Views
             if (availW <= 0 || availH <= 0)
                 return;
 
-            int cardW = Math.Clamp(availW - 24, 300, 460);
+            int margen = LogicalToDeviceUnits(12);
+            bool esLogin = ReferenceEquals(contenedor, pnlLoginContenedor);
+            int anchoBase = esLogin ? _baseAnchoLogin : _baseAnchoRegistro;
+            int maxCardW = Math.Max(anchoBase, LogicalToDeviceUnits(460));
+            int minCardW = Math.Min(maxCardW, Math.Max(LogicalToDeviceUnits(300), (int)(anchoBase * 0.80)));
+            int cardW = Math.Clamp(availW - margen * 2, minCardW, maxCardW);
+
             if (contenedor.Width != cardW)
             {
                 contenedor.Width = cardW;
             }
 
-            if (ReferenceEquals(contenedor, pnlLoginContenedor))
+            if (esLogin)
             {
-                int maxEstadoW = Math.Max(200, contenedor.Width - 32);
+                int maxEstadoW = Math.Max(LogicalToDeviceUnits(200), contenedor.Width - LogicalToDeviceUnits(32));
                 if (lblEstadoApi.MaximumSize.Width != maxEstadoW)
                 {
                     lblEstadoApi.MaximumSize = new Size(maxEstadoW, 0);
                 }
 
-                int altoDeseado = Math.Max(430, lblEstadoApi.Bottom + 20);
+                int altoBase = Math.Max(_baseAltoLogin, LogicalToDeviceUnits(430));
+                int altoDeseado = Math.Max(altoBase, lblEstadoApi.Bottom + LogicalToDeviceUnits(20));
                 if (contenedor.Height != altoDeseado)
                 {
                     contenedor.Height = altoDeseado;
                 }
             }
+            else if (contenedor.Height < _baseAltoRegistro)
+            {
+                contenedor.Height = _baseAltoRegistro;
+            }
 
-            int x = availW > contenedor.Width + 24
+            bool cabeHorizontal = availW >= contenedor.Width + margen * 2;
+            bool cabeVertical = availH >= contenedor.Height + margen * 2;
+            if (cabeHorizontal && cabeVertical && tab.AutoScrollPosition != Point.Empty)
+            {
+                tab.AutoScrollPosition = Point.Empty;
+            }
+
+            int x = cabeHorizontal
                 ? (availW - contenedor.Width) / 2
-                : 12 + tab.AutoScrollPosition.X;
-            int y = availH > contenedor.Height + 24
+                : margen + tab.AutoScrollPosition.X;
+            int y = cabeVertical
                 ? (availH - contenedor.Height) / 2
-                : 12 + tab.AutoScrollPosition.Y;
+                : margen + tab.AutoScrollPosition.Y;
 
             var nuevaUbicacion = new Point(x, y);
             if (contenedor.Location != nuevaUbicacion)
@@ -337,10 +387,11 @@ namespace Hotel.WindowsForms.Views
                 g.FillRectangle(grad, rect);
             }
 
-            int padX = Math.Clamp(rect.Width / 14, 24, 34);
+            int padX = Math.Clamp(rect.Width / 14, LogicalToDeviceUnits(24), LogicalToDeviceUnits(34));
+            int minLineY = LogicalToDeviceUnits(180);
             int lineY = _marcaSeparatorY > 0
-                ? Math.Clamp(_marcaSeparatorY, 180, Math.Max(180, rect.Height - 72))
-                : Math.Max(180, rect.Height - 104);
+                ? Math.Clamp(_marcaSeparatorY, minLineY, Math.Max(minLineY, rect.Height - LogicalToDeviceUnits(72)))
+                : Math.Max(minLineY, rect.Height - LogicalToDeviceUnits(104));
 
             using var pen = new Pen(Color.FromArgb(65, 245, 242, 236), 1f);
             g.DrawLine(pen, padX, lineY, rect.Width - padX, lineY);
@@ -348,9 +399,37 @@ namespace Hotel.WindowsForms.Views
 
         private void EstablecerEstadoApi(string mensaje, Color color)
         {
+            if (IsDisposed || lblEstadoApi.IsDisposed)
+                return;
+
             lblEstadoApi.ForeColor = color;
             lblEstadoApi.Text = mensaje;
             AjustarAlturaContenedorLogin();
+        }
+
+        private void EstablecerAutenticando(bool enCurso)
+        {
+            _autenticando = enCurso;
+            if (!IsDisposed)
+            {
+                btnIngresar.Enabled = !enCurso;
+                btnRegistrar.Enabled = !enCurso;
+            }
+        }
+
+        private void LimpiarCamposRegistro()
+        {
+            txtRegUser.Clear();
+            txtRegPass.Clear();
+            txtRegNumDoc.Clear();
+            txtRegNombres.Clear();
+            txtRegApellidos.Clear();
+            txtRegEmail.Clear();
+            txtRegTel.Clear();
+            if (cboRegTipoDoc.Items.Count > 0)
+            {
+                cboRegTipoDoc.SelectedIndex = 0;
+            }
         }
 
         private async Task VerificarEstadoApiAsync()
@@ -359,37 +438,49 @@ namespace Hotel.WindowsForms.Views
                 return;
 
             int version = ++_apiCheckVersion;
-            bool disponible = await _app.Api.VerificarSaludAsync();
-            if (IsDisposed || version != _apiCheckVersion)
-                return;
+            try
+            {
+                bool disponible = await _app.Api.VerificarSaludAsync();
+                if (IsDisposed || version != _apiCheckVersion)
+                    return;
 
-            if (disponible)
-            {
-                EstablecerEstadoApi(
-                    $"Servidor disponible ({_app.Api.BaseUrl}). Ingrese sus credenciales.",
-                    UiTheme.ColoresEstado("Disponible").Texto);
+                if (disponible)
+                {
+                    EstablecerEstadoApi(
+                        $"Servidor disponible ({_app.Api.BaseUrl}). Ingrese sus credenciales.",
+                        UiTheme.ColoresEstado("Disponible").Texto);
+                }
+                else
+                {
+                    EstablecerEstadoApi(
+                        $"No se detectó respuesta en {_app.Api.BaseUrl}. Verifique la dirección del servidor.",
+                        UiTheme.TextoSuave);
+                }
             }
-            else
+            catch
             {
-                EstablecerEstadoApi(
-                    $"No se detectó respuesta en {_app.Api.BaseUrl}. Verifique la dirección del servidor.",
-                    UiTheme.TextoSuave);
+                if (!IsDisposed && version == _apiCheckVersion)
+                {
+                    EstablecerEstadoApi(
+                        $"No se pudo verificar el servidor en {_app.Api.BaseUrl}.",
+                        UiTheme.TextoSuave);
+                }
             }
         }
 
         private void RestablecerEstadoTrasCierreSesion()
         {
             _apiCheckVersion++;
+            _autenticando = false;
             txtPassword.Clear();
-            txtRegPass.Clear();
+            LimpiarCamposRegistro();
             if (_app != null)
             {
                 txtApiUrl.Text = _app.Api.BaseUrl;
             }
             tabAuth.SelectedIndex = 0;
             AcceptButton = btnIngresar;
-            btnIngresar.Enabled = true;
-            btnRegistrar.Enabled = true;
+            EstablecerAutenticando(false);
             EstablecerEstadoApi("Sesión cerrada. Verificando disponibilidad del servidor...", UiTheme.TextoSuave);
         }
 
@@ -438,13 +529,14 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnIngresar_Click(object? sender, EventArgs e)
         {
-            if (_app == null || _authCtrl == null) return;
+            if (_app == null || _authCtrl == null || _autenticando) return;
             if (!IntentarActualizarUrlApi()) return;
 
             _apiCheckVersion++;
-            btnIngresar.Enabled = false;
+            EstablecerAutenticando(true);
             EstablecerEstadoApi("Verificando acceso...", UiTheme.TextoSuave);
 
+            LoginResponseModel? sesionAutenticada = null;
             try
             {
                 var res = await _authCtrl.LoginAsync(new LoginRequestModel
@@ -465,7 +557,7 @@ namespace Hotel.WindowsForms.Views
                     return;
                 }
 
-                if (string.IsNullOrWhiteSpace(res.Data.Token))
+                if (!HotelApiClient.EsTokenValidoParaHeader(res.Data.Token))
                 {
                     const string errorToken = "El servidor respondió sin un token de autenticación válido. Intente nuevamente.";
                     EstablecerEstadoApi(errorToken, UiTheme.PeligroTexto);
@@ -473,23 +565,37 @@ namespace Hotel.WindowsForms.Views
                     return;
                 }
 
-                AbrirPrincipal(res.Data);
+                sesionAutenticada = res.Data;
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed)
+                {
+                    string error = $"Error inesperado al iniciar sesión: {ex.Message}";
+                    EstablecerEstadoApi(error, UiTheme.PeligroTexto);
+                    MessageBox.Show(error, "Error de acceso", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             }
             finally
             {
-                if (!IsDisposed)
-                    btnIngresar.Enabled = true;
+                EstablecerAutenticando(false);
+            }
+
+            if (sesionAutenticada != null && !IsDisposed)
+            {
+                AbrirPrincipal(sesionAutenticada);
             }
         }
 
         private async void btnRegistrar_Click(object? sender, EventArgs e)
         {
-            if (_app == null || _authCtrl == null) return;
+            if (_app == null || _authCtrl == null || _autenticando) return;
             if (!IntentarActualizarUrlApi()) return;
 
             _apiCheckVersion++;
-            btnRegistrar.Enabled = false;
+            EstablecerAutenticando(true);
 
+            LoginResponseModel? sesionRegistrada = null;
             try
             {
                 var res = await _authCtrl.RegistrarHuespedAsync(new RegistroHuespedRequestModel
@@ -516,7 +622,7 @@ namespace Hotel.WindowsForms.Views
                     return;
                 }
 
-                if (string.IsNullOrWhiteSpace(res.Data.Token))
+                if (!HotelApiClient.EsTokenValidoParaHeader(res.Data.Token))
                 {
                     const string errorToken = "La cuenta se registró sin un token de sesión válido. Inicie sesión desde la pestaña de acceso.";
                     EstablecerEstadoApi(errorToken, UiTheme.PeligroTexto);
@@ -525,18 +631,32 @@ namespace Hotel.WindowsForms.Views
                 }
 
                 MessageBox.Show("Cuenta creada correctamente. Bienvenido a Hotel Costa Dorada.", "Registro exitoso", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                AbrirPrincipal(res.Data);
+                LimpiarCamposRegistro();
+                sesionRegistrada = res.Data;
+            }
+            catch (Exception ex)
+            {
+                if (!IsDisposed)
+                {
+                    string error = $"Error inesperado al registrar la cuenta: {ex.Message}";
+                    EstablecerEstadoApi(error, UiTheme.PeligroTexto);
+                    MessageBox.Show(error, "Error de registro", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
             }
             finally
             {
-                if (!IsDisposed)
-                    btnRegistrar.Enabled = true;
+                EstablecerAutenticando(false);
+            }
+
+            if (sesionRegistrada != null && !IsDisposed)
+            {
+                AbrirPrincipal(sesionRegistrada);
             }
         }
 
         private void AbrirPrincipal(LoginResponseModel sesion)
         {
-            if (_app == null || string.IsNullOrWhiteSpace(sesion.Token)) return;
+            if (_app == null || !HotelApiClient.EsTokenValidoParaHeader(sesion.Token)) return;
             _app.IniciarSesion(sesion);
             txtPassword.Clear();
             txtRegPass.Clear();
