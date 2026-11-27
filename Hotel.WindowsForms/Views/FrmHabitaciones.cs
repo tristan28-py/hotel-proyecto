@@ -32,11 +32,11 @@ namespace Hotel.WindowsForms.Views
 
             cboOrdenarPor.Items.AddRange(new object[]
             {
-                new OpcionOrden("Número", "numero"),
-                new OpcionOrden("Piso", "piso"),
-                new OpcionOrden("Precio ↑", "precio_asc"),
-                new OpcionOrden("Precio ↓", "precio_desc"),
-                new OpcionOrden("Estado", "estado")
+                new OpcionOrden("Piso y número", "numero"),
+                new OpcionOrden("Tarifa ↑", "tarifa_asc"),
+                new OpcionOrden("Tarifa ↓", "tarifa_desc"),
+                new OpcionOrden("Capacidad ↑", "capacidad_asc"),
+                new OpcionOrden("Capacidad ↓", "capacidad_desc")
             });
             cboOrdenarPor.SelectedIndex = 0;
 
@@ -331,20 +331,32 @@ namespace Hotel.WindowsForms.Views
             await CargarHabitacionesAsync();
         }
 
-        private static string MapearOrdenParaApi(string clave) => clave switch
-        {
-            "precio_asc" => "tarifa_asc",
-            "precio_desc" => "tarifa_desc",
-            _ => clave
-        };
-
         private static List<HabitacionModel> OrdenarHabitaciones(IEnumerable<HabitacionModel> habitaciones, string clave) => clave switch
         {
-            "piso" => habitaciones.OrderBy(h => h.Piso).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
-            "precio_asc" => habitaciones.OrderBy(h => h.PrecioBasePorNoche).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
-            "precio_desc" => habitaciones.OrderByDescending(h => h.PrecioBasePorNoche).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
-            "estado" => habitaciones.OrderBy(h => h.EstadoOperativo, StringComparer.OrdinalIgnoreCase).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
-            _ => habitaciones.OrderBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList()
+            "tarifa_asc" => habitaciones
+                .OrderBy(h => h.PrecioBasePorNoche)
+                .ThenBy(h => h.Piso)
+                .ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            "tarifa_desc" => habitaciones
+                .OrderByDescending(h => h.PrecioBasePorNoche)
+                .ThenBy(h => h.Piso)
+                .ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            "capacidad_asc" => habitaciones
+                .OrderBy(h => h.CapacidadAdultos + h.CapacidadNinos)
+                .ThenBy(h => h.Piso)
+                .ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            "capacidad_desc" => habitaciones
+                .OrderByDescending(h => h.CapacidadAdultos + h.CapacidadNinos)
+                .ThenBy(h => h.Piso)
+                .ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase)
+                .ToList(),
+            _ => habitaciones
+                .OrderBy(h => h.Piso)
+                .ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase)
+                .ToList()
         };
 
         private async Task CargarHabitacionesAsync(bool desdeTiempoReal = false)
@@ -401,7 +413,6 @@ namespace Hotel.WindowsForms.Views
                 : null;
             int? capacidadMin = numFiltroCapacidad.Value > 0 ? (int)numFiltroCapacidad.Value : null;
             string ordenClave = (cboOrdenarPor.SelectedItem as OpcionOrden)?.Clave ?? "numero";
-            string ordenApi = MapearOrdenParaApi(ordenClave);
 
             _cargandoHabitaciones = true;
             try
@@ -427,7 +438,7 @@ namespace Hotel.WindowsForms.Views
                         capacidadMin,
                         tarifaMin,
                         tarifaMax,
-                        ordenApi);
+                        ordenClave);
                 }
 
                 if (IsDisposed) return;
@@ -438,13 +449,22 @@ namespace Hotel.WindowsForms.Views
                     return;
                 }
 
-                IEnumerable<HabitacionModel> datos = res.Data;
-                if (fechaInicio.HasValue && !string.IsNullOrWhiteSpace(estado))
+                List<HabitacionModel> listaFinal;
+                if (fechaInicio.HasValue)
                 {
-                    datos = datos.Where(h => string.Equals(h.EstadoOperativo, estado, StringComparison.OrdinalIgnoreCase));
+                    IEnumerable<HabitacionModel> datos = res.Data;
+                    if (!string.IsNullOrWhiteSpace(estado))
+                    {
+                        datos = datos.Where(h => string.Equals(h.EstadoOperativo, estado, StringComparison.OrdinalIgnoreCase));
+                    }
+
+                    listaFinal = OrdenarHabitaciones(datos, ordenClave);
+                }
+                else
+                {
+                    listaFinal = res.Data;
                 }
 
-                List<HabitacionModel> listaFinal = OrdenarHabitaciones(datos, ordenClave);
                 RenderizarHabitaciones(listaFinal);
             }
             finally

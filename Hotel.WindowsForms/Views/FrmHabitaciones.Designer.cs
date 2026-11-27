@@ -397,7 +397,7 @@ namespace Hotel.WindowsForms.Views
             cboOrdenarPor.Location = new Point(74, 41);
             cboOrdenarPor.Margin = new Padding(3, 3, 10, 4);
             cboOrdenarPor.Name = "cboOrdenarPor";
-            cboOrdenarPor.Size = new Size(118, 23);
+            cboOrdenarPor.Size = new Size(134, 23);
             cboOrdenarPor.TabIndex = 12;
             // 
             // chkFiltrarFechas

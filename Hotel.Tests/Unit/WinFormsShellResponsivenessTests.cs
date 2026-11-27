@@ -708,8 +708,45 @@ namespace Hotel.Tests.Unit
                 _ = frm.Handle;
 
                 var cboOrdenarPor = EncontrarControl<ComboBox>(frm, "cboOrdenarPor");
-                var textosOrden = cboOrdenarPor.Items.Cast<object>().Select(o => o.ToString()).ToList();
-                Assert.Equal(new[] { "Número", "Piso", "Precio ↑", "Precio ↓", "Estado" }, textosOrden);
+                var opciones = cboOrdenarPor.Items.Cast<object>().ToList();
+                var textosOrden = opciones.Select(o => o.ToString()).ToList();
+                var clavesOrden = opciones
+                    .Select(o => o.GetType().GetProperty("Clave")?.GetValue(o)?.ToString())
+                    .ToList();
+
+                Assert.Equal(
+                    new[] { "Piso y número", "Tarifa ↑", "Tarifa ↓", "Capacidad ↑", "Capacidad ↓" },
+                    textosOrden);
+                Assert.Equal(
+                    new[] { "numero", "tarifa_asc", "tarifa_desc", "capacidad_asc", "capacidad_desc" },
+                    clavesOrden);
+
+                var ordenar = typeof(FrmHabitaciones).GetMethod(
+                    "OrdenarHabitaciones",
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.NotNull(ordenar);
+
+                var muestraOrden = new List<HabitacionModel>
+                {
+                    new() { Id = 1, Numero = "202", Piso = 2, CapacidadAdultos = 2, CapacidadNinos = 0, PrecioBasePorNoche = 120m },
+                    new() { Id = 2, Numero = "101", Piso = 1, CapacidadAdultos = 4, CapacidadNinos = 2, PrecioBasePorNoche = 300m },
+                    new() { Id = 3, Numero = "102", Piso = 1, CapacidadAdultos = 2, CapacidadNinos = 1, PrecioBasePorNoche = 180m }
+                };
+
+                var porNumero = Assert.IsType<List<HabitacionModel>>(ordenar!.Invoke(null, new object[] { muestraOrden, "numero" }));
+                Assert.Equal(new[] { "101", "102", "202" }, porNumero.Select(h => h.Numero));
+
+                var porTarifaAsc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "tarifa_asc" }));
+                Assert.Equal(new[] { "202", "102", "101" }, porTarifaAsc.Select(h => h.Numero));
+
+                var porTarifaDesc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "tarifa_desc" }));
+                Assert.Equal(new[] { "101", "102", "202" }, porTarifaDesc.Select(h => h.Numero));
+
+                var porCapAsc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "capacidad_asc" }));
+                Assert.Equal(new[] { "202", "102", "101" }, porCapAsc.Select(h => h.Numero));
+
+                var porCapDesc = Assert.IsType<List<HabitacionModel>>(ordenar.Invoke(null, new object[] { muestraOrden, "capacidad_desc" }));
+                Assert.Equal(new[] { "101", "102", "202" }, porCapDesc.Select(h => h.Numero));
 
                 var flpMapa = EncontrarControl<FlowLayoutPanel>(frm, "flpMapa");
                 var renderizar = typeof(FrmHabitaciones).GetMethod(
