@@ -2750,6 +2750,477 @@ namespace Hotel.Tests.Unit
             });
         }
 
+        [Fact]
+        public void Task6_FrmReportesOcupacion_Carga6ReportesRedimensionaYDibujaGraficoPorPestana()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                var solicitudes = new List<string>();
+                using var handler = new DelegateHttpMessageHandler((req, _) =>
+                {
+                    string pathAndQuery = req.RequestUri!.PathAndQuery;
+                    lock (solicitudes)
+                    {
+                        solicitudes.Add(pathAndQuery);
+                    }
+
+                    string path = req.RequestUri.AbsolutePath;
+                    if (path.EndsWith("/api/reportes/ocupacion-periodo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var periodo = new ReporteOcupacionPeriodoModel
+                        {
+                            FechaInicio = new DateOnly(2026, 11, 1),
+                            FechaFin = new DateOnly(2026, 11, 25),
+                            DiasPeriodo = 25,
+                            TotalHabitaciones = 12,
+                            HabitacionesActivas = 11,
+                            HabitacionesFueraDeServicio = 1,
+                            HabitacionesOperativas = 10,
+                            NochesOcupadas = 140,
+                            NochesReservadas = 45,
+                            NochesLibres = 65,
+                            NochesFueraDeServicio = 25,
+                            NochesDisponiblesTotales = 250,
+                            PorcentajeOcupacionPeriodo = 56.0m,
+                            PorcentajeCompromisoPeriodo = 74.0m,
+                            ResumenPorDia = Enumerable.Range(0, 25).Select(i => new OcupacionDiaResumenModel
+                            {
+                                Fecha = new DateOnly(2026, 11, 1).AddDays(i),
+                                Ocupadas = 4 + (i % 4),
+                                Reservadas = 1 + (i % 3),
+                                Disponibles = 3,
+                                FueraDeServicio = 1
+                            }).ToList(),
+                            DetallePorHabitacion = new List<OcupacionHabitacionResumenModel>
+                            {
+                                new()
+                                {
+                                    HabitacionId = 1,
+                                    Numero = "101",
+                                    Piso = 1,
+                                    TipoHabitacion = "Suite Vista Mar",
+                                    EstadoOperativoActual = "Ocupada",
+                                    Activa = true,
+                                    NochesOcupadas = 18,
+                                    NochesReservadas = 4,
+                                    NochesDisponibles = 3,
+                                    NochesFueraDeServicio = 0,
+                                    PorcentajeOcupacion = 72.0m
+                                },
+                                new()
+                                {
+                                    HabitacionId = 2,
+                                    Numero = "204",
+                                    Piso = 2,
+                                    TipoHabitacion = "Junior Suite",
+                                    EstadoOperativoActual = "Disponible",
+                                    Activa = true,
+                                    NochesOcupadas = 10,
+                                    NochesReservadas = 5,
+                                    NochesDisponibles = 10,
+                                    NochesFueraDeServicio = 0,
+                                    PorcentajeOcupacion = 40.0m
+                                }
+                            }
+                        };
+                        return Task.FromResult(JsonResponse(periodo));
+                    }
+
+                    if (path.Contains("/api/reportes/ocupacion-mensual/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var mensual = Enumerable.Range(1, 12).Select(m => new ResumenMensualOcupacionModel
+                        {
+                            Anio = 2026,
+                            Mes = m,
+                            MesNombre = new DateTime(2026, m, 1).ToString("MMMM"),
+                            CantidadReservaciones = 5 + m,
+                            TotalFacturado = 1200m + m * 350m
+                        }).ToList();
+                        return Task.FromResult(JsonResponse(mensual));
+                    }
+
+                    if (path.EndsWith("/api/reportes/ingresos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var ingresos = new ReporteIngresosModel
+                        {
+                            FechaInicio = new DateOnly(2026, 11, 1),
+                            FechaFin = new DateOnly(2026, 11, 25),
+                            TotalPagosRecibidos = 6200m,
+                            TotalHospedajeProyectado = 7100m,
+                            TotalConsumosRestaurante = 890m,
+                            CantidadTransacciones = 2,
+                            DetallePagos = new List<PagoModel>
+                            {
+                                new()
+                                {
+                                    Id = 1,
+                                    ReservacionId = 10,
+                                    CodigoReservacion = "RES-2026-0010",
+                                    Monto = 3200m,
+                                    MetodoPago = "TarjetaCredito",
+                                    FechaPago = new DateTime(2026, 11, 5, 16, 0, 0, DateTimeKind.Utc),
+                                    TipoComprobante = "Factura",
+                                    NumeroComprobante = "FAC-2026-0010"
+                                },
+                                new()
+                                {
+                                    Id = 2,
+                                    ReservacionId = 11,
+                                    CodigoReservacion = "RES-2026-0011",
+                                    Monto = 3000m,
+                                    MetodoPago = "TransferenciaBancaria",
+                                    FechaPago = new DateTime(2026, 11, 14, 19, 30, 0, DateTimeKind.Utc),
+                                    TipoComprobante = "Recibo",
+                                    NumeroComprobante = "REC-2026-0011"
+                                }
+                            }
+                        };
+                        return Task.FromResult(JsonResponse(ingresos));
+                    }
+
+                    if (path.EndsWith("/api/reportes/platillos-top", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var platillos = new List<PlatilloMasSolicitadoModel>
+                        {
+                            new() { PlatilloId = 1, Nombre = "Ceviche Guanacasteco", Categoria = "Entradas", CantidadTotalSolicitada = 32, MontoTotalGenerado = 576m },
+                            new() { PlatilloId = 2, Nombre = "Casado Tico Premium", Categoria = "Platos Fuertes", CantidadTotalSolicitada = 24, MontoTotalGenerado = 576m }
+                        };
+                        return Task.FromResult(JsonResponse(platillos));
+                    }
+
+                    if (path.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var reservas = new List<ReservacionModel>
+                        {
+                            new()
+                            {
+                                Id = 10,
+                                Codigo = "RES-2026-0010",
+                                ClienteNombreCompleto = "Sofía Méndez",
+                                HabitacionNumero = "101",
+                                TipoHabitacionNombre = "Suite Vista Mar",
+                                FechaInicio = new DateOnly(2026, 11, 1),
+                                FechaFin = new DateOnly(2026, 11, 4),
+                                Estado = "EnCurso",
+                                CantidadHuespedes = 2,
+                                CostoTotal = 900m,
+                                TotalPagado = 500m,
+                                SaldoPendiente = 400m
+                            },
+                            new()
+                            {
+                                Id = 11,
+                                Codigo = "RES-2026-0011",
+                                ClienteNombreCompleto = "Carlos Mora",
+                                HabitacionNumero = "204",
+                                TipoHabitacionNombre = "Junior Suite",
+                                FechaInicio = new DateOnly(2026, 11, 5),
+                                FechaFin = new DateOnly(2026, 11, 8),
+                                Estado = "Confirmada",
+                                CantidadHuespedes = 2,
+                                CostoTotal = 750m,
+                                TotalPagado = 750m,
+                                SaldoPendiente = 0m
+                            }
+                        };
+                        return Task.FromResult(JsonResponse(reservas));
+                    }
+
+                    if (path.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var pedidos = new List<PedidoRestauranteModel>
+                        {
+                            new()
+                            {
+                                Id = 51,
+                                ReservacionId = 10,
+                                CodigoReservacion = "RES-2026-0010",
+                                HabitacionNumero = "101",
+                                ClienteNombre = "Sofía Méndez",
+                                FechaPedido = new DateTime(2026, 11, 2, 18, 0, 0, DateTimeKind.Utc),
+                                FechaHoraDeseada = new DateTime(2026, 11, 2, 18, 30, 0, DateTimeKind.Utc),
+                                EsRoomService = true,
+                                EstadoPedido = "Entregado",
+                                Subtotal = 60m,
+                                RecargoServicio = 6m,
+                                Total = 66m
+                            },
+                            new()
+                            {
+                                Id = 52,
+                                ReservacionId = 11,
+                                CodigoReservacion = "RES-2026-0011",
+                                HabitacionNumero = "204",
+                                ClienteNombre = "Carlos Mora",
+                                FechaPedido = new DateTime(2026, 11, 6, 13, 0, 0, DateTimeKind.Utc),
+                                FechaHoraDeseada = new DateTime(2026, 11, 6, 13, 20, 0, DateTimeKind.Utc),
+                                EsRoomService = false,
+                                NumeroMesa = "M-04",
+                                EstadoPedido = "EnCocina",
+                                Subtotal = 42m,
+                                RecargoServicio = 0m,
+                                Total = 42m
+                            }
+                        };
+                        return Task.FromResult(JsonResponse(pedidos));
+                    }
+
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                });
+
+                var app = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                using var frm = new FrmReportesOcupacion(app);
+                var avisos = new List<string>();
+                frm.NotificarUsuarioOverride = (msg, _, _) => avisos.Add(msg);
+
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var tabReportes = EncontrarControl<TabControl>(frm, "tabReportes");
+                var pnlGrafico = EncontrarControl<Panel>(frm, "pnlGrafico");
+                var flpFiltros = EncontrarControl<FlowLayoutPanel>(frm, "flpFiltros");
+                var dtpInicio = EncontrarControl<DateTimePicker>(frm, "dtpInicio");
+                var dtpFin = EncontrarControl<DateTimePicker>(frm, "dtpFin");
+                var numAnio = EncontrarControl<NumericUpDown>(frm, "numAnio");
+                var cboEstadoReserva = EncontrarControl<ComboBox>(frm, "cboEstadoReserva");
+                var cboEstadoPedido = EncontrarControl<ComboBox>(frm, "cboEstadoPedido");
+
+                var dgvOcupacionDia = EncontrarControl<DataGridView>(frm, "dgvOcupacionDia");
+                var dgvOcupacionHab = EncontrarControl<DataGridView>(frm, "dgvOcupacionHab");
+                var dgvMensual = EncontrarControl<DataGridView>(frm, "dgvMensual");
+                var dgvIngresos = EncontrarControl<DataGridView>(frm, "dgvIngresos");
+                var dgvPlatillosTop = EncontrarControl<DataGridView>(frm, "dgvPlatillosTop");
+                var dgvReservacionesRep = EncontrarControl<DataGridView>(frm, "dgvReservacionesRep");
+                var dgvPedidosRep = EncontrarControl<DataGridView>(frm, "dgvPedidosRep");
+
+                Assert.Equal(6, tabReportes.TabPages.Count);
+
+                // Verificar acentos en encabezados clave
+                Assert.Equal("Año", dgvMensual.Columns["Anio"]!.HeaderText);
+                Assert.Equal("Método", dgvIngresos.Columns["MetodoPago"]!.HeaderText);
+                Assert.Equal("Categoría", dgvPlatillosTop.Columns["Categoria"]!.HeaderText);
+
+                // Configurar filtros y ejecutar carga de los 6 reportes
+                dtpInicio.Value = new DateTime(2026, 11, 1);
+                dtpFin.Value = new DateTime(2026, 11, 25);
+                numAnio.Value = 2026;
+                cboEstadoReserva.SelectedItem = "Confirmada";
+                cboEstadoPedido.SelectedItem = "EnCocina";
+
+                await frm.CargarReportesAsync();
+                Assert.Empty(avisos);
+
+                // Verificar que todos los endpoints recibieron los filtros correctos
+                Assert.Contains(solicitudes, s =>
+                    s.StartsWith("/api/reportes/ocupacion-periodo", StringComparison.OrdinalIgnoreCase) &&
+                    s.Contains("fechaInicio=2026-11-01") &&
+                    s.Contains("fechaFin=2026-11-25"));
+                Assert.Contains(solicitudes, s =>
+                    s.Equals("/api/reportes/ocupacion-mensual/2026", StringComparison.OrdinalIgnoreCase));
+                Assert.Contains(solicitudes, s =>
+                    s.StartsWith("/api/reportes/ingresos", StringComparison.OrdinalIgnoreCase) &&
+                    s.Contains("fechaInicio=2026-11-01") &&
+                    s.Contains("fechaFin=2026-11-25"));
+                Assert.Contains(solicitudes, s =>
+                    s.StartsWith("/api/reportes/platillos-top", StringComparison.OrdinalIgnoreCase) &&
+                    s.Contains("fechaInicio=2026-11-01") &&
+                    s.Contains("fechaFin=2026-11-25"));
+                Assert.Contains(solicitudes, s =>
+                    s.StartsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase) &&
+                    s.Contains("estado=Confirmada") &&
+                    s.Contains("desde=2026-11-01") &&
+                    s.Contains("hasta=2026-11-25"));
+                Assert.Contains(solicitudes, s =>
+                    s.StartsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase) &&
+                    s.Contains("estado=EnCocina") &&
+                    s.Contains("desde=2026-11-01") &&
+                    s.Contains("hasta=2026-11-25"));
+
+                // Verificar filas pobladas en las 6 pestañas
+                Assert.Equal(25, dgvOcupacionDia.Rows.Count);
+                Assert.Equal(2, dgvOcupacionHab.Rows.Count);
+                Assert.Equal(12, dgvMensual.Rows.Count);
+                Assert.Equal(2, dgvIngresos.Rows.Count);
+                Assert.Equal(2, dgvPlatillosTop.Rows.Count);
+                Assert.Equal(2, dgvReservacionesRep.Rows.Count);
+                Assert.Equal(2, dgvPedidosRep.Rows.Count);
+
+                // Verificar formateo legible en grillas de ingresos y pedidos
+                Assert.Equal("Tarjeta de crédito", dgvIngresos.Rows[0].Cells["MetodoPago"].FormattedValue?.ToString());
+                Assert.Equal("Room Service", dgvPedidosRep.Rows[0].Cells["EsRoomService"].FormattedValue?.ToString());
+                Assert.Equal("Mesa M-04", dgvPedidosRep.Rows[1].Cells["EsRoomService"].FormattedValue?.ToString());
+
+                var pnlContenido = EncontrarControl<Panel>(frm, "pnlContenido");
+
+                // Redimensionar a compacto, mediano y amplio y dibujar gráfico en cada pestaña
+                Size[] tamanos = { new(760, 520), new(1100, 700), new(1600, 960) };
+                foreach (var tamano in tamanos)
+                {
+                    frm.ClientSize = tamano;
+                    frm.PerformLayout();
+                    flpFiltros.PerformLayout();
+
+                    Assert.True(pnlContenido.Top >= flpFiltros.Bottom, $"pnlContenido.Top={pnlContenido.Top} < flpFiltros.Bottom={flpFiltros.Bottom} en {tamano}");
+                    foreach (Control ctrlFiltro in flpFiltros.Controls)
+                    {
+                        Assert.True(ctrlFiltro.Right <= frm.ClientSize.Width, $"Filtro '{ctrlFiltro.Name}' desbordado ({ctrlFiltro.Right} > {frm.ClientSize.Width}) en {tamano}");
+                    }
+
+                    Assert.True(tabReportes.Width >= 600, $"tabReportes.Width={tabReportes.Width} en {tamano}");
+                    Assert.True(tabReportes.Height >= 150, $"tabReportes.Height={tabReportes.Height} en {tamano}");
+                    Assert.True(pnlGrafico.Width >= 600, $"pnlGrafico.Width={pnlGrafico.Width} en {tamano}");
+                    Assert.True(pnlGrafico.Height >= 120, $"pnlGrafico.Height={pnlGrafico.Height} en {tamano}");
+
+                    for (int tabIdx = 0; tabIdx < tabReportes.TabPages.Count; tabIdx++)
+                    {
+                        tabReportes.SelectedIndex = tabIdx;
+                        tabReportes.PerformLayout();
+
+                        if (tabIdx == 0)
+                        {
+                            Assert.True(dgvOcupacionDia.Width >= 180, $"dgvOcupacionDia.Width={dgvOcupacionDia.Width} en {tamano}");
+                            Assert.True(dgvOcupacionHab.Width >= 240, $"dgvOcupacionHab.Width={dgvOcupacionHab.Width} en {tamano}");
+                            Assert.True(dgvOcupacionDia.Height >= 100, $"dgvOcupacionDia.Height={dgvOcupacionDia.Height} en {tamano}");
+                        }
+
+                        using var bmp = new Bitmap(Math.Max(1, pnlGrafico.Width), Math.Max(1, pnlGrafico.Height));
+                        var exPaint = Record.Exception(() => pnlGrafico.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height)));
+                        Assert.Null(exPaint);
+                    }
+                }
+            });
+        }
+
+        [Fact]
+        public void Task6_FrmReportesOcupacion_ValidaFechasSuperficieErroresYGraficoVacioNoFalla()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                int llamadas = 0;
+                using var handler = new DelegateHttpMessageHandler((req, _) =>
+                {
+                    Interlocked.Increment(ref llamadas);
+                    if (req.RequestUri!.AbsolutePath.EndsWith("/api/reportes/ingresos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                        {
+                            Content = new StringContent("{\"success\":false,\"error\":\"Error simulado en ingresos\"}", Encoding.UTF8, "application/json")
+                        });
+                    }
+
+                    if (req.RequestUri.AbsolutePath.EndsWith("/api/reportes/ocupacion-periodo", StringComparison.OrdinalIgnoreCase))
+                        return Task.FromResult(JsonResponse(new ReporteOcupacionPeriodoModel()));
+                    if (req.RequestUri.AbsolutePath.Contains("/api/reportes/ocupacion-mensual/", StringComparison.OrdinalIgnoreCase))
+                        return Task.FromResult(JsonResponse(new List<ResumenMensualOcupacionModel>()));
+                    if (req.RequestUri.AbsolutePath.EndsWith("/api/reportes/platillos-top", StringComparison.OrdinalIgnoreCase))
+                        return Task.FromResult(JsonResponse(new List<PlatilloMasSolicitadoModel>()));
+                    if (req.RequestUri.AbsolutePath.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase))
+                        return Task.FromResult(JsonResponse(new List<ReservacionModel>()));
+                    if (req.RequestUri.AbsolutePath.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                        return Task.FromResult(JsonResponse(new List<PedidoRestauranteModel>()));
+
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                });
+
+                var app = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                using var frm = new FrmReportesOcupacion(app);
+                var avisos = new List<string>();
+                frm.NotificarUsuarioOverride = (msg, _, _) => avisos.Add(msg);
+
+                frm.CreateControl();
+                _ = frm.Handle;
+                frm.ClientSize = new Size(760, 520);
+
+                var tabReportes = EncontrarControl<TabControl>(frm, "tabReportes");
+                var pnlGrafico = EncontrarControl<Panel>(frm, "pnlGrafico");
+                var dtpInicio = EncontrarControl<DateTimePicker>(frm, "dtpInicio");
+                var dtpFin = EncontrarControl<DateTimePicker>(frm, "dtpFin");
+
+                // 1. Gráfico con datasets vacíos no lanza excepciones en ninguna pestaña
+                for (int i = 0; i < tabReportes.TabPages.Count; i++)
+                {
+                    tabReportes.SelectedIndex = i;
+                    using var bmp = new Bitmap(Math.Max(1, pnlGrafico.Width), Math.Max(1, pnlGrafico.Height));
+                    Assert.Null(Record.Exception(() => pnlGrafico.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height))));
+                }
+
+                // 2. Rango de fechas inválido bloquea llamadas API y avisa al usuario
+                dtpInicio.Value = new DateTime(2026, 11, 25);
+                dtpFin.Value = new DateTime(2026, 11, 10);
+                await frm.CargarReportesAsync();
+                Assert.Equal(0, llamadas);
+                Assert.NotEmpty(avisos);
+
+                // 3. Error parcial de API se reporta al usuario (no se silencia)
+                avisos.Clear();
+                dtpInicio.Value = new DateTime(2026, 11, 1);
+                dtpFin.Value = new DateTime(2026, 11, 25);
+                await frm.CargarReportesAsync();
+                Assert.Equal(6, llamadas);
+                Assert.Contains(avisos, a => a.Contains("Error simulado en ingresos", StringComparison.OrdinalIgnoreCase));
+
+                // 4. Respuesta obsoleta de una carga anterior NO sobrescribe la carga más reciente (_versionCarga)
+                var tcsLento = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var tcsEnVuelo = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                int conteoMensual = 0;
+
+                using var handlerConcurrencia = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+                    if (path.Contains("/api/reportes/ocupacion-mensual/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int n = Interlocked.Increment(ref conteoMensual);
+                        if (n == 1)
+                        {
+                            tcsEnVuelo.TrySetResult(true);
+                            return await tcsLento.Task;
+                        }
+                        return JsonResponse(new List<ResumenMensualOcupacionModel>
+                        {
+                            new() { Anio = 2026, Mes = 11, MesNombre = "Noviembre", CantidadReservaciones = 9, TotalFacturado = 3300m }
+                        });
+                    }
+
+                    if (path.EndsWith("/api/reportes/ocupacion-periodo", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new ReporteOcupacionPeriodoModel());
+                    if (path.EndsWith("/api/reportes/ingresos", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new ReporteIngresosModel());
+                    if (path.EndsWith("/api/reportes/platillos-top", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<PlatilloMasSolicitadoModel>());
+                    if (path.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<ReservacionModel>());
+                    if (path.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(new List<PedidoRestauranteModel>());
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                var appConc = new HotelAppContext(new HotelApiClient("http://localhost:5295", handlerConcurrencia));
+                using var frmConc = new FrmReportesOcupacion(appConc);
+                frmConc.NotificarUsuarioOverride = (_, _, _) => { };
+                frmConc.CreateControl();
+                _ = frmConc.Handle;
+
+                var dgvMensualConc = EncontrarControl<DataGridView>(frmConc, "dgvMensual");
+                Task cargaLenta = frmConc.CargarReportesAsync();
+                await tcsEnVuelo.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+                await frmConc.CargarReportesAsync();
+                Assert.Single(dgvMensualConc.Rows);
+                Assert.Equal("Noviembre", Assert.IsType<ResumenMensualOcupacionModel>(dgvMensualConc.Rows[0].DataBoundItem).MesNombre);
+
+                tcsLento.TrySetResult(JsonResponse(new List<ResumenMensualOcupacionModel>
+                {
+                    new() { Anio = 2026, Mes = 1, MesNombre = "EneroObsoleto", CantidadReservaciones = 1, TotalFacturado = 100m },
+                    new() { Anio = 2026, Mes = 2, MesNombre = "FebreroObsoleto", CantidadReservaciones = 2, TotalFacturado = 200m }
+                }));
+                await cargaLenta;
+
+                Assert.Single(dgvMensualConc.Rows);
+                Assert.Equal("Noviembre", Assert.IsType<ResumenMensualOcupacionModel>(dgvMensualConc.Rows[0].DataBoundItem).MesNombre);
+            });
+        }
+
         private static T? EncontrarAncestro<T>(Control control) where T : Control
         {
             Control? actual = control.Parent;
