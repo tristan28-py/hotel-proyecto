@@ -19,9 +19,14 @@ namespace Hotel.WindowsForms.Views
         private CotizacionResponseModel? _cotizacionActual;
         private bool _sincronizandoFechas;
         private int _versionCotizacion;
+        private bool _creandoReservacion;
         private bool _suscritoTiempoReal;
         private bool _refrescoEnCurso;
         private bool _refrescoPendiente;
+
+        internal CotizacionResponseModel? CotizacionActual => _cotizacionActual;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Action<string, string, MessageBoxIcon>? NotificarUsuarioOverride { get; set; }
 
         public FrmNuevaReservacion()
         {
@@ -73,6 +78,7 @@ namespace Hotel.WindowsForms.Views
             splitAsistente.SizeChanged += (_, _) => AjustarSplitAsistente();
             calRangoFechas.HandleCreated += (_, _) => AcomodarControlesCotizacion();
             calRangoFechas.Resize += (_, _) => AcomodarControlesCotizacion();
+            calRangoFechas.DateSelected += calRangoFechas_DateSelected;
             Disposed += (_, _) =>
             {
                 DesuscribirTiempoReal();
@@ -120,7 +126,8 @@ namespace Hotel.WindowsForms.Views
             try
             {
                 lblHoraLlegada.Location = new Point(x, y + LogicalToDeviceUnits(4));
-                dtpHoraLlegada.Location = new Point(x + LogicalToDeviceUnits(112), y);
+                int xHora = Math.Max(x + LogicalToDeviceUnits(112), lblHoraLlegada.Right + LogicalToDeviceUnits(8));
+                dtpHoraLlegada.Location = new Point(xHora, y);
                 y = Math.Max(lblHoraLlegada.Bottom, dtpHoraLlegada.Bottom) + gap;
 
                 lblCliente.Location = new Point(x, y);
@@ -237,27 +244,27 @@ namespace Hotel.WindowsForms.Views
             if (_sincronizandoFechas)
                 return;
 
-            _sincronizandoFechas = true;
             try
             {
-                DateTime entrada = dtpEntrada.Value.Date;
-                DateTime salida = dtpSalida.Value.Date;
-                if (salida <= entrada)
+                _sincronizandoFechas = true;
+                try
                 {
-                    salida = entrada.AddDays(1);
-                    if (salida <= dtpSalida.MaxDate && dtpSalida.Value.Date != salida)
-                        dtpSalida.Value = salida;
+                    DateTime entrada = dtpEntrada.Value.Date;
+                    DateTime salida = dtpSalida.Value.Date;
+                    if (salida <= entrada)
+                    {
+                        salida = entrada.AddDays(1);
+                        if (salida <= dtpSalida.MaxDate && dtpSalida.Value.Date != salida)
+                            dtpSalida.Value = salida;
+                    }
+
+                    SincronizarCalendarioDesdePickers(entrada, salida);
+                }
+                finally
+                {
+                    _sincronizandoFechas = false;
                 }
 
-                SincronizarCalendarioDesdePickers(entrada, salida);
-            }
-            finally
-            {
-                _sincronizandoFechas = false;
-            }
-
-            try
-            {
                 await AlCambiarParametrosEstadiaAsync();
             }
             catch (Exception ex)
@@ -271,40 +278,65 @@ namespace Hotel.WindowsForms.Views
             if (_sincronizandoFechas)
                 return;
 
-            _sincronizandoFechas = true;
             try
             {
-                DateTime entrada = e.Start.Date;
-                DateTime salida = e.End.Date;
-                if (salida <= entrada)
-                    salida = entrada.AddDays(1);
+                _sincronizandoFechas = true;
+                try
+                {
+                    DateTime entrada = e.Start.Date;
+                    DateTime salida = e.End.Date;
+                    bool rangoUnSoloDia = salida <= entrada;
+                    if (rangoUnSoloDia)
+                        salida = entrada.AddDays(1);
 
-                DateTime maxFinCalendario = entrada.AddDays(Math.Max(0, calRangoFechas.MaxSelectionCount - 1));
-                if (salida > maxFinCalendario)
-                    salida = maxFinCalendario;
+                    DateTime maxFinCalendario = entrada.AddDays(Math.Max(0, calRangoFechas.MaxSelectionCount - 1));
+                    bool excedeMaximo = salida > maxFinCalendario;
+                    if (excedeMaximo)
+                        salida = maxFinCalendario;
 
-                DateTime entradaSegura = ClampFecha(entrada, dtpEntrada.MinDate, dtpEntrada.MaxDate);
-                DateTime salidaSegura = ClampFecha(salida, dtpSalida.MinDate, dtpSalida.MaxDate);
+                    DateTime entradaSegura = ClampFecha(entrada, dtpEntrada.MinDate, dtpEntrada.MaxDate);
+                    DateTime salidaSegura = ClampFecha(salida, dtpSalida.MinDate, dtpSalida.MaxDate);
 
-                if (dtpEntrada.Value.Date != entradaSegura)
-                    dtpEntrada.Value = entradaSegura;
-                if (dtpSalida.Value.Date != salidaSegura)
-                    dtpSalida.Value = salidaSegura;
+                    if (dtpEntrada.Value.Date != entradaSegura)
+                        dtpEntrada.Value = entradaSegura;
+                    if (dtpSalida.Value.Date != salidaSegura)
+                        dtpSalida.Value = salidaSegura;
 
-                SincronizarCalendarioDesdePickers(entradaSegura, salidaSegura);
-            }
-            finally
-            {
-                _sincronizandoFechas = false;
-            }
+                    // No sobrescribir SelectionRange en selecciones de un día durante arrastre en MonthCalendar.
+                    if (!rangoUnSoloDia && excedeMaximo)
+                        SincronizarCalendarioDesdePickers(entradaSegura, salidaSegura);
+                }
+                finally
+                {
+                    _sincronizandoFechas = false;
+                }
 
-            try
-            {
                 await AlCambiarParametrosEstadiaAsync();
             }
             catch (Exception ex)
             {
                 MostrarErrorSiActivo($"Error al actualizar fechas desde el calendario: {ex.Message}");
+            }
+        }
+
+        private void calRangoFechas_DateSelected(object? sender, DateRangeEventArgs e)
+        {
+            if (_sincronizandoFechas)
+                return;
+
+            if (e.End.Date <= e.Start.Date)
+            {
+                _sincronizandoFechas = true;
+                try
+                {
+                    DateTime entrada = dtpEntrada.Value.Date;
+                    DateTime salida = dtpSalida.Value.Date;
+                    SincronizarCalendarioDesdePickers(entrada, salida);
+                }
+                finally
+                {
+                    _sincronizandoFechas = false;
+                }
             }
         }
 
@@ -392,18 +424,21 @@ namespace Hotel.WindowsForms.Views
             try
             {
                 if (e.RowIndex >= 0 && dgvDisponibles.Rows[e.RowIndex].DataBoundItem is HabitacionModel h)
-                {
-                    _habSeleccionada = h;
-                    _cotizacionActual = null;
-                    int version = ++_versionCotizacion;
-                    lblCotizacion.Text = "Calculando cotización...";
-                    await CotizarAsync(version);
-                }
+                    await SeleccionarYCotizarHabitacionAsync(h);
             }
             catch (Exception ex)
             {
                 MostrarErrorSiActivo($"Error al cotizar la habitación: {ex.Message}");
             }
+        }
+
+        internal async Task SeleccionarYCotizarHabitacionAsync(HabitacionModel h)
+        {
+            _habSeleccionada = h;
+            _cotizacionActual = null;
+            int version = ++_versionCotizacion;
+            lblCotizacion.Text = "Calculando cotización...";
+            await CotizarAsync(version);
         }
 
         private async void cboClientes_SelectedIndexChanged(object? sender, EventArgs e)
@@ -437,6 +472,11 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnCrearReserva_Click(object? sender, EventArgs e)
         {
+            if (_creandoReservacion)
+                return;
+
+            _creandoReservacion = true;
+            btnCrearReserva.Enabled = false;
             try
             {
                 await CrearReservacionAsync();
@@ -444,6 +484,12 @@ namespace Hotel.WindowsForms.Views
             catch (Exception ex)
             {
                 MostrarErrorSiActivo($"Error al crear la reservación: {ex.Message}", "Reservación");
+            }
+            finally
+            {
+                _creandoReservacion = false;
+                if (!IsDisposed)
+                    btnCrearReserva.Enabled = true;
             }
         }
 
@@ -478,9 +524,9 @@ namespace Hotel.WindowsForms.Views
                 MostrarErrorSiActivo(ObtenerMensajeError(tiposRes.Error, "No se pudieron cargar los tipos de habitación."));
             }
 
-            cboTipo.DataSource = listaTipos;
             cboTipo.DisplayMember = "Nombre";
             cboTipo.ValueMember = "Id";
+            cboTipo.DataSource = listaTipos;
 
             await CargarClientesAsync(mostrarErrores: true);
             if (IsDisposed) return;
@@ -503,9 +549,9 @@ namespace Hotel.WindowsForms.Views
             if (cliRes.Success && cliRes.Data != null)
             {
                 int? clientePrevio = cboClientes.SelectedValue as int?;
-                cboClientes.DataSource = cliRes.Data;
                 cboClientes.DisplayMember = "NombreCompleto";
                 cboClientes.ValueMember = "Id";
+                cboClientes.DataSource = cliRes.Data;
 
                 if (clientePrevio.HasValue && cliRes.Data.Any(c => c.Id == clientePrevio.Value))
                     cboClientes.SelectedValue = clientePrevio.Value;
@@ -594,6 +640,16 @@ namespace Hotel.WindowsForms.Views
                 return;
             }
 
+            if (!res.Data.Disponible)
+            {
+                _cotizacionActual = null;
+                string detalle = string.IsNullOrWhiteSpace(res.Data.MensajeDisponibilidad)
+                    ? "La habitación no se encuentra disponible para el rango seleccionado."
+                    : res.Data.MensajeDisponibilidad;
+                lblCotizacion.Text = $"Habitación no disponible para estas fechas: {detalle}";
+                return;
+            }
+
             _cotizacionActual = res.Data;
             AplicarResumenCotizacion(res.Data);
         }
@@ -614,20 +670,30 @@ namespace Hotel.WindowsForms.Views
             numAnticipo.Value = Math.Clamp(c.MontoAnticipoRequerido, numAnticipo.Minimum, numAnticipo.Maximum);
         }
 
-        private async Task CrearReservacionAsync()
+        internal async Task CrearReservacionAsync()
         {
             if (_resCtrl == null)
                 return;
 
-            if (_habSeleccionada == null)
+            var habSeleccionada = _habSeleccionada;
+            if (habSeleccionada == null)
             {
-                MessageBox.Show("Seleccione una habitación de la lista.", "Falta habitación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                NotificarUsuario("Seleccione una habitación de la lista.", "Falta habitación", MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (_cotizacionActual == null || !_cotizacionActual.Disponible)
+            {
+                NotificarUsuario(
+                    "Debe contar con una cotización vigente y disponible antes de crear la reservación.",
+                    "Cotización requerida",
+                    MessageBoxIcon.Warning);
                 return;
             }
 
             if (cboClientes.SelectedValue is not int clienteId)
             {
-                MessageBox.Show("Seleccione un huésped.", "Falta huésped", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                NotificarUsuario("Seleccione un huésped.", "Falta huésped", MessageBoxIcon.Warning);
                 return;
             }
 
@@ -635,14 +701,14 @@ namespace Hotel.WindowsForms.Views
             DateOnly fechaFin = DateOnly.FromDateTime(dtpSalida.Value);
             if (fechaFin <= fechaInicio)
             {
-                MessageBox.Show("La fecha de salida debe ser posterior a la fecha de entrada.", "Fechas inválidas", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                NotificarUsuario("La fecha de salida debe ser posterior a la fecha de entrada.", "Fechas inválidas", MessageBoxIcon.Warning);
                 return;
             }
 
             var req = new CrearReservacionRequestModel
             {
                 ClienteId = clienteId,
-                HabitacionId = _habSeleccionada.Id,
+                HabitacionId = habSeleccionada.Id,
                 FechaInicio = fechaInicio,
                 FechaFin = fechaFin,
                 HoraLlegadaPactada = TimeOnly.FromDateTime(dtpHoraLlegada.Value),
@@ -661,19 +727,17 @@ namespace Hotel.WindowsForms.Views
 
             if (!res.Success || res.Data == null)
             {
-                MessageBox.Show(
+                NotificarUsuario(
                     ObtenerMensajeError(res.Error, "No se pudo crear la reservación."),
                     "No se pudo crear la reservación",
-                    MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
                 await BuscarDisponiblesAsync(mostrarErrores: false);
                 return;
             }
 
-            MessageBox.Show(
+            NotificarUsuario(
                 $"Reservación creada.\nCódigo: {res.Data.Codigo}\nEstado: {UiTheme.EtiquetaEstadoLegible(res.Data.Estado)}\nTotal: {res.Data.CostoTotal:C2}",
                 "Reservación guardada",
-                MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
 
             _habSeleccionada = null;
@@ -785,7 +849,21 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || !IsHandleCreated)
                 return;
 
-            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            NotificarUsuario(mensaje, titulo, MessageBoxIcon.Warning);
+        }
+
+        private void NotificarUsuario(string mensaje, string titulo, MessageBoxIcon icono)
+        {
+            if (NotificarUsuarioOverride != null)
+            {
+                NotificarUsuarioOverride(mensaje, titulo, icono);
+                return;
+            }
+
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, icono);
         }
     }
 }

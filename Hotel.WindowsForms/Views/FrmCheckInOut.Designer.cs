@@ -466,7 +466,7 @@ namespace Hotel.WindowsForms.Views
             grpCheckOut.Controls.Add(lblObsOut);
             grpCheckOut.Controls.Add(lblComp);
             grpCheckOut.Controls.Add(lblAjustes);
-            grpCheckOut.Location = new Point(10, 464);
+            grpCheckOut.Location = new Point(10, 488);
             grpCheckOut.Name = "grpCheckOut";
             grpCheckOut.Size = new Size(358, 148);
             grpCheckOut.TabIndex = 3;
@@ -552,7 +552,7 @@ namespace Hotel.WindowsForms.Views
             grpPago.Controls.Add(lblRef);
             grpPago.Controls.Add(lblMetodo);
             grpPago.Controls.Add(lblMonto);
-            grpPago.Location = new Point(10, 308);
+            grpPago.Location = new Point(10, 332);
             grpPago.Name = "grpPago";
             grpPago.Size = new Size(358, 146);
             grpPago.TabIndex = 2;
@@ -636,7 +636,7 @@ namespace Hotel.WindowsForms.Views
             grpCheckIn.Controls.Add(btnConfirmar);
             grpCheckIn.Controls.Add(txtAcompanantes);
             grpCheckIn.Controls.Add(txtLlaves);
-            grpCheckIn.Location = new Point(10, 150);
+            grpCheckIn.Location = new Point(10, 174);
             grpCheckIn.Name = "grpCheckIn";
             grpCheckIn.Size = new Size(358, 148);
             grpCheckIn.TabIndex = 1;
@@ -727,7 +727,7 @@ namespace Hotel.WindowsForms.Views
             lblResumenFolio.Location = new Point(10, 10);
             lblResumenFolio.Name = "lblResumenFolio";
             lblResumenFolio.Padding = new Padding(8);
-            lblResumenFolio.Size = new Size(358, 132);
+            lblResumenFolio.Size = new Size(358, 156);
             lblResumenFolio.TabIndex = 0;
             lblResumenFolio.Text = "Seleccione una reservación para consultar su folio.";
             // 

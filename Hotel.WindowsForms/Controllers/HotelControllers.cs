@@ -12,8 +12,14 @@ namespace Hotel.WindowsForms.Controllers
         public LoginResponseModel? SesionActual { get; private set; }
 
         public HotelAppContext(string apiBaseUrl)
+            : this(new HotelApiClient(apiBaseUrl))
         {
-            Api = new HotelApiClient(apiBaseUrl);
+        }
+
+        internal HotelAppContext(HotelApiClient api)
+        {
+            ArgumentNullException.ThrowIfNull(api);
+            Api = api;
             Realtime = new HotelRealtimeService();
         }
 

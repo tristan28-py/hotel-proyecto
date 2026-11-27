@@ -197,8 +197,8 @@ namespace Hotel.WindowsForms.Helpers
             ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
             ArgumentNullException.ThrowIfNull(cuenta);
 
-            var pagos = cuenta.Pagos ?? new List<PagoModel>();
-            var pedidos = cuenta.Pedidos ?? new List<PedidoRestauranteModel>();
+            var pagos = (cuenta.Pagos ?? new List<PagoModel>()).Where(p => p != null).ToList();
+            var pedidos = (cuenta.Pedidos ?? new List<PedidoRestauranteModel>()).Where(p => p != null).ToList();
 
             Document.Create(container =>
             {
@@ -256,8 +256,9 @@ namespace Hotel.WindowsForms.Helpers
                                 string referencia = string.IsNullOrWhiteSpace(p.ReferenciaTransaccion)
                                     ? string.Empty
                                     : $" | Ref: {p.ReferenciaTransaccion}";
+                                string comprobanteTxt = $"{p.TipoComprobante} {p.NumeroComprobante}".Trim();
                                 col.Item().Text(
-                                    $"  - {FormatearFechaLocal(p.FechaPago)} | {p.MetodoPago} | {p.TipoComprobante} {p.NumeroComprobante}{referencia} | {p.Monto:C2}");
+                                    $"  - {FormatearFechaLocal(p.FechaPago)} | {FormatearMetodoPago(p.MetodoPago)} | {comprobanteTxt}{referencia} | {p.Monto:C2}");
                             }
                         }
                     });
@@ -276,10 +277,14 @@ namespace Hotel.WindowsForms.Helpers
             ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
             ArgumentNullException.ThrowIfNull(comprobante);
 
-            var pago = comprobante.Pago ?? new PagoModel();
-            var consumos = comprobante.ConsumosRestaurante ?? new List<PedidoRestauranteModel>();
+            PagoModel? pago = comprobante.Pago;
+            var consumos = (comprobante.ConsumosRestaurante ?? new List<PedidoRestauranteModel>())
+                .Where(p => p != null)
+                .ToList();
 
-            string tituloComprobante = $"{pago.TipoComprobante} {pago.NumeroComprobante}".Trim();
+            string tituloComprobante = pago == null
+                ? "Comprobante de pago"
+                : $"{pago.TipoComprobante} {pago.NumeroComprobante}".Trim();
             if (string.IsNullOrWhiteSpace(tituloComprobante))
                 tituloComprobante = "Comprobante de pago";
 
@@ -317,12 +322,19 @@ namespace Hotel.WindowsForms.Helpers
                         col.Spacing(10);
 
                         col.Item().Text("Detalle del Pago").FontSize(12).Bold().FontColor("#1F352E");
-                        col.Item().Text($"- Monto pagado: {pago.Monto:C2}").Bold();
-                        col.Item().Text($"- Método de pago: {pago.MetodoPago}");
-                        col.Item().Text($"- Fecha del pago: {FormatearFechaLocal(pago.FechaPago)}");
-                        col.Item().Text($"- Referencia de transacción: {(string.IsNullOrWhiteSpace(pago.ReferenciaTransaccion) ? "N/A" : pago.ReferenciaTransaccion)}");
-                        if (!string.IsNullOrWhiteSpace(pago.Notas))
-                            col.Item().Text($"- Notas: {pago.Notas}");
+                        if (pago == null)
+                        {
+                            col.Item().Text("- Sin detalle de pago registrado.").FontColor("#6D675E");
+                        }
+                        else
+                        {
+                            col.Item().Text($"- Monto pagado: {pago.Monto:C2}").Bold();
+                            col.Item().Text($"- Método de pago: {FormatearMetodoPago(pago.MetodoPago)}");
+                            col.Item().Text($"- Fecha del pago: {FormatearFechaLocal(pago.FechaPago)}");
+                            col.Item().Text($"- Referencia de transacción: {(string.IsNullOrWhiteSpace(pago.ReferenciaTransaccion) ? "N/A" : pago.ReferenciaTransaccion)}");
+                            if (!string.IsNullOrWhiteSpace(pago.Notas))
+                                col.Item().Text($"- Notas: {pago.Notas}");
+                        }
 
                         col.Item().PaddingTop(6).Text("Resumen de Estado de Cuenta").FontSize(12).Bold().FontColor("#1F352E");
                         col.Item().Text($"- Hospedaje: {comprobante.CostoHospedaje:C2}");
@@ -373,6 +385,9 @@ namespace Hotel.WindowsForms.Helpers
 
                 foreach (var pedido in pedidos)
                 {
+                    if (pedido == null)
+                        continue;
+
                     string servicio = pedido.EsRoomService
                         ? "Room Service"
                         : string.IsNullOrWhiteSpace(pedido.NumeroMesa)
@@ -397,7 +412,7 @@ namespace Hotel.WindowsForms.Helpers
 
         private static string FormatearDetallePedido(PedidoRestauranteModel pedido)
         {
-            var detalles = pedido.Detalles ?? new List<DetallePedidoModel>();
+            var detalles = (pedido.Detalles ?? new List<DetallePedidoModel>()).Where(d => d != null).ToList();
             string items = detalles.Count == 0
                 ? "Sin detalle de platillos"
                 : string.Join(", ", detalles.Select(d =>
@@ -413,6 +428,16 @@ namespace Hotel.WindowsForms.Helpers
 
             return items;
         }
+
+        private static string FormatearMetodoPago(string? metodo) => (metodo?.Trim() ?? string.Empty) switch
+        {
+            "" => "N/A",
+            "TarjetaCredito" => "Tarjeta de crédito",
+            "TarjetaDebito" => "Tarjeta de débito",
+            "TransferenciaBancaria" => "Transferencia bancaria",
+            "Efectivo" => "Efectivo",
+            var otro => otro
+        };
 
         private static string FormatearFechaLocal(DateTime fecha) =>
             fecha == DateTime.MinValue ? "-" : fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm");

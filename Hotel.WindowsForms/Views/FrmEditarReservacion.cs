@@ -11,7 +11,13 @@ namespace Hotel.WindowsForms.Views
         private readonly ReservacionModel? _reserva;
 
         private bool _cargandoFormulario;
+        private bool _guardando;
         private int _versionCotizacion;
+
+        public bool RequiereRecarga { get; private set; }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Action<string, string, MessageBoxIcon>? NotificarUsuarioOverride { get; set; }
 
         public FrmEditarReservacion()
         {
@@ -35,6 +41,11 @@ namespace Hotel.WindowsForms.Views
 
         private async void FrmEditarReservacion_Load(object? sender, EventArgs e)
         {
+            await CargarDatosInicialesAsync();
+        }
+
+        internal async Task CargarDatosInicialesAsync()
+        {
             if (_habCtrl == null || _reserva == null)
                 return;
 
@@ -49,26 +60,49 @@ namespace Hotel.WindowsForms.Views
                 if (IsDisposed)
                     return;
 
+                var listaHabs = new List<HabitacionModel>();
                 if (habsRes.Success && habsRes.Data != null)
                 {
-                    var items = habsRes.Data
-                        .Select(h => new
-                        {
-                            h.Id,
-                            Texto = $"Hab. {h.Numero} - {h.TipoHabitacionNombre} (Cap: {h.CapacidadAdultos + h.CapacidadNinos}, {h.PrecioBasePorNoche:C2}/noche)"
-                        })
-                        .ToList();
-
-                    cboHabitacion.DataSource = items;
-                    cboHabitacion.DisplayMember = "Texto";
-                    cboHabitacion.ValueMember = "Id";
-                    cboHabitacion.SelectedValue = _reserva.HabitacionId;
+                    listaHabs.AddRange(habsRes.Data);
                 }
                 else
                 {
                     MostrarErrorSiActivo(
                         ObtenerMensajeError(habsRes.Error, "No se pudo cargar el catálogo de habitaciones."),
                         "Habitaciones");
+                }
+
+                if (_reserva.HabitacionId > 0 && !listaHabs.Any(h => h.Id == _reserva.HabitacionId))
+                {
+                    listaHabs.Add(new HabitacionModel
+                    {
+                        Id = _reserva.HabitacionId,
+                        Numero = string.IsNullOrWhiteSpace(_reserva.HabitacionNumero)
+                            ? $"#{_reserva.HabitacionId}"
+                            : _reserva.HabitacionNumero,
+                        TipoHabitacionNombre = string.IsNullOrWhiteSpace(_reserva.TipoHabitacionNombre)
+                            ? "Habitación actual (inactiva)"
+                            : $"{_reserva.TipoHabitacionNombre} (inactiva)",
+                        Activa = false
+                    });
+                }
+
+                if (listaHabs.Count > 0)
+                {
+                    var items = listaHabs
+                        .Select(h => new
+                        {
+                            h.Id,
+                            Texto = h.Activa
+                                ? $"Hab. {h.Numero} - {h.TipoHabitacionNombre} (Cap: {h.CapacidadAdultos + h.CapacidadNinos}, {h.PrecioBasePorNoche:C2}/noche)"
+                                : $"Hab. {h.Numero} - {h.TipoHabitacionNombre}"
+                        })
+                        .ToList();
+
+                    cboHabitacion.DisplayMember = "Texto";
+                    cboHabitacion.ValueMember = "Id";
+                    cboHabitacion.DataSource = items;
+                    cboHabitacion.SelectedValue = _reserva.HabitacionId;
                 }
 
                 DateTime entrada = ClampFecha(_reserva.FechaInicio.ToDateTime(TimeOnly.MinValue), dtpEntrada.MinDate, dtpEntrada.MaxDate);
@@ -138,23 +172,33 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnGuardar_Click(object? sender, EventArgs e)
         {
+            await GuardarCambiosAsync();
+        }
+
+        internal async Task<bool> GuardarCambiosAsync()
+        {
+            if (_guardando)
+                return false;
+
+            _guardando = true;
+            btnGuardar.Enabled = false;
             try
             {
                 if (_resCtrl == null || _reserva == null)
-                    return;
+                    return false;
 
                 if (cboHabitacion.SelectedValue is not int habId)
                 {
-                    MessageBox.Show("Seleccione una habitación válida.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
+                    NotificarUsuario("Seleccione una habitación válida.", "Validación", MessageBoxIcon.Warning);
+                    return false;
                 }
 
                 DateOnly entrada = DateOnly.FromDateTime(dtpEntrada.Value);
                 DateOnly salida = DateOnly.FromDateTime(dtpSalida.Value);
                 if (salida <= entrada)
                 {
-                    MessageBox.Show("La fecha de salida debe ser posterior a la fecha de entrada.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
+                    NotificarUsuario("La fecha de salida debe ser posterior a la fecha de entrada.", "Validación", MessageBoxIcon.Warning);
+                    return false;
                 }
 
                 var req = new ModificarReservacionRequestModel
@@ -171,43 +215,49 @@ namespace Hotel.WindowsForms.Views
 
                 var res = await _resCtrl.ModificarAsync(_reserva.Id, req);
                 if (IsDisposed)
-                    return;
+                    return false;
 
                 if (!res.Success || res.Data == null)
                 {
                     if (res.StatusCode == 409)
                     {
+                        RequiereRecarga = true;
                         string detalle = string.IsNullOrWhiteSpace(res.Error)
                             ? "La reservación fue modificada por otro usuario o sesión."
                             : res.Error;
-                        MessageBox.Show(
+                        NotificarUsuario(
                             $"{detalle}\n\nCierre esta ventana y recargue la reservación antes de intentar guardar nuevamente.",
-                            "Conflicto de concurrencia",
-                            MessageBoxButtons.OK,
+                            "Conflicto de datos o concurrencia",
                             MessageBoxIcon.Warning);
-                        return;
+                        return false;
                     }
 
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(res.Error, "No se pudo modificar la reservación."),
                         "No se pudo modificar",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
-                    return;
+                    return false;
                 }
 
-                MessageBox.Show(
+                NotificarUsuario(
                     $"Reservación {res.Data.Codigo} actualizada.\nNuevo estado: {UiTheme.EtiquetaEstadoLegible(res.Data.Estado)}\nNuevo total: {res.Data.CostoTotal:C2}",
                     "Reservación modificada",
-                    MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
 
                 DialogResult = DialogResult.OK;
                 Close();
+                return true;
             }
             catch (Exception ex)
             {
                 MostrarErrorSiActivo($"Error al guardar cambios de la reservación: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                _guardando = false;
+                if (!IsDisposed)
+                    btnGuardar.Enabled = true;
             }
         }
 
@@ -277,7 +327,21 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || !IsHandleCreated)
                 return;
 
-            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            NotificarUsuario(mensaje, titulo, MessageBoxIcon.Warning);
+        }
+
+        private void NotificarUsuario(string mensaje, string titulo, MessageBoxIcon icono)
+        {
+            if (NotificarUsuarioOverride != null)
+            {
+                NotificarUsuarioOverride(mensaje, titulo, icono);
+                return;
+            }
+
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, icono);
         }
     }
 }

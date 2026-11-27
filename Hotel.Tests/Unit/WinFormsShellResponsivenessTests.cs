@@ -1,6 +1,9 @@
 using System.Drawing;
+using System.Net;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
+using System.Text;
+using System.Text.Json;
 using System.Windows.Forms;
 using Hotel.WindowsForms.Controllers;
 using Hotel.WindowsForms.Models;
@@ -1466,16 +1469,12 @@ namespace Hotel.Tests.Unit
                     var dgvConsumos = EncontrarControl<DataGridView>(frmCheck, "dgvConsumos");
                     var cboHabitacion = EncontrarControl<ComboBox>(frmCheck, "cboFiltroHabitacion");
 
-                    var mostrarCuenta = typeof(FrmCheckInOut).GetMethod(
-                        "MostrarEstadoCuenta",
-                        BindingFlags.Instance | BindingFlags.NonPublic);
                     var poblarHab = typeof(FrmCheckInOut).GetMethod(
                         "PoblarFiltroHabitaciones",
                         BindingFlags.Instance | BindingFlags.NonPublic);
                     var obtenerHabSel = typeof(FrmCheckInOut).GetMethod(
                         "ObtenerHabitacionFiltroSeleccionada",
                         BindingFlags.Instance | BindingFlags.NonPublic);
-                    Assert.NotNull(mostrarCuenta);
                     Assert.NotNull(poblarHab);
                     Assert.NotNull(obtenerHabSel);
 
@@ -1492,8 +1491,7 @@ namespace Hotel.Tests.Unit
                     cboHabitacion.SelectedIndex = 2;
                     Assert.Equal(15, (int?)obtenerHabSel.Invoke(frmCheck, null));
 
-                    mostrarCuenta!.Invoke(frmCheck, new object[]
-                    {
+                    frmCheck.MostrarEstadoCuenta(
                         new EstadoCuentaModel
                         {
                             ReservacionId = 55,
@@ -1544,8 +1542,7 @@ namespace Hotel.Tests.Unit
                                     }
                                 }
                             }
-                        }
-                    });
+                        });
 
                     Assert.Contains("Factura final: FAC-2026-0001", lblResumen.Text);
                     Assert.Equal(1, dgvPagos.Rows.Count);
@@ -1554,6 +1551,437 @@ namespace Hotel.Tests.Unit
                     Assert.Equal("Mesa M-04", dgvConsumos.Rows[1].Cells["Servicio"].Value?.ToString());
                     Assert.Contains("2x Ceviche", dgvConsumos.Rows[0].Cells["Detalle"].Value?.ToString());
                 }
+            });
+        }
+
+        [Fact]
+        public void Task4_FrmEditarReservacion_EnviaRowVersionMantieneHabInactivaYMarcaRecargaEn409()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                ModificarReservacionRequestModel? payloadEnviado = null;
+                var rowVersionEsperada = new byte[] { 0, 0, 0, 0, 0, 0, 0, 7 };
+
+                using var handler = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/habitaciones", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return JsonResponse(new List<HabitacionModel>
+                        {
+                            new() { Id = 2, Numero = "102", TipoHabitacionNombre = "Estándar", CapacidadAdultos = 2, CapacidadNinos = 0, PrecioBasePorNoche = 120m, Activa = true }
+                        });
+                    }
+
+                    if (req.Method == HttpMethod.Post && path.EndsWith("/api/reservaciones/cotizar", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return JsonResponse(new CotizacionResponseModel
+                        {
+                            HabitacionId = 99,
+                            HabitacionNumero = "909",
+                            TipoHabitacion = "Suite Histórica",
+                            Disponible = true,
+                            Noches = 3,
+                            TarifaBasePorNoche = 180m,
+                            SubtotalHospedaje = 540m,
+                            PorcentajeIva = 0.16m,
+                            Impuestos = 86.40m,
+                            CostoTotal = 626.40m,
+                            MontoAnticipoRequerido = 187.92m
+                        });
+                    }
+
+                    if (req.Method == HttpMethod.Put && path.EndsWith("/api/reservaciones/77", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string body = await req.Content!.ReadAsStringAsync();
+                        payloadEnviado = JsonSerializer.Deserialize<ModificarReservacionRequestModel>(
+                            body,
+                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        return JsonResponse(new { error = "Registro modificado por otra sesión." }, HttpStatusCode.Conflict);
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                var app = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                var reserva = new ReservacionModel
+                {
+                    Id = 77,
+                    Codigo = "RES-2026-0077",
+                    ClienteId = 3,
+                    ClienteNombreCompleto = "Ana María Gómez",
+                    HabitacionId = 99,
+                    HabitacionNumero = "909",
+                    TipoHabitacionNombre = "Suite Histórica",
+                    FechaInicio = DateOnly.FromDateTime(DateTime.Today.AddDays(2)),
+                    FechaFin = DateOnly.FromDateTime(DateTime.Today.AddDays(5)),
+                    HoraLlegadaPactada = new TimeOnly(15, 30),
+                    CantidadHuespedes = 2,
+                    Estado = "Confirmada",
+                    TotalPagado = 150m,
+                    RowVersion = rowVersionEsperada
+                };
+
+                using var frm = new FrmEditarReservacion(app, reserva);
+                var avisos = new List<(string Mensaje, string Titulo)>();
+                frm.NotificarUsuarioOverride = (m, t, _) => avisos.Add((m, t));
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                await frm.CargarDatosInicialesAsync();
+
+                // Habitación inactiva 99 debe mantenerse seleccionada vía respaldo (sin saltar a índice 0 / Id=2)
+                var cboHabitacion = EncontrarControl<ComboBox>(frm, "cboHabitacion");
+                Assert.Equal(99, (int)cboHabitacion.SelectedValue!);
+
+                bool guardado = await frm.GuardarCambiosAsync();
+
+                Assert.False(guardado);
+                Assert.NotNull(payloadEnviado);
+                Assert.Equal(99, payloadEnviado!.HabitacionId);
+                Assert.Equal(rowVersionEsperada, payloadEnviado.RowVersion);
+                Assert.True(frm.RequiereRecarga);
+                Assert.Contains(avisos, a => a.Titulo == "Conflicto de datos o concurrencia");
+            });
+        }
+
+        [Fact]
+        public void Task4_FrmCheckInOut_SincronizaSeleccionEnBuscarYEnviaRowVersionCapturadaEnCheckInOut()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                var rv10 = new byte[] { 1, 2, 3, 4, 5, 6, 7, 10 };
+                var rv20 = new byte[] { 1, 2, 3, 4, 5, 6, 7, 20 };
+                var rv30 = new byte[] { 1, 2, 3, 4, 5, 6, 7, 30 };
+
+                var reservasActivas = new List<ReservacionModel>
+                {
+                    new() { Id = 10, Codigo = "RES-0010", ClienteNombreCompleto = "Cliente 10", HabitacionNumero = "101", Estado = "Confirmada", SaldoPendiente = 200m, RowVersion = rv10 },
+                    new() { Id = 20, Codigo = "RES-0020", ClienteNombreCompleto = "Cliente 20", HabitacionNumero = "202", Estado = "EnCurso", SaldoPendiente = 350m, RowVersion = rv20 }
+                };
+
+                CheckInRequestModel? checkInCapturado = null;
+                CheckOutRequestModel? checkOutCapturado = null;
+                TaskCompletionSource<bool>? pausarEstadoCuentaCheckOut = null;
+                TaskCompletionSource<bool>? estadoCuentaEnVuelo = null;
+
+                using var handler = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase))
+                        return JsonResponse(reservasActivas);
+
+                    if (req.Method == HttpMethod.Get && path.Contains("/estado-cuenta", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int id = path.Contains("/10/") ? 10 : path.Contains("/20/") ? 20 : 30;
+                        if (pausarEstadoCuentaCheckOut != null && id == 20)
+                        {
+                            estadoCuentaEnVuelo?.TrySetResult(true);
+                            await pausarEstadoCuentaCheckOut.Task;
+                        }
+
+                        return JsonResponse(new EstadoCuentaModel
+                        {
+                            ReservacionId = id,
+                            Codigo = $"RES-00{id}",
+                            ClienteNombre = $"Cliente {id}",
+                            HabitacionNumero = id == 10 ? "101" : "202",
+                            Estado = id == 10 ? "Confirmada" : "EnCurso",
+                            CostoHospedaje = id == 10 ? 200m : 350m,
+                            TotalGeneral = id == 10 ? 200m : 350m,
+                            SaldoPendiente = id == 10 ? 200m : 350m
+                        });
+                    }
+
+                    if (req.Method == HttpMethod.Post && path.EndsWith("/api/reservaciones/checkin", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string body = await req.Content!.ReadAsStringAsync();
+                        checkInCapturado = JsonSerializer.Deserialize<CheckInRequestModel>(
+                            body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        return JsonResponse(new ReservacionModel { Id = 20, Codigo = "RES-0020", Estado = "EnCurso", RowVersion = rv20 });
+                    }
+
+                    if (req.Method == HttpMethod.Post && path.EndsWith("/api/reservaciones/checkout", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string body = await req.Content!.ReadAsStringAsync();
+                        checkOutCapturado = JsonSerializer.Deserialize<CheckOutRequestModel>(
+                            body, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                        return JsonResponse(new EstadoCuentaModel
+                        {
+                            ReservacionId = 20,
+                            Codigo = "RES-0020",
+                            ClienteNombre = "Cliente 20",
+                            HabitacionNumero = "202",
+                            Estado = "Completada",
+                            NumeroFacturaFinal = "FAC-2026-0020"
+                        });
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                var app = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                using var frm = new FrmCheckInOut(app);
+                frm.NotificarUsuarioOverride = (_, _, _) => { };
+                frm.SeleccionarRutaPdfOverride = _ => null;
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var dgvReservas = EncontrarControl<DataGridView>(frm, "dgvReservas");
+                var numPago = EncontrarControl<NumericUpDown>(frm, "numPago");
+                var txtLlaves = EncontrarControl<TextBox>(frm, "txtLlaves");
+                var txtAcompanantes = EncontrarControl<TextBox>(frm, "txtAcompanantes");
+
+                // 1. Carga inicial selecciona fila 0 y sincroniza _reservaSel + monto de pago
+                await frm.BuscarAsync(mostrarErrores: true);
+                Assert.NotNull(frm.ReservaSeleccionadaActual);
+                Assert.Equal(10, frm.ReservaSeleccionadaActual!.Id);
+                Assert.Equal(10, Assert.IsType<ReservacionModel>(dgvReservas.CurrentRow?.DataBoundItem).Id);
+                Assert.Equal(200m, numPago.Value);
+
+                // 2. Refresco SignalR en segundo plano de la misma reserva NO pisa un abono parcial en edición
+                numPago.Value = 50m;
+                await frm.BuscarAsync(mostrarErrores: false, desdeTiempoReal: true);
+                Assert.Equal(50m, numPago.Value);
+
+                // 3. Cuando la reserva previa (10) desaparece del filtro, se selecciona fila 0 (20) sin desfase
+                reservasActivas = new List<ReservacionModel>
+                {
+                    new() { Id = 20, Codigo = "RES-0020", ClienteNombreCompleto = "Cliente 20", HabitacionNumero = "202", Estado = "Confirmada", SaldoPendiente = 350m, RowVersion = rv20 },
+                    new() { Id = 30, Codigo = "RES-0030", ClienteNombreCompleto = "Cliente 30", HabitacionNumero = "303", Estado = "Confirmada", SaldoPendiente = 400m, RowVersion = rv30 }
+                };
+                await frm.BuscarAsync(mostrarErrores: true);
+                Assert.Equal(20, frm.ReservaSeleccionadaActual!.Id);
+                Assert.Equal(20, Assert.IsType<ReservacionModel>(dgvReservas.CurrentRow?.DataBoundItem).Id);
+                Assert.Equal(350m, numPago.Value);
+
+                // 4. Check-in envía RowVersion de reserva 20 y limpia cajas de texto al completar
+                txtLlaves.Text = "LLAVE-202A";
+                txtAcompanantes.Text = "Luis Rojas";
+                await frm.EjecutarCheckInAsync();
+                Assert.NotNull(checkInCapturado);
+                Assert.Equal(20, checkInCapturado!.ReservacionId);
+                Assert.Equal(rv20, checkInCapturado.RowVersion);
+                Assert.Equal(string.Empty, txtLlaves.Text);
+                Assert.Equal(string.Empty, txtAcompanantes.Text);
+
+                // 5. Check-out captura reserva 20 antes de await incluso si _reservaSel cambia durante el await
+                pausarEstadoCuentaCheckOut = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                estadoCuentaEnVuelo = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+                Task tareaCheckOut = frm.EjecutarCheckOutAsync();
+                await estadoCuentaEnVuelo.Task;
+
+                // Simular cambio de selección concurrente a reserva 30 mientras estado-cuenta está en vuelo
+                var campoReservaSel = typeof(FrmCheckInOut).GetField("_reservaSel", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(campoReservaSel);
+                campoReservaSel!.SetValue(frm, reservasActivas[1]);
+
+                pausarEstadoCuentaCheckOut.TrySetResult(true);
+                await tareaCheckOut;
+
+                Assert.NotNull(checkOutCapturado);
+                Assert.Equal(20, checkOutCapturado!.ReservacionId);
+                Assert.Equal(rv20, checkOutCapturado.RowVersion);
+            });
+        }
+
+        [Fact]
+        public void Task4_Cotizaciones_RechazaNoDisponibleYDescartaRespuestasObsoletas()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                // 1. FrmNuevaReservacion: Disponible=false mantiene CotizacionActual=null, no pisa numAnticipo y bloquea creación;
+                //    y respuestas fuera de orden se descartan por _versionCotizacion.
+                var tcsLentaNueva = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var tcsEnVueloNueva = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                int llamadasCotNueva = 0;
+
+                using var handlerNueva = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    if (req.Method == HttpMethod.Post && req.RequestUri!.AbsolutePath.EndsWith("/api/reservaciones/cotizar", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int n = Interlocked.Increment(ref llamadasCotNueva);
+                        if (n == 1)
+                        {
+                            return JsonResponse(new CotizacionResponseModel
+                            {
+                                HabitacionId = 1,
+                                HabitacionNumero = "101",
+                                TipoHabitacion = "Suite",
+                                Disponible = false,
+                                MensajeDisponibilidad = "Ocupada por reserva previa",
+                                MontoAnticipoRequerido = 999m
+                            });
+                        }
+
+                        if (n == 2)
+                        {
+                            tcsEnVueloNueva.TrySetResult(true);
+                            return await tcsLentaNueva.Task;
+                        }
+
+                        return JsonResponse(new CotizacionResponseModel
+                        {
+                            HabitacionId = 2,
+                            HabitacionNumero = "202",
+                            TipoHabitacion = "Suite Mar",
+                            Disponible = true,
+                            Noches = 2,
+                            TarifaBasePorNoche = 220m,
+                            SubtotalHospedaje = 440m,
+                            PorcentajeIva = 0.16m,
+                            Impuestos = 70.40m,
+                            CostoTotal = 510.40m,
+                            MontoAnticipoRequerido = 153.12m
+                        });
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                var appNueva = new HotelAppContext(new HotelApiClient("http://localhost:5295", handlerNueva));
+                using (var frmNueva = new FrmNuevaReservacion(appNueva))
+                {
+                    var avisos = new List<(string Mensaje, string Titulo)>();
+                    frmNueva.NotificarUsuarioOverride = (m, t, _) => avisos.Add((m, t));
+                    frmNueva.CreateControl();
+                    _ = frmNueva.Handle;
+
+                    var lblCot = EncontrarControl<Label>(frmNueva, "lblCotizacion");
+                    var numAnticipo = EncontrarControl<NumericUpDown>(frmNueva, "numAnticipo");
+                    numAnticipo.Value = 25m;
+
+                    await frmNueva.SeleccionarYCotizarHabitacionAsync(new HabitacionModel { Id = 1, Numero = "101" });
+                    Assert.Null(frmNueva.CotizacionActual);
+                    Assert.Contains("Ocupada por reserva previa", lblCot.Text);
+                    Assert.Equal(25m, numAnticipo.Value);
+
+                    await frmNueva.CrearReservacionAsync();
+                    Assert.Contains(avisos, a => a.Titulo == "Cotización requerida");
+
+                    // Fuera de orden: cotización #2 (hab 101, lenta) llega después de #3 (hab 202, rápida)
+                    Task cotLenta = frmNueva.SeleccionarYCotizarHabitacionAsync(new HabitacionModel { Id = 1, Numero = "101" });
+                    await tcsEnVueloNueva.Task;
+
+                    await frmNueva.SeleccionarYCotizarHabitacionAsync(new HabitacionModel { Id = 2, Numero = "202" });
+                    Assert.NotNull(frmNueva.CotizacionActual);
+                    Assert.Equal(2, frmNueva.CotizacionActual!.HabitacionId);
+
+                    tcsLentaNueva.TrySetResult(JsonResponse(new CotizacionResponseModel
+                    {
+                        HabitacionId = 1,
+                        HabitacionNumero = "101",
+                        TipoHabitacion = "Obsoleta",
+                        Disponible = true,
+                        Noches = 2,
+                        TarifaBasePorNoche = 100m,
+                        SubtotalHospedaje = 200m,
+                        PorcentajeIva = 0.16m,
+                        Impuestos = 32m,
+                        CostoTotal = 232m,
+                        MontoAnticipoRequerido = 69.60m
+                    }));
+                    await cotLenta;
+
+                    Assert.Equal(2, frmNueva.CotizacionActual!.HabitacionId);
+                    Assert.Contains("202", lblCot.Text);
+                }
+
+                // 2. FrmPortalHuesped: Disponible=false y descarte de cotizaciones fuera de orden
+                var tcsLentaPortal = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var tcsEnVueloPortal = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                int llamadasCotPortal = 0;
+
+                using var handlerPortal = new DelegateHttpMessageHandler(async (req, _) =>
+                {
+                    if (req.Method == HttpMethod.Post && req.RequestUri!.AbsolutePath.EndsWith("/api/reservaciones/cotizar", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int n = Interlocked.Increment(ref llamadasCotPortal);
+                        if (n == 1)
+                        {
+                            return JsonResponse(new CotizacionResponseModel
+                            {
+                                HabitacionId = 10,
+                                HabitacionNumero = "301",
+                                Disponible = false,
+                                MensajeDisponibilidad = "Mantenimiento programado"
+                            });
+                        }
+
+                        if (n == 2)
+                        {
+                            tcsEnVueloPortal.TrySetResult(true);
+                            return await tcsLentaPortal.Task;
+                        }
+
+                        return JsonResponse(new CotizacionResponseModel
+                        {
+                            HabitacionId = 20,
+                            HabitacionNumero = "302",
+                            TipoHabitacion = "Junior Suite",
+                            Disponible = true,
+                            Noches = 2,
+                            TarifaBasePorNoche = 260m,
+                            SubtotalHospedaje = 520m,
+                            PorcentajeIva = 0.13m,
+                            Impuestos = 67.60m,
+                            CostoTotal = 587.60m,
+                            MontoAnticipoRequerido = 176.28m
+                        });
+                    }
+
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                });
+
+                var appPortal = new HotelAppContext(new HotelApiClient("http://localhost:5295", handlerPortal));
+                appPortal.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 5,
+                    ClienteId = 12,
+                    Username = "huesped",
+                    NombreCompleto = "Huésped Prueba",
+                    Rol = "Cliente",
+                    Token = "token-valido"
+                });
+
+                using var frmPortal = new FrmPortalHuesped(appPortal);
+                frmPortal.NotificarUsuarioOverride = (_, _, _) => { };
+                frmPortal.CreateControl();
+                _ = frmPortal.Handle;
+
+                var lblCotPortal = EncontrarControl<Label>(frmPortal, "lblCotizacionHuesped");
+
+                await frmPortal.SeleccionarSuiteAsync(new HabitacionModel { Id = 10, Numero = "301" });
+                Assert.Null(frmPortal.CotizacionActual);
+                Assert.Contains("Mantenimiento programado", lblCotPortal.Text);
+
+                Task cotPortalLenta = frmPortal.SeleccionarSuiteAsync(new HabitacionModel { Id = 10, Numero = "301" });
+                await tcsEnVueloPortal.Task;
+
+                await frmPortal.SeleccionarSuiteAsync(new HabitacionModel { Id = 20, Numero = "302" });
+                Assert.NotNull(frmPortal.CotizacionActual);
+                Assert.Equal(20, frmPortal.CotizacionActual!.HabitacionId);
+
+                tcsLentaPortal.TrySetResult(JsonResponse(new CotizacionResponseModel
+                {
+                    HabitacionId = 10,
+                    HabitacionNumero = "301",
+                    TipoHabitacion = "Obsoleta",
+                    Disponible = true,
+                    Noches = 2,
+                    TarifaBasePorNoche = 100m,
+                    SubtotalHospedaje = 200m,
+                    PorcentajeIva = 0.13m,
+                    Impuestos = 26m,
+                    CostoTotal = 226m,
+                    MontoAnticipoRequerido = 67.80m
+                }));
+                await cotPortalLenta;
+
+                Assert.Equal(20, frmPortal.CotizacionActual!.HabitacionId);
+                Assert.Contains("302", lblCotPortal.Text);
             });
         }
 
@@ -1628,6 +2056,77 @@ namespace Hotel.Tests.Unit
             {
                 ExceptionDispatchInfo.Capture(error).Throw();
             }
+        }
+
+        private static void EjecutarEnStaAsync(Func<Task> accion)
+        {
+            Exception? error = null;
+            var hilo = new Thread(() =>
+            {
+                var syncCtx = new WindowsFormsSynchronizationContext();
+                SynchronizationContext.SetSynchronizationContext(syncCtx);
+                try
+                {
+                    using var ctx = new ApplicationContext();
+                    Task? tarea = null;
+                    syncCtx.Post(_ => tarea = EjecutarYFinalizarAsync(accion, ctx), null);
+
+                    Application.Run(ctx);
+                    tarea?.GetAwaiter().GetResult();
+                }
+                catch (Exception ex)
+                {
+                    error = ex;
+                }
+                finally
+                {
+                    SynchronizationContext.SetSynchronizationContext(null);
+                    syncCtx.Dispose();
+                }
+            });
+            hilo.SetApartmentState(ApartmentState.STA);
+            hilo.Start();
+            hilo.Join();
+
+            if (error != null)
+                ExceptionDispatchInfo.Capture(error).Throw();
+        }
+
+        private static async Task EjecutarYFinalizarAsync(Func<Task> accion, ApplicationContext ctx)
+        {
+            try
+            {
+                await accion();
+            }
+            finally
+            {
+                ctx.ExitThread();
+            }
+        }
+
+        private static HttpResponseMessage JsonResponse(object payload, HttpStatusCode statusCode = HttpStatusCode.OK)
+        {
+            object body = (int)statusCode is >= 200 and < 300
+                ? new { success = true, data = payload, error = string.Empty, statusCode = (int)statusCode }
+                : payload;
+
+            return new HttpResponseMessage(statusCode)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json")
+            };
+        }
+
+        private sealed class DelegateHttpMessageHandler : HttpMessageHandler
+        {
+            private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _handler;
+
+            public DelegateHttpMessageHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler)
+            {
+                _handler = handler;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+                _handler(request, cancellationToken);
         }
     }
 }

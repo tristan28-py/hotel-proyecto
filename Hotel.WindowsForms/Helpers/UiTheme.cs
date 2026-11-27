@@ -27,6 +27,9 @@ namespace Hotel.WindowsForms.Helpers
         public static readonly Color PeligroFondo = Color.FromArgb(249, 232, 230);     // #F9E8E6
         public static readonly Color PeligroBorde = Color.FromArgb(224, 194, 190);     // #E0C2BE
 
+        private static readonly Font _fontBotonPrimario = new("Segoe UI", 9f, FontStyle.Bold);
+        private static readonly Font _fontBotonSecundario = new("Segoe UI", 9f, FontStyle.Regular);
+
         private sealed class ButtonVisualState
         {
             public string Variant { get; set; } = "Secondary";
@@ -172,14 +175,16 @@ namespace Hotel.WindowsForms.Helpers
         {
             var st = btn.Tag as ButtonVisualState ?? new ButtonVisualState();
             st.Variant = variant;
-            if (icon != IconKind.None) st.Icon = icon;
+            st.Icon = icon;
             btn.Tag = st;
 
             btn.FlatStyle = FlatStyle.Flat;
             btn.FlatAppearance.BorderSize = 0;
             btn.Cursor = Cursors.Hand;
             btn.UseVisualStyleBackColor = false;
-            btn.Font = new Font("Segoe UI", 9f, variant == "Primary" ? FontStyle.Bold : FontStyle.Regular);
+            Font fuente = variant == "Primary" ? _fontBotonPrimario : _fontBotonSecundario;
+            if (!ReferenceEquals(btn.Font, fuente))
+                btn.Font = fuente;
             HabilitarDoubleBuffer(btn);
 
             btn.Paint -= BotonRedondeado_Paint;

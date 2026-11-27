@@ -235,6 +235,56 @@ namespace Hotel.Tests.Unit
             }
         }
 
+        [Fact]
+        public void ExportarComprobantePagoPdf_ConPagoNuloYConsumosVacios_GeneraPdfValido()
+        {
+            string ruta = Path.Combine(Path.GetTempPath(), $"comprobante_pago_nulo_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                var comp = new ComprobantePagoModel
+                {
+                    ReservacionId = 71,
+                    CodigoReservacion = "RES-2026-0071",
+                    ClienteNombre = "Mariana Vega",
+                    ClienteDocumento = string.Empty,
+                    HabitacionNumero = "105",
+                    Pago = null!,
+                    CostoHospedaje = 200m,
+                    TotalRestaurante = 0m,
+                    AjustesCheckOut = 0m,
+                    TotalGeneral = 200m,
+                    TotalPagadoAcumulado = 0m,
+                    SaldoRestante = 200m,
+                    ConsumosRestaurante = new List<PedidoRestauranteModel>()
+                };
+
+                var ex = Record.Exception(() => ExportadorReportes.ExportarComprobantePagoPdf(ruta, comp));
+
+                Assert.Null(ex);
+                AssertPdfValido(ruta);
+            }
+            finally
+            {
+                if (File.Exists(ruta))
+                    File.Delete(ruta);
+            }
+        }
+
+        [Fact]
+        public void ExportarReportes_ArgumentosInvalidos_LanzaExcepcionEsperada()
+        {
+            string ruta = Path.Combine(Path.GetTempPath(), $"guard_{Guid.NewGuid():N}.pdf");
+
+            Assert.Throws<ArgumentNullException>(() =>
+                ExportadorReportes.ExportarFacturaCheckOutPdf(ruta, null!));
+            Assert.Throws<ArgumentNullException>(() =>
+                ExportadorReportes.ExportarComprobantePagoPdf(ruta, null!));
+            Assert.Throws<ArgumentException>(() =>
+                ExportadorReportes.ExportarFacturaCheckOutPdf("   ", new EstadoCuentaModel()));
+            Assert.Throws<ArgumentException>(() =>
+                ExportadorReportes.ExportarComprobantePagoPdf(string.Empty, new ComprobantePagoModel()));
+        }
+
         private static void AssertPdfValido(string ruta)
         {
             Assert.True(File.Exists(ruta), $"El archivo PDF no se generó en {ruta}");

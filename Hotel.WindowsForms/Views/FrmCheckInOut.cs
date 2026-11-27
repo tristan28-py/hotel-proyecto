@@ -30,9 +30,18 @@ namespace Hotel.WindowsForms.Views
         private ReservacionModel? _reservaSel;
         private bool _suscritoTiempoReal;
         private bool _actualizandoReservas;
+        private bool _operacionEnCurso;
+        private int _versionBusqueda;
         private int _versionFolio;
         private bool _refrescoEnCurso;
         private bool _refrescoPendiente;
+
+        internal ReservacionModel? ReservaSeleccionadaActual => _reservaSel;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Action<string, string, MessageBoxIcon>? NotificarUsuarioOverride { get; set; }
+
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal Func<string, string?>? SeleccionarRutaPdfOverride { get; set; }
 
         public FrmCheckInOut()
         {
@@ -58,11 +67,12 @@ namespace Hotel.WindowsForms.Views
                 ("SaldoPendiente", "Saldo", 15, 85, "C2"));
 
             UiTheme.ConfigurarColumnas(dgvPagos,
-                ("FechaPago", "Fecha", 24, 115, "dd/MM/yyyy HH:mm"),
+                ("FechaPago", "Fecha", 24, 115, null),
                 ("Monto", "Monto", 18, 85, "C2"),
                 ("MetodoPago", "Método", 24, 110, null),
                 ("TipoComprobante", "Tipo", 14, 70, null),
                 ("NumeroComprobante", "Comprobante", 20, 100, null));
+            dgvPagos.CellFormatting += GridPagos_CellFormatting;
 
             UiTheme.ConfigurarColumnas(dgvConsumos,
                 ("Id", "#", 8, 45, null),
@@ -206,7 +216,7 @@ namespace Hotel.WindowsForms.Views
                 do
                 {
                     _refrescoPendiente = false;
-                    await BuscarAsync(mostrarErrores: false);
+                    await BuscarAsync(mostrarErrores: false, desdeTiempoReal: true);
                 }
                 while (_refrescoPendiente && !IsDisposed);
             }
@@ -301,23 +311,28 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnConfirmar_Click(object? sender, EventArgs e)
         {
+            if (_operacionEnCurso)
+                return;
+
+            _operacionEnCurso = true;
+            btnConfirmar.Enabled = false;
             try
             {
-                if (_ctrl == null || _reservaSel == null)
+                var reserva = _reservaSel;
+                if (_ctrl == null || reserva == null)
                 {
-                    MessageBox.Show("Seleccione una reservación primero.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    NotificarUsuario("Seleccione una reservación primero.", "Aviso", MessageBoxIcon.Information);
                     return;
                 }
 
-                var res = await _ctrl.ConfirmarAsync(_reservaSel.Id);
+                var res = await _ctrl.ConfirmarAsync(reserva.Id);
                 if (IsDisposed) return;
 
                 if (!res.Success)
                 {
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(res.Error, "No se pudo confirmar la reservación."),
                         "No se pudo confirmar",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                 }
                 else
@@ -329,20 +344,33 @@ namespace Hotel.WindowsForms.Views
             {
                 MostrarErrorSiActivo($"Error al confirmar la reservación: {ex.Message}");
             }
+            finally
+            {
+                _operacionEnCurso = false;
+                if (!IsDisposed)
+                    btnConfirmar.Enabled = true;
+            }
         }
 
         private async void btnCancelar_Click(object? sender, EventArgs e)
         {
+            if (_operacionEnCurso)
+                return;
+
+            _operacionEnCurso = true;
+            btnCancelar.Enabled = false;
             try
             {
-                if (_ctrl == null || _reservaSel == null)
+                var reserva = _reservaSel;
+                if (_ctrl == null || reserva == null)
                 {
-                    MessageBox.Show("Seleccione una reservación primero.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    NotificarUsuario("Seleccione una reservación primero.", "Aviso", MessageBoxIcon.Information);
                     return;
                 }
 
                 if (MessageBox.Show(
-                        $"¿Desea cancelar la reservación {_reservaSel.Codigo}?",
+                        this,
+                        $"¿Desea cancelar la reservación {reserva.Codigo}?",
                         "Confirmar cancelación",
                         MessageBoxButtons.YesNo,
                         MessageBoxIcon.Question) != DialogResult.Yes)
@@ -350,15 +378,14 @@ namespace Hotel.WindowsForms.Views
                     return;
                 }
 
-                var res = await _ctrl.CancelarAsync(_reservaSel.Id, "Cancelada desde recepción");
+                var res = await _ctrl.CancelarAsync(reserva.Id, "Cancelada desde recepción");
                 if (IsDisposed) return;
 
                 if (!res.Success)
                 {
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(res.Error, "No se pudo cancelar la reservación."),
                         "Error",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                 }
                 else
@@ -370,30 +397,36 @@ namespace Hotel.WindowsForms.Views
             {
                 MostrarErrorSiActivo($"Error al cancelar la reservación: {ex.Message}");
             }
+            finally
+            {
+                _operacionEnCurso = false;
+                if (!IsDisposed)
+                    btnCancelar.Enabled = true;
+            }
         }
 
         private async void btnEditarReserva_Click(object? sender, EventArgs e)
         {
             try
             {
-                if (_app == null || _reservaSel == null)
+                var reserva = _reservaSel;
+                if (_app == null || reserva == null)
                 {
-                    MessageBox.Show("Seleccione una reservación primero.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    NotificarUsuario("Seleccione una reservación primero.", "Aviso", MessageBoxIcon.Information);
                     return;
                 }
 
-                if (_reservaSel.Estado is not ("PendientePago" or "Confirmada"))
+                if (reserva.Estado is not ("PendientePago" or "Confirmada"))
                 {
-                    MessageBox.Show(
-                        $"Solo se pueden editar reservaciones en estado 'PendientePago' o 'Confirmada'. Estado actual: '{_reservaSel.Estado}'.",
+                    NotificarUsuario(
+                        $"Solo se pueden editar reservaciones en estado 'Pendiente' o 'Confirmada'. Estado actual: '{UiTheme.EtiquetaEstadoLegible(reserva.Estado)}'.",
                         "Edición no permitida",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     return;
                 }
 
-                using var dlg = new FrmEditarReservacion(_app, _reservaSel);
-                if (dlg.ShowDialog(this) == DialogResult.OK)
+                using var dlg = new FrmEditarReservacion(_app, reserva);
+                if (dlg.ShowDialog(this) == DialogResult.OK || dlg.RequiereRecarga)
                     await BuscarAsync(mostrarErrores: true);
             }
             catch (Exception ex)
@@ -404,20 +437,31 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnCheckIn_Click(object? sender, EventArgs e)
         {
+            await EjecutarCheckInAsync();
+        }
+
+        internal async Task EjecutarCheckInAsync()
+        {
+            if (_operacionEnCurso)
+                return;
+
+            _operacionEnCurso = true;
+            btnCheckIn.Enabled = false;
             try
             {
-                if (_ctrl == null || _reservaSel == null)
+                var reserva = _reservaSel;
+                if (_ctrl == null || reserva == null)
                 {
-                    MessageBox.Show("Seleccione una reservación primero.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    NotificarUsuario("Seleccione una reservación primero.", "Aviso", MessageBoxIcon.Information);
                     return;
                 }
 
                 var res = await _ctrl.CheckInAsync(new CheckInRequestModel
                 {
-                    ReservacionId = _reservaSel.Id,
+                    ReservacionId = reserva.Id,
                     LlavesAsignadas = txtLlaves.Text.Trim(),
                     Acompanantes = txtAcompanantes.Text.Trim(),
-                    RowVersion = _reservaSel.RowVersion
+                    RowVersion = reserva.RowVersion
                 });
 
                 if (IsDisposed) return;
@@ -431,18 +475,18 @@ namespace Hotel.WindowsForms.Views
                         return;
                     }
 
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(res.Error, "El check-in fue rechazado."),
                         "Check-in rechazado",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     return;
                 }
 
-                MessageBox.Show(
+                txtLlaves.Clear();
+                txtAcompanantes.Clear();
+                NotificarUsuario(
                     "Check-in completado. La habitación fue marcada como Ocupada.",
                     "Check-in",
-                    MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
                 await BuscarAsync(mostrarErrores: true);
             }
@@ -450,21 +494,33 @@ namespace Hotel.WindowsForms.Views
             {
                 MostrarErrorSiActivo($"Error al realizar el check-in: {ex.Message}");
             }
+            finally
+            {
+                _operacionEnCurso = false;
+                if (!IsDisposed)
+                    btnCheckIn.Enabled = true;
+            }
         }
 
         private async void btnPagar_Click(object? sender, EventArgs e)
         {
+            if (_operacionEnCurso)
+                return;
+
+            _operacionEnCurso = true;
+            btnPagar.Enabled = false;
             try
             {
-                if (_ctrl == null || _reservaSel == null)
+                var reserva = _reservaSel;
+                if (_ctrl == null || reserva == null)
                 {
-                    MessageBox.Show("Seleccione una reservación primero.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    NotificarUsuario("Seleccione una reservación primero.", "Aviso", MessageBoxIcon.Information);
                     return;
                 }
 
                 var res = await _ctrl.RegistrarPagoAsync(new PagoModel
                 {
-                    ReservacionId = _reservaSel.Id,
+                    ReservacionId = reserva.Id,
                     Monto = numPago.Value,
                     MetodoPago = cboMetodo.SelectedItem?.ToString() ?? "Efectivo",
                     TipoComprobante = cboComprobante.SelectedItem?.ToString() ?? "Factura",
@@ -475,18 +531,16 @@ namespace Hotel.WindowsForms.Views
 
                 if (!res.Success)
                 {
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(res.Error, "No se pudo registrar el pago."),
                         "Pago rechazado",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     return;
                 }
 
-                MessageBox.Show(
+                NotificarUsuario(
                     $"Pago registrado ({res.Data?.NumeroComprobante}).",
                     "Pago exitoso",
-                    MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
                 txtRefPago.Clear();
                 await BuscarAsync(mostrarErrores: true);
@@ -495,10 +549,21 @@ namespace Hotel.WindowsForms.Views
             {
                 MostrarErrorSiActivo($"Error al registrar el pago: {ex.Message}");
             }
+            finally
+            {
+                _operacionEnCurso = false;
+                if (!IsDisposed)
+                    btnPagar.Enabled = true;
+            }
         }
 
         private async void btnImprimirComprobante_Click(object? sender, EventArgs e)
         {
+            if (_operacionEnCurso)
+                return;
+
+            _operacionEnCurso = true;
+            btnImprimirComprobante.Enabled = false;
             try
             {
                 if (_ctrl == null)
@@ -510,56 +575,48 @@ namespace Hotel.WindowsForms.Views
 
                 if (pago == null)
                 {
-                    MessageBox.Show(
+                    NotificarUsuario(
                         "Seleccione un pago del historial para generar el comprobante PDF.",
                         "Imprimir comprobante",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                     return;
                 }
 
-                var res = await _ctrl.ObtenerComprobanteAsync(pago.Id);
+                int pagoId = pago.Id;
+                var res = await _ctrl.ObtenerComprobanteAsync(pagoId);
                 if (IsDisposed) return;
 
                 if (!res.Success || res.Data == null)
                 {
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(res.Error, "No se pudo obtener el comprobante del pago."),
                         "Comprobante de pago",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     return;
                 }
 
                 string nombreBase = SanitizarNombreArchivo(
                     string.IsNullOrWhiteSpace(res.Data.Pago?.NumeroComprobante)
-                        ? $"Pago_{pago.Id}"
+                        ? $"Pago_{pagoId}"
                         : res.Data.Pago.NumeroComprobante);
 
-                using var sfd = new SaveFileDialog
-                {
-                    Filter = "Archivo PDF (*.pdf)|*.pdf",
-                    FileName = $"Comprobante_{nombreBase}.pdf"
-                };
-
-                if (sfd.ShowDialog(this) != DialogResult.OK)
+                string? rutaPdf = SolicitarRutaPdf($"Comprobante_{nombreBase}.pdf");
+                if (string.IsNullOrWhiteSpace(rutaPdf))
                     return;
 
                 try
                 {
-                    ExportadorReportes.ExportarComprobantePagoPdf(sfd.FileName, res.Data);
-                    MessageBox.Show(
+                    ExportadorReportes.ExportarComprobantePagoPdf(rutaPdf, res.Data);
+                    NotificarUsuario(
                         "Comprobante de pago exportado correctamente en PDF.",
                         "Comprobante exportado",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
                 }
                 catch (Exception exPdf)
                 {
-                    MessageBox.Show(
+                    NotificarUsuario(
                         $"No se pudo guardar el archivo PDF del comprobante: {exPdf.Message}",
                         "Error al exportar PDF",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                 }
             }
@@ -567,27 +624,52 @@ namespace Hotel.WindowsForms.Views
             {
                 MostrarErrorSiActivo($"Error al imprimir el comprobante de pago: {ex.Message}");
             }
+            finally
+            {
+                _operacionEnCurso = false;
+                if (!IsDisposed)
+                    btnImprimirComprobante.Enabled = true;
+            }
         }
 
         private async void btnCheckOut_Click(object? sender, EventArgs e)
         {
+            await EjecutarCheckOutAsync();
+        }
+
+        internal async Task EjecutarCheckOutAsync()
+        {
+            if (_operacionEnCurso)
+                return;
+
+            _operacionEnCurso = true;
+            btnCheckOut.Enabled = false;
             try
             {
-                if (_ctrl == null || _reservaSel == null)
+                var reserva = _reservaSel;
+                if (_ctrl == null || reserva == null)
                 {
-                    MessageBox.Show("Seleccione una reservación primero.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    NotificarUsuario("Seleccione una reservación primero.", "Aviso", MessageBoxIcon.Information);
                     return;
                 }
 
-                var folio = await _ctrl.ObtenerEstadoCuentaAsync(_reservaSel.Id);
+                var folio = await _ctrl.ObtenerEstadoCuentaAsync(reserva.Id);
                 if (IsDisposed) return;
 
                 if (!folio.Success || folio.Data == null)
                 {
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(folio.Error, "No se pudo consultar el estado de cuenta antes del check-out."),
                         "Error en check-out",
-                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (folio.Data.ReservacionId != reserva.Id)
+                {
+                    NotificarUsuario(
+                        "El estado de cuenta recibido no coincide con la reservación seleccionada. Recargue e intente de nuevo.",
+                        "Error en check-out",
                         MessageBoxIcon.Warning);
                     return;
                 }
@@ -595,14 +677,14 @@ namespace Hotel.WindowsForms.Views
                 decimal saldoConAjustes = Math.Max(0m, folio.Data.SaldoPendiente + numAjustes.Value);
                 var res = await _ctrl.CheckOutAsync(new CheckOutRequestModel
                 {
-                    ReservacionId = _reservaSel.Id,
+                    ReservacionId = reserva.Id,
                     AjustesCheckOut = numAjustes.Value,
                     Observaciones = txtObsOut.Text.Trim(),
                     MontoPagoFinal = saldoConAjustes > 0 ? saldoConAjustes : null,
                     MetodoPagoFinal = saldoConAjustes > 0 ? cboMetodo.SelectedItem?.ToString() : null,
                     ReferenciaPagoFinal = txtRefPago.Text.Trim(),
                     TipoComprobante = cboComprobante.SelectedItem?.ToString() ?? "Factura",
-                    RowVersion = _reservaSel.RowVersion
+                    RowVersion = reserva.RowVersion
                 });
 
                 if (IsDisposed) return;
@@ -616,32 +698,25 @@ namespace Hotel.WindowsForms.Views
                         return;
                     }
 
-                    MessageBox.Show(
+                    NotificarUsuario(
                         ObtenerMensajeError(res.Error, "No se pudo completar el check-out."),
                         "Error en check-out",
-                        MessageBoxButtons.OK,
                         MessageBoxIcon.Warning);
                     return;
                 }
 
-                using var sfd = new SaveFileDialog
-                {
-                    Filter = "Archivo PDF (*.pdf)|*.pdf",
-                    FileName = $"Factura_{SanitizarNombreArchivo(res.Data.Codigo)}.pdf"
-                };
-
-                if (sfd.ShowDialog(this) == DialogResult.OK)
+                string? rutaPdf = SolicitarRutaPdf($"Factura_{SanitizarNombreArchivo(res.Data.Codigo)}.pdf");
+                if (!string.IsNullOrWhiteSpace(rutaPdf))
                 {
                     try
                     {
-                        ExportadorReportes.ExportarFacturaCheckOutPdf(sfd.FileName, res.Data);
+                        ExportadorReportes.ExportarFacturaCheckOutPdf(rutaPdf, res.Data);
                     }
                     catch (Exception exPdf)
                     {
-                        MessageBox.Show(
+                        NotificarUsuario(
                             $"El check-out se completó, pero no se pudo guardar la factura PDF: {exPdf.Message}",
                             "Error al exportar factura PDF",
-                            MessageBoxButtons.OK,
                             MessageBoxIcon.Warning);
                     }
                 }
@@ -649,10 +724,9 @@ namespace Hotel.WindowsForms.Views
                 string infoFactura = string.IsNullOrWhiteSpace(res.Data.NumeroFacturaFinal)
                     ? string.Empty
                     : $"\nFactura final: {res.Data.NumeroFacturaFinal}";
-                MessageBox.Show(
+                NotificarUsuario(
                     $"Check-out completado. La habitación pasó a En limpieza.{infoFactura}",
                     "Check-out",
-                    MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
 
                 numAjustes.Value = 0m;
@@ -663,6 +737,12 @@ namespace Hotel.WindowsForms.Views
             catch (Exception ex)
             {
                 MostrarErrorSiActivo($"Error durante el check-out: {ex.Message}");
+            }
+            finally
+            {
+                _operacionEnCurso = false;
+                if (!IsDisposed)
+                    btnCheckOut.Enabled = true;
             }
         }
 
@@ -722,7 +802,7 @@ namespace Hotel.WindowsForms.Views
         private int? ObtenerHabitacionFiltroSeleccionada() =>
             cboFiltroHabitacion.SelectedItem is OpcionHabitacion op && op.Id > 0 ? op.Id : null;
 
-        private async Task BuscarAsync(bool mostrarErrores)
+        internal async Task BuscarAsync(bool mostrarErrores, bool desdeTiempoReal = false)
         {
             if (_ctrl == null)
                 return;
@@ -746,6 +826,7 @@ namespace Hotel.WindowsForms.Views
                 estado = null;
 
             int? habitacionId = ObtenerHabitacionFiltroSeleccionada();
+            int versionBusqueda = ++_versionBusqueda;
 
             var res = await _ctrl.BuscarAsync(
                 buscar: txtBuscar.Text.Trim(),
@@ -754,7 +835,7 @@ namespace Hotel.WindowsForms.Views
                 hasta: hasta,
                 habitacionId: habitacionId);
 
-            if (IsDisposed)
+            if (IsDisposed || versionBusqueda != _versionBusqueda)
                 return;
 
             if (!res.Success || res.Data == null)
@@ -769,25 +850,38 @@ namespace Hotel.WindowsForms.Views
             }
 
             int? idSeleccionadoPrevio = _reservaSel?.Id;
+            bool mismaSeleccion = false;
 
             _actualizandoReservas = true;
             try
             {
                 dgvReservas.DataSource = res.Data;
 
-                if (idSeleccionadoPrevio.HasValue)
+                if (res.Data.Count > 0 && dgvReservas.Rows.Count > 0)
                 {
-                    int idx = res.Data.FindIndex(r => r.Id == idSeleccionadoPrevio.Value);
+                    int idx = idSeleccionadoPrevio.HasValue
+                        ? res.Data.FindIndex(r => r.Id == idSeleccionadoPrevio.Value)
+                        : -1;
+
                     if (idx >= 0 && idx < dgvReservas.Rows.Count)
                     {
-                        dgvReservas.CurrentCell = dgvReservas.Rows[idx].Cells[0];
-                        _reservaSel = res.Data[idx];
+                        mismaSeleccion = true;
                     }
                     else
                     {
-                        _reservaSel = null;
-                        LimpiarFolio();
+                        idx = 0;
+                        mismaSeleccion = false;
                     }
+
+                    dgvReservas.CurrentCell = dgvReservas.Rows[idx].Cells[0];
+                    _reservaSel = res.Data[idx];
+                }
+                else
+                {
+                    _reservaSel = null;
+                    dgvReservas.ClearSelection();
+                    dgvReservas.CurrentCell = null;
+                    LimpiarFolio();
                 }
             }
             finally
@@ -796,10 +890,13 @@ namespace Hotel.WindowsForms.Views
             }
 
             if (_reservaSel != null)
-                await CargarFolioAsync(_reservaSel.Id, mostrarErrores);
+            {
+                bool actualizarMontoPago = !(desdeTiempoReal && mismaSeleccion);
+                await CargarFolioAsync(_reservaSel.Id, mostrarErrores, actualizarMontoPago);
+            }
         }
 
-        private async Task CargarFolioAsync(int reservacionId, bool mostrarErrores)
+        private async Task CargarFolioAsync(int reservacionId, bool mostrarErrores, bool actualizarMontoPago = true)
         {
             if (_ctrl == null)
                 return;
@@ -820,10 +917,10 @@ namespace Hotel.WindowsForms.Views
                 return;
             }
 
-            MostrarEstadoCuenta(res.Data);
+            MostrarEstadoCuenta(res.Data, actualizarMontoPago);
         }
 
-        private void MostrarEstadoCuenta(EstadoCuentaModel f)
+        internal void MostrarEstadoCuenta(EstadoCuentaModel f, bool actualizarMontoPago = true)
         {
             var pagos = f.Pagos ?? new List<PagoModel>();
             var pedidos = f.Pedidos ?? new List<PedidoRestauranteModel>();
@@ -845,7 +942,10 @@ namespace Hotel.WindowsForms.Views
             lineas.Add($"SALDO PENDIENTE: {f.SaldoPendiente:C2}");
 
             lblResumenFolio.Text = string.Join("\r\n", lineas);
-            numPago.Value = Math.Clamp(Math.Max(0m, f.SaldoPendiente), numPago.Minimum, numPago.Maximum);
+
+            decimal saldoSugerido = Math.Clamp(Math.Max(0m, f.SaldoPendiente), numPago.Minimum, numPago.Maximum);
+            if (actualizarMontoPago || numPago.Value == 0m || numPago.Value > saldoSugerido)
+                numPago.Value = saldoSugerido;
         }
 
         private void LimpiarFolio()
@@ -857,9 +957,22 @@ namespace Hotel.WindowsForms.Views
             numPago.Value = 0m;
         }
 
+        private static void GridPagos_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (sender is DataGridView grid &&
+                e.RowIndex >= 0 &&
+                e.ColumnIndex >= 0 &&
+                grid.Columns[e.ColumnIndex].DataPropertyName == "FechaPago" &&
+                e.Value is DateTime dt)
+            {
+                e.Value = dt == DateTime.MinValue ? "-" : dt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+                e.FormattingApplied = true;
+            }
+        }
+
         private static List<ConsumoRestauranteFila> ConstruirFilasConsumos(List<PedidoRestauranteModel> pedidos)
         {
-            return pedidos.Select(p =>
+            return pedidos.Where(p => p != null).Select(p =>
             {
                 string fecha = p.FechaPedido == DateTime.MinValue
                     ? "-"
@@ -871,7 +984,7 @@ namespace Hotel.WindowsForms.Views
                         ? "Salón"
                         : $"Mesa {p.NumeroMesa}";
 
-                var detalles = p.Detalles ?? new List<DetallePedidoModel>();
+                var detalles = (p.Detalles ?? new List<DetallePedidoModel>()).Where(d => d != null).ToList();
                 string detalle = detalles.Count == 0
                     ? "Sin platillos detallados"
                     : string.Join(", ", detalles.Select(d =>
@@ -900,12 +1013,24 @@ namespace Hotel.WindowsForms.Views
                 ? "La reservación fue modificada por otro usuario o sesión."
                 : detalleServidor;
 
-            MessageBox.Show(
-                this,
+            NotificarUsuario(
                 $"{detalle}\n\nSe recargará la lista de reservaciones para mostrar la versión actualizada antes de reintentar.",
-                "Conflicto de concurrencia",
-                MessageBoxButtons.OK,
+                "Conflicto de datos o concurrencia",
                 MessageBoxIcon.Warning);
+        }
+
+        private string? SolicitarRutaPdf(string nombreSugerido)
+        {
+            if (SeleccionarRutaPdfOverride != null)
+                return SeleccionarRutaPdfOverride(nombreSugerido);
+
+            using var sfd = new SaveFileDialog
+            {
+                Filter = "Archivo PDF (*.pdf)|*.pdf",
+                FileName = nombreSugerido
+            };
+
+            return sfd.ShowDialog(this) == DialogResult.OK ? sfd.FileName : null;
         }
 
         private static string SanitizarNombreArchivo(string texto)
@@ -925,7 +1050,21 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || !IsHandleCreated)
                 return;
 
-            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            NotificarUsuario(mensaje, titulo, MessageBoxIcon.Warning);
+        }
+
+        private void NotificarUsuario(string mensaje, string titulo, MessageBoxIcon icono)
+        {
+            if (NotificarUsuarioOverride != null)
+            {
+                NotificarUsuarioOverride(mensaje, titulo, icono);
+                return;
+            }
+
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, icono);
         }
     }
 }
