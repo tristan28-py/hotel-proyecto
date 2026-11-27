@@ -29,6 +29,7 @@ namespace Hotel.WindowsForms.Views
             pnlDerecho = new Panel();
             tabAuth = new TabControl();
             tabLogin = new TabPage();
+            pnlLoginContenedor = new Panel();
             lblEstadoApi = new Label();
             txtApiUrl = new TextBox();
             lblApiUrl = new Label();
@@ -39,6 +40,7 @@ namespace Hotel.WindowsForms.Views
             lblUsuario = new Label();
             lblBienvenida = new Label();
             tabRegistro = new TabPage();
+            pnlRegistroContenedor = new Panel();
             btnRegistrar = new Button();
             txtRegPass = new TextBox();
             txtRegUser = new TextBox();
@@ -59,7 +61,9 @@ namespace Hotel.WindowsForms.Views
             pnlDerecho.SuspendLayout();
             tabAuth.SuspendLayout();
             tabLogin.SuspendLayout();
+            pnlLoginContenedor.SuspendLayout();
             tabRegistro.SuspendLayout();
+            pnlRegistroContenedor.SuspendLayout();
             SuspendLayout();
             // 
             // pnlMarca
@@ -76,7 +80,7 @@ namespace Hotel.WindowsForms.Views
             pnlMarca.Dock = DockStyle.Left;
             pnlMarca.Location = new Point(0, 0);
             pnlMarca.Name = "pnlMarca";
-            pnlMarca.Size = new Size(460, 636);
+            pnlMarca.Size = new Size(440, 636);
             pnlMarca.TabIndex = 0;
             // 
             // btnDemoCliente
@@ -86,9 +90,9 @@ namespace Hotel.WindowsForms.Views
             btnDemoCliente.FlatStyle = FlatStyle.Flat;
             btnDemoCliente.Font = new Font("Segoe UI", 8.5F);
             btnDemoCliente.ForeColor = Color.FromArgb(245, 242, 236);
-            btnDemoCliente.Location = new Point(304, 574);
+            btnDemoCliente.Location = new Point(292, 574);
             btnDemoCliente.Name = "btnDemoCliente";
-            btnDemoCliente.Size = new Size(122, 32);
+            btnDemoCliente.Size = new Size(118, 32);
             btnDemoCliente.TabIndex = 7;
             btnDemoCliente.Text = "Huésped";
             btnDemoCliente.UseVisualStyleBackColor = false;
@@ -101,9 +105,9 @@ namespace Hotel.WindowsForms.Views
             btnDemoRecep.FlatStyle = FlatStyle.Flat;
             btnDemoRecep.Font = new Font("Segoe UI", 8.5F);
             btnDemoRecep.ForeColor = Color.FromArgb(245, 242, 236);
-            btnDemoRecep.Location = new Point(170, 574);
+            btnDemoRecep.Location = new Point(164, 574);
             btnDemoRecep.Name = "btnDemoRecep";
-            btnDemoRecep.Size = new Size(124, 32);
+            btnDemoRecep.Size = new Size(120, 32);
             btnDemoRecep.TabIndex = 6;
             btnDemoRecep.Text = "Recepción";
             btnDemoRecep.UseVisualStyleBackColor = false;
@@ -116,7 +120,7 @@ namespace Hotel.WindowsForms.Views
             btnDemoAdmin.FlatStyle = FlatStyle.Flat;
             btnDemoAdmin.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnDemoAdmin.ForeColor = Color.FromArgb(245, 242, 236);
-            btnDemoAdmin.Location = new Point(34, 574);
+            btnDemoAdmin.Location = new Point(30, 574);
             btnDemoAdmin.Name = "btnDemoAdmin";
             btnDemoAdmin.Size = new Size(126, 32);
             btnDemoAdmin.TabIndex = 5;
@@ -130,7 +134,7 @@ namespace Hotel.WindowsForms.Views
             lblAccesosDemo.BackColor = Color.Transparent;
             lblAccesosDemo.Font = new Font("Segoe UI", 8.25F);
             lblAccesosDemo.ForeColor = Color.FromArgb(224, 218, 206);
-            lblAccesosDemo.Location = new Point(34, 550);
+            lblAccesosDemo.Location = new Point(30, 550);
             lblAccesosDemo.Name = "lblAccesosDemo";
             lblAccesosDemo.Size = new Size(134, 15);
             lblAccesosDemo.TabIndex = 4;
@@ -142,8 +146,8 @@ namespace Hotel.WindowsForms.Views
             lblDescripcionMarca.BackColor = Color.Transparent;
             lblDescripcionMarca.Font = new Font("Segoe UI", 9.5F);
             lblDescripcionMarca.ForeColor = Color.FromArgb(236, 232, 224);
-            lblDescripcionMarca.Location = new Point(34, 480);
-            lblDescripcionMarca.MaximumSize = new Size(392, 0);
+            lblDescripcionMarca.Location = new Point(30, 480);
+            lblDescripcionMarca.MaximumSize = new Size(380, 0);
             lblDescripcionMarca.Name = "lblDescripcionMarca";
             lblDescripcionMarca.Size = new Size(380, 48);
             lblDescripcionMarca.TabIndex = 3;
@@ -152,7 +156,7 @@ namespace Hotel.WindowsForms.Views
             // pnlLineaDorada
             // 
             pnlLineaDorada.BackColor = Color.FromArgb(196, 160, 118);
-            pnlLineaDorada.Location = new Point(34, 466);
+            pnlLineaDorada.Location = new Point(30, 466);
             pnlLineaDorada.Name = "pnlLineaDorada";
             pnlLineaDorada.Size = new Size(48, 2);
             pnlLineaDorada.TabIndex = 2;
@@ -163,7 +167,7 @@ namespace Hotel.WindowsForms.Views
             lblSubtituloMarca.BackColor = Color.Transparent;
             lblSubtituloMarca.Font = new Font("Segoe UI", 9.25F);
             lblSubtituloMarca.ForeColor = Color.FromArgb(232, 222, 206);
-            lblSubtituloMarca.Location = new Point(34, 438);
+            lblSubtituloMarca.Location = new Point(30, 438);
             lblSubtituloMarca.Name = "lblSubtituloMarca";
             lblSubtituloMarca.Size = new Size(192, 17);
             lblSubtituloMarca.TabIndex = 1;
@@ -186,10 +190,10 @@ namespace Hotel.WindowsForms.Views
             pnlDerecho.BackColor = Color.White;
             pnlDerecho.Controls.Add(tabAuth);
             pnlDerecho.Dock = DockStyle.Fill;
-            pnlDerecho.Location = new Point(460, 0);
+            pnlDerecho.Location = new Point(440, 0);
             pnlDerecho.Name = "pnlDerecho";
-            pnlDerecho.Padding = new Padding(32, 24, 32, 24);
-            pnlDerecho.Size = new Size(560, 636);
+            pnlDerecho.Padding = new Padding(28, 20, 28, 20);
+            pnlDerecho.Size = new Size(580, 636);
             pnlDerecho.TabIndex = 1;
             // 
             // tabAuth
@@ -198,49 +202,59 @@ namespace Hotel.WindowsForms.Views
             tabAuth.Controls.Add(tabRegistro);
             tabAuth.Dock = DockStyle.Fill;
             tabAuth.Font = new Font("Segoe UI", 9.5F);
-            tabAuth.Location = new Point(26, 26);
+            tabAuth.Location = new Point(28, 20);
             tabAuth.Name = "tabAuth";
             tabAuth.SelectedIndex = 0;
-            tabAuth.Size = new Size(498, 558);
+            tabAuth.Size = new Size(524, 596);
             tabAuth.TabIndex = 0;
             // 
             // tabLogin
             // 
             tabLogin.AutoScroll = true;
             tabLogin.BackColor = Color.White;
-            tabLogin.Controls.Add(lblEstadoApi);
-            tabLogin.Controls.Add(txtApiUrl);
-            tabLogin.Controls.Add(lblApiUrl);
-            tabLogin.Controls.Add(btnIngresar);
-            tabLogin.Controls.Add(txtPassword);
-            tabLogin.Controls.Add(lblPassword);
-            tabLogin.Controls.Add(txtUsuario);
-            tabLogin.Controls.Add(lblUsuario);
-            tabLogin.Controls.Add(lblBienvenida);
+            tabLogin.Controls.Add(pnlLoginContenedor);
             tabLogin.Location = new Point(4, 25);
             tabLogin.Name = "tabLogin";
-            tabLogin.Padding = new Padding(16);
-            tabLogin.Size = new Size(490, 529);
+            tabLogin.Padding = new Padding(12);
+            tabLogin.Size = new Size(516, 567);
             tabLogin.TabIndex = 0;
             tabLogin.Text = "Iniciar sesión";
+            // 
+            // pnlLoginContenedor
+            // 
+            pnlLoginContenedor.BackColor = Color.White;
+            pnlLoginContenedor.Controls.Add(lblEstadoApi);
+            pnlLoginContenedor.Controls.Add(txtApiUrl);
+            pnlLoginContenedor.Controls.Add(lblApiUrl);
+            pnlLoginContenedor.Controls.Add(btnIngresar);
+            pnlLoginContenedor.Controls.Add(txtPassword);
+            pnlLoginContenedor.Controls.Add(lblPassword);
+            pnlLoginContenedor.Controls.Add(txtUsuario);
+            pnlLoginContenedor.Controls.Add(lblUsuario);
+            pnlLoginContenedor.Controls.Add(lblBienvenida);
+            pnlLoginContenedor.Location = new Point(28, 40);
+            pnlLoginContenedor.Name = "pnlLoginContenedor";
+            pnlLoginContenedor.Size = new Size(440, 430);
+            pnlLoginContenedor.TabIndex = 0;
             // 
             // lblEstadoApi
             // 
             lblEstadoApi.AutoSize = true;
             lblEstadoApi.Font = new Font("Segoe UI", 8.75F);
             lblEstadoApi.ForeColor = Color.FromArgb(109, 103, 94);
-            lblEstadoApi.Location = new Point(36, 444);
-            lblEstadoApi.MaximumSize = new Size(416, 0);
+            lblEstadoApi.Location = new Point(16, 366);
+            lblEstadoApi.MaximumSize = new Size(408, 0);
             lblEstadoApi.Name = "lblEstadoApi";
-            lblEstadoApi.Size = new Size(140, 15);
+            lblEstadoApi.Size = new Size(216, 15);
             lblEstadoApi.TabIndex = 8;
             lblEstadoApi.Text = "Ingrese sus credenciales para continuar.";
             // 
             // txtApiUrl
             // 
-            txtApiUrl.Location = new Point(36, 406);
+            txtApiUrl.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtApiUrl.Location = new Point(16, 326);
             txtApiUrl.Name = "txtApiUrl";
-            txtApiUrl.Size = new Size(416, 24);
+            txtApiUrl.Size = new Size(408, 24);
             txtApiUrl.TabIndex = 7;
             txtApiUrl.Text = "http://localhost:5295";
             // 
@@ -249,7 +263,7 @@ namespace Hotel.WindowsForms.Views
             lblApiUrl.AutoSize = true;
             lblApiUrl.Font = new Font("Segoe UI", 8.5F);
             lblApiUrl.ForeColor = Color.FromArgb(109, 103, 94);
-            lblApiUrl.Location = new Point(36, 384);
+            lblApiUrl.Location = new Point(16, 304);
             lblApiUrl.Name = "lblApiUrl";
             lblApiUrl.Size = new Size(132, 15);
             lblApiUrl.TabIndex = 6;
@@ -257,14 +271,15 @@ namespace Hotel.WindowsForms.Views
             // 
             // btnIngresar
             // 
+            btnIngresar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             btnIngresar.BackColor = Color.FromArgb(31, 53, 46);
             btnIngresar.FlatAppearance.BorderSize = 0;
             btnIngresar.FlatStyle = FlatStyle.Flat;
             btnIngresar.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             btnIngresar.ForeColor = Color.FromArgb(245, 242, 236);
-            btnIngresar.Location = new Point(36, 290);
+            btnIngresar.Location = new Point(16, 228);
             btnIngresar.Name = "btnIngresar";
-            btnIngresar.Size = new Size(416, 44);
+            btnIngresar.Size = new Size(408, 44);
             btnIngresar.TabIndex = 5;
             btnIngresar.Text = "Entrar";
             btnIngresar.UseVisualStyleBackColor = false;
@@ -272,11 +287,12 @@ namespace Hotel.WindowsForms.Views
             // 
             // txtPassword
             // 
+            txtPassword.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtPassword.Font = new Font("Segoe UI", 10.5F);
-            txtPassword.Location = new Point(36, 224);
+            txtPassword.Location = new Point(16, 172);
             txtPassword.Name = "txtPassword";
             txtPassword.PasswordChar = '•';
-            txtPassword.Size = new Size(416, 26);
+            txtPassword.Size = new Size(408, 26);
             txtPassword.TabIndex = 4;
             // 
             // lblPassword
@@ -284,7 +300,7 @@ namespace Hotel.WindowsForms.Views
             lblPassword.AutoSize = true;
             lblPassword.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblPassword.ForeColor = Color.FromArgb(35, 33, 30);
-            lblPassword.Location = new Point(36, 198);
+            lblPassword.Location = new Point(16, 148);
             lblPassword.Name = "lblPassword";
             lblPassword.Size = new Size(80, 17);
             lblPassword.TabIndex = 3;
@@ -292,10 +308,11 @@ namespace Hotel.WindowsForms.Views
             // 
             // txtUsuario
             // 
+            txtUsuario.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtUsuario.Font = new Font("Segoe UI", 10.5F);
-            txtUsuario.Location = new Point(36, 146);
+            txtUsuario.Location = new Point(16, 100);
             txtUsuario.Name = "txtUsuario";
-            txtUsuario.Size = new Size(416, 26);
+            txtUsuario.Size = new Size(408, 26);
             txtUsuario.TabIndex = 2;
             // 
             // lblUsuario
@@ -303,7 +320,7 @@ namespace Hotel.WindowsForms.Views
             lblUsuario.AutoSize = true;
             lblUsuario.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             lblUsuario.ForeColor = Color.FromArgb(35, 33, 30);
-            lblUsuario.Location = new Point(36, 120);
+            lblUsuario.Location = new Point(16, 76);
             lblUsuario.Name = "lblUsuario";
             lblUsuario.Size = new Size(57, 17);
             lblUsuario.TabIndex = 1;
@@ -314,7 +331,7 @@ namespace Hotel.WindowsForms.Views
             lblBienvenida.AutoSize = true;
             lblBienvenida.Font = new Font("Georgia", 17F);
             lblBienvenida.ForeColor = Color.FromArgb(35, 33, 30);
-            lblBienvenida.Location = new Point(34, 42);
+            lblBienvenida.Location = new Point(14, 20);
             lblBienvenida.Name = "lblBienvenida";
             lblBienvenida.Size = new Size(200, 27);
             lblBienvenida.TabIndex = 0;
@@ -324,39 +341,49 @@ namespace Hotel.WindowsForms.Views
             // 
             tabRegistro.AutoScroll = true;
             tabRegistro.BackColor = Color.White;
-            tabRegistro.Controls.Add(btnRegistrar);
-            tabRegistro.Controls.Add(txtRegPass);
-            tabRegistro.Controls.Add(txtRegUser);
-            tabRegistro.Controls.Add(txtRegTel);
-            tabRegistro.Controls.Add(txtRegEmail);
-            tabRegistro.Controls.Add(txtRegApellidos);
-            tabRegistro.Controls.Add(txtRegNombres);
-            tabRegistro.Controls.Add(txtRegNumDoc);
-            tabRegistro.Controls.Add(cboRegTipoDoc);
-            tabRegistro.Controls.Add(lblRegPass);
-            tabRegistro.Controls.Add(lblRegUser);
-            tabRegistro.Controls.Add(lblRegTel);
-            tabRegistro.Controls.Add(lblRegEmail);
-            tabRegistro.Controls.Add(lblRegApellidos);
-            tabRegistro.Controls.Add(lblRegNombres);
-            tabRegistro.Controls.Add(lblRegDoc);
+            tabRegistro.Controls.Add(pnlRegistroContenedor);
             tabRegistro.Location = new Point(4, 25);
             tabRegistro.Name = "tabRegistro";
-            tabRegistro.Padding = new Padding(16);
-            tabRegistro.Size = new Size(490, 529);
+            tabRegistro.Padding = new Padding(12);
+            tabRegistro.Size = new Size(516, 567);
             tabRegistro.TabIndex = 1;
             tabRegistro.Text = "Crear cuenta";
             // 
+            // pnlRegistroContenedor
+            // 
+            pnlRegistroContenedor.BackColor = Color.White;
+            pnlRegistroContenedor.Controls.Add(btnRegistrar);
+            pnlRegistroContenedor.Controls.Add(txtRegPass);
+            pnlRegistroContenedor.Controls.Add(txtRegUser);
+            pnlRegistroContenedor.Controls.Add(txtRegTel);
+            pnlRegistroContenedor.Controls.Add(txtRegEmail);
+            pnlRegistroContenedor.Controls.Add(txtRegApellidos);
+            pnlRegistroContenedor.Controls.Add(txtRegNombres);
+            pnlRegistroContenedor.Controls.Add(txtRegNumDoc);
+            pnlRegistroContenedor.Controls.Add(cboRegTipoDoc);
+            pnlRegistroContenedor.Controls.Add(lblRegPass);
+            pnlRegistroContenedor.Controls.Add(lblRegUser);
+            pnlRegistroContenedor.Controls.Add(lblRegTel);
+            pnlRegistroContenedor.Controls.Add(lblRegEmail);
+            pnlRegistroContenedor.Controls.Add(lblRegApellidos);
+            pnlRegistroContenedor.Controls.Add(lblRegNombres);
+            pnlRegistroContenedor.Controls.Add(lblRegDoc);
+            pnlRegistroContenedor.Location = new Point(28, 36);
+            pnlRegistroContenedor.Name = "pnlRegistroContenedor";
+            pnlRegistroContenedor.Size = new Size(440, 404);
+            pnlRegistroContenedor.TabIndex = 0;
+            // 
             // btnRegistrar
             // 
+            btnRegistrar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             btnRegistrar.BackColor = Color.FromArgb(31, 53, 46);
             btnRegistrar.FlatAppearance.BorderSize = 0;
             btnRegistrar.FlatStyle = FlatStyle.Flat;
             btnRegistrar.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             btnRegistrar.ForeColor = Color.FromArgb(245, 242, 236);
-            btnRegistrar.Location = new Point(28, 412);
+            btnRegistrar.Location = new Point(16, 338);
             btnRegistrar.Name = "btnRegistrar";
-            btnRegistrar.Size = new Size(424, 44);
+            btnRegistrar.Size = new Size(408, 44);
             btnRegistrar.TabIndex = 15;
             btnRegistrar.Text = "Crear cuenta de huésped";
             btnRegistrar.UseVisualStyleBackColor = false;
@@ -364,7 +391,8 @@ namespace Hotel.WindowsForms.Views
             // 
             // txtRegPass
             // 
-            txtRegPass.Location = new Point(156, 354);
+            txtRegPass.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtRegPass.Location = new Point(128, 284);
             txtRegPass.Name = "txtRegPass";
             txtRegPass.PasswordChar = '•';
             txtRegPass.Size = new Size(296, 24);
@@ -372,44 +400,50 @@ namespace Hotel.WindowsForms.Views
             // 
             // txtRegUser
             // 
-            txtRegUser.Location = new Point(156, 310);
+            txtRegUser.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtRegUser.Location = new Point(128, 240);
             txtRegUser.Name = "txtRegUser";
             txtRegUser.Size = new Size(296, 24);
             txtRegUser.TabIndex = 13;
             // 
             // txtRegTel
             // 
-            txtRegTel.Location = new Point(156, 266);
+            txtRegTel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtRegTel.Location = new Point(128, 196);
             txtRegTel.Name = "txtRegTel";
             txtRegTel.Size = new Size(296, 24);
             txtRegTel.TabIndex = 12;
             // 
             // txtRegEmail
             // 
-            txtRegEmail.Location = new Point(156, 222);
+            txtRegEmail.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtRegEmail.Location = new Point(128, 152);
             txtRegEmail.Name = "txtRegEmail";
             txtRegEmail.Size = new Size(296, 24);
             txtRegEmail.TabIndex = 11;
             // 
             // txtRegApellidos
             // 
-            txtRegApellidos.Location = new Point(156, 178);
+            txtRegApellidos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtRegApellidos.Location = new Point(128, 108);
             txtRegApellidos.Name = "txtRegApellidos";
             txtRegApellidos.Size = new Size(296, 24);
             txtRegApellidos.TabIndex = 10;
             // 
             // txtRegNombres
             // 
-            txtRegNombres.Location = new Point(156, 134);
+            txtRegNombres.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtRegNombres.Location = new Point(128, 64);
             txtRegNombres.Name = "txtRegNombres";
             txtRegNombres.Size = new Size(296, 24);
             txtRegNombres.TabIndex = 9;
             // 
             // txtRegNumDoc
             // 
-            txtRegNumDoc.Location = new Point(276, 90);
+            txtRegNumDoc.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtRegNumDoc.Location = new Point(240, 20);
             txtRegNumDoc.Name = "txtRegNumDoc";
-            txtRegNumDoc.Size = new Size(176, 24);
+            txtRegNumDoc.Size = new Size(184, 24);
             txtRegNumDoc.TabIndex = 8;
             // 
             // cboRegTipoDoc
@@ -417,16 +451,16 @@ namespace Hotel.WindowsForms.Views
             cboRegTipoDoc.DropDownStyle = ComboBoxStyle.DropDownList;
             cboRegTipoDoc.FormattingEnabled = true;
             cboRegTipoDoc.Items.AddRange(new object[] { "Cedula", "DNI", "Pasaporte" });
-            cboRegTipoDoc.Location = new Point(156, 90);
+            cboRegTipoDoc.Location = new Point(128, 20);
             cboRegTipoDoc.Name = "cboRegTipoDoc";
-            cboRegTipoDoc.Size = new Size(110, 24);
+            cboRegTipoDoc.Size = new Size(104, 24);
             cboRegTipoDoc.TabIndex = 7;
             // 
             // lblRegPass
             // 
             lblRegPass.AutoSize = true;
             lblRegPass.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegPass.Location = new Point(28, 357);
+            lblRegPass.Location = new Point(16, 287);
             lblRegPass.Name = "lblRegPass";
             lblRegPass.Size = new Size(76, 15);
             lblRegPass.TabIndex = 6;
@@ -436,7 +470,7 @@ namespace Hotel.WindowsForms.Views
             // 
             lblRegUser.AutoSize = true;
             lblRegUser.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegUser.Location = new Point(28, 313);
+            lblRegUser.Location = new Point(16, 243);
             lblRegUser.Name = "lblRegUser";
             lblRegUser.Size = new Size(54, 15);
             lblRegUser.TabIndex = 5;
@@ -446,7 +480,7 @@ namespace Hotel.WindowsForms.Views
             // 
             lblRegTel.AutoSize = true;
             lblRegTel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegTel.Location = new Point(28, 269);
+            lblRegTel.Location = new Point(16, 199);
             lblRegTel.Name = "lblRegTel";
             lblRegTel.Size = new Size(61, 15);
             lblRegTel.TabIndex = 4;
@@ -456,7 +490,7 @@ namespace Hotel.WindowsForms.Views
             // 
             lblRegEmail.AutoSize = true;
             lblRegEmail.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegEmail.Location = new Point(28, 225);
+            lblRegEmail.Location = new Point(16, 155);
             lblRegEmail.Name = "lblRegEmail";
             lblRegEmail.Size = new Size(49, 15);
             lblRegEmail.TabIndex = 3;
@@ -466,7 +500,7 @@ namespace Hotel.WindowsForms.Views
             // 
             lblRegApellidos.AutoSize = true;
             lblRegApellidos.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegApellidos.Location = new Point(28, 181);
+            lblRegApellidos.Location = new Point(16, 111);
             lblRegApellidos.Name = "lblRegApellidos";
             lblRegApellidos.Size = new Size(64, 15);
             lblRegApellidos.TabIndex = 2;
@@ -476,7 +510,7 @@ namespace Hotel.WindowsForms.Views
             // 
             lblRegNombres.AutoSize = true;
             lblRegNombres.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegNombres.Location = new Point(28, 137);
+            lblRegNombres.Location = new Point(16, 67);
             lblRegNombres.Name = "lblRegNombres";
             lblRegNombres.Size = new Size(64, 15);
             lblRegNombres.TabIndex = 1;
@@ -486,7 +520,7 @@ namespace Hotel.WindowsForms.Views
             // 
             lblRegDoc.AutoSize = true;
             lblRegDoc.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegDoc.Location = new Point(28, 93);
+            lblRegDoc.Location = new Point(16, 23);
             lblRegDoc.Name = "lblRegDoc";
             lblRegDoc.Size = new Size(76, 15);
             lblRegDoc.TabIndex = 0;
@@ -500,19 +534,24 @@ namespace Hotel.WindowsForms.Views
             ClientSize = new Size(1020, 636);
             Controls.Add(pnlDerecho);
             Controls.Add(pnlMarca);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MaximizeBox = true;
+            MinimizeBox = true;
+            MinimumSize = new Size(900, 600);
             Name = "FrmLogin";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Hotel Costa Dorada — Acceso";
+            WindowState = FormWindowState.Maximized;
             pnlMarca.ResumeLayout(false);
             pnlMarca.PerformLayout();
             pnlDerecho.ResumeLayout(false);
             tabAuth.ResumeLayout(false);
             tabLogin.ResumeLayout(false);
-            tabLogin.PerformLayout();
+            pnlLoginContenedor.ResumeLayout(false);
+            pnlLoginContenedor.PerformLayout();
             tabRegistro.ResumeLayout(false);
-            tabRegistro.PerformLayout();
+            pnlRegistroContenedor.ResumeLayout(false);
+            pnlRegistroContenedor.PerformLayout();
             ResumeLayout(false);
         }
 
@@ -530,6 +569,7 @@ namespace Hotel.WindowsForms.Views
         private Panel pnlDerecho;
         private TabControl tabAuth;
         private TabPage tabLogin;
+        private Panel pnlLoginContenedor;
         private Label lblEstadoApi;
         private TextBox txtApiUrl;
         private Label lblApiUrl;
@@ -540,6 +580,7 @@ namespace Hotel.WindowsForms.Views
         private Label lblUsuario;
         private Label lblBienvenida;
         private TabPage tabRegistro;
+        private Panel pnlRegistroContenedor;
         private Button btnRegistrar;
         private TextBox txtRegPass;
         private TextBox txtRegUser;

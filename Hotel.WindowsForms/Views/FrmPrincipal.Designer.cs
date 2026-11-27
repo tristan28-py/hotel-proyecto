@@ -18,7 +18,6 @@ namespace Hotel.WindowsForms.Views
         private void InitializeComponent()
         {
             pnlSuperior = new Panel();
-            flpTopDerecha = new FlowLayoutPanel();
             lblEstadoRealtime = new Label();
             lblUsuarioRol = new Label();
             btnCerrarSesion = new Button();
@@ -68,7 +67,6 @@ namespace Hotel.WindowsForms.Views
             lblHeroTitulo = new Label();
             pnlLineaHero = new Panel();
             pnlSuperior.SuspendLayout();
-            flpTopDerecha.SuspendLayout();
             pnlMenuLateral.SuspendLayout();
             pnlContenedor.SuspendLayout();
             pnlDashboard.SuspendLayout();
@@ -85,7 +83,9 @@ namespace Hotel.WindowsForms.Views
             // pnlSuperior
             // 
             pnlSuperior.BackColor = Color.White;
-            pnlSuperior.Controls.Add(flpTopDerecha);
+            pnlSuperior.Controls.Add(lblEstadoRealtime);
+            pnlSuperior.Controls.Add(lblUsuarioRol);
+            pnlSuperior.Controls.Add(btnCerrarSesion);
             pnlSuperior.Controls.Add(lblTituloApp);
             pnlSuperior.Controls.Add(btnMenuToggle);
             pnlSuperior.Dock = DockStyle.Top;
@@ -95,48 +95,31 @@ namespace Hotel.WindowsForms.Views
             pnlSuperior.Size = new Size(1320, 58);
             pnlSuperior.TabIndex = 0;
             // 
-            // flpTopDerecha
-            // 
-            flpTopDerecha.AutoSize = true;
-            flpTopDerecha.Controls.Add(lblEstadoRealtime);
-            flpTopDerecha.Controls.Add(lblUsuarioRol);
-            flpTopDerecha.Controls.Add(btnCerrarSesion);
-            flpTopDerecha.Dock = DockStyle.Right;
-            flpTopDerecha.Location = new Point(772, 10);
-            flpTopDerecha.Name = "flpTopDerecha";
-            flpTopDerecha.Size = new Size(536, 38);
-            flpTopDerecha.TabIndex = 2;
-            flpTopDerecha.WrapContents = false;
-            // 
             // lblEstadoRealtime
             // 
-            lblEstadoRealtime.AutoSize = true;
+            lblEstadoRealtime.AutoEllipsis = true;
             lblEstadoRealtime.BackColor = Color.FromArgb(251, 241, 220);
             lblEstadoRealtime.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             lblEstadoRealtime.ForeColor = Color.FromArgb(132, 85, 22);
-            lblEstadoRealtime.Location = new Point(3, 3);
-            lblEstadoRealtime.Margin = new Padding(3, 3, 8, 3);
-            lblEstadoRealtime.MinimumSize = new Size(104, 32);
+            lblEstadoRealtime.Location = new Point(772, 13);
             lblEstadoRealtime.Name = "lblEstadoRealtime";
-            lblEstadoRealtime.Padding = new Padding(12, 6, 12, 6);
-            lblEstadoRealtime.Size = new Size(104, 32);
-            lblEstadoRealtime.TabIndex = 0;
+            lblEstadoRealtime.Padding = new Padding(10, 4, 10, 4);
+            lblEstadoRealtime.Size = new Size(112, 32);
+            lblEstadoRealtime.TabIndex = 2;
             lblEstadoRealtime.Text = "Conectando...";
             lblEstadoRealtime.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // lblUsuarioRol
             // 
-            lblUsuarioRol.AutoSize = true;
+            lblUsuarioRol.AutoEllipsis = true;
             lblUsuarioRol.BackColor = Color.FromArgb(245, 242, 236);
             lblUsuarioRol.Font = new Font("Segoe UI", 8.75F);
             lblUsuarioRol.ForeColor = Color.FromArgb(35, 33, 30);
-            lblUsuarioRol.Location = new Point(115, 3);
-            lblUsuarioRol.Margin = new Padding(0, 3, 10, 3);
-            lblUsuarioRol.MinimumSize = new Size(190, 32);
+            lblUsuarioRol.Location = new Point(894, 13);
             lblUsuarioRol.Name = "lblUsuarioRol";
-            lblUsuarioRol.Padding = new Padding(12, 6, 12, 6);
-            lblUsuarioRol.Size = new Size(190, 32);
-            lblUsuarioRol.TabIndex = 1;
+            lblUsuarioRol.Padding = new Padding(10, 4, 10, 4);
+            lblUsuarioRol.Size = new Size(210, 32);
+            lblUsuarioRol.TabIndex = 3;
             lblUsuarioRol.Text = "Usuario";
             lblUsuarioRol.TextAlign = ContentAlignment.MiddleCenter;
             // 
@@ -148,24 +131,25 @@ namespace Hotel.WindowsForms.Views
             btnCerrarSesion.FlatStyle = FlatStyle.Flat;
             btnCerrarSesion.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
             btnCerrarSesion.ForeColor = Color.FromArgb(139, 50, 44);
-            btnCerrarSesion.Location = new Point(315, 3);
+            btnCerrarSesion.Location = new Point(1214, 13);
             btnCerrarSesion.Name = "btnCerrarSesion";
-            btnCerrarSesion.Size = new Size(88, 32);
-            btnCerrarSesion.TabIndex = 2;
+            btnCerrarSesion.Size = new Size(92, 32);
+            btnCerrarSesion.TabIndex = 4;
             btnCerrarSesion.Text = "Salir";
             btnCerrarSesion.UseVisualStyleBackColor = false;
             btnCerrarSesion.Click += btnCerrarSesion_Click;
             // 
             // lblTituloApp
             // 
-            lblTituloApp.AutoSize = true;
+            lblTituloApp.AutoEllipsis = true;
             lblTituloApp.Font = new Font("Georgia", 13.5F);
             lblTituloApp.ForeColor = Color.FromArgb(31, 53, 46);
-            lblTituloApp.Location = new Point(84, 17);
+            lblTituloApp.Location = new Point(64, 13);
             lblTituloApp.Name = "lblTituloApp";
-            lblTituloApp.Size = new Size(176, 22);
+            lblTituloApp.Size = new Size(260, 32);
             lblTituloApp.TabIndex = 1;
             lblTituloApp.Text = "Hotel Costa Dorada";
+            lblTituloApp.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // btnMenuToggle
             // 
@@ -185,6 +169,7 @@ namespace Hotel.WindowsForms.Views
             // 
             // pnlMenuLateral
             // 
+            pnlMenuLateral.AutoScroll = true;
             pnlMenuLateral.BackColor = Color.FromArgb(31, 53, 46);
             pnlMenuLateral.Controls.Add(btnUsuarios);
             pnlMenuLateral.Controls.Add(btnReportes);
@@ -460,6 +445,7 @@ namespace Hotel.WindowsForms.Views
             // flpAccesos
             // 
             flpAccesos.AutoSize = true;
+            flpAccesos.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             flpAccesos.Controls.Add(btnAccesoReserva);
             flpAccesos.Controls.Add(btnAccesoMapa);
             flpAccesos.Controls.Add(btnAccesoCheckIn);
@@ -467,9 +453,9 @@ namespace Hotel.WindowsForms.Views
             flpAccesos.Dock = DockStyle.Top;
             flpAccesos.Location = new Point(28, 356);
             flpAccesos.Name = "flpAccesos";
-            flpAccesos.Padding = new Padding(0, 20, 0, 8);
-            flpAccesos.Size = new Size(1028, 76);
+            flpAccesos.Padding = new Padding(0, 14, 0, 6);
             flpAccesos.TabIndex = 3;
+            flpAccesos.WrapContents = true;
             // 
             // btnAccesoMapa
             // 
@@ -828,16 +814,15 @@ namespace Hotel.WindowsForms.Views
             Controls.Add(pnlContenedor);
             Controls.Add(pnlMenuLateral);
             Controls.Add(pnlSuperior);
-            MinimumSize = new Size(1180, 700);
+            MinimumSize = new Size(960, 620);
             Name = "FrmPrincipal";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Hotel Costa Dorada";
+            WindowState = FormWindowState.Maximized;
             FormClosing += FrmPrincipal_FormClosing;
             Load += FrmPrincipal_Load;
             pnlSuperior.ResumeLayout(false);
             pnlSuperior.PerformLayout();
-            flpTopDerecha.ResumeLayout(false);
-            flpTopDerecha.PerformLayout();
             pnlMenuLateral.ResumeLayout(false);
             pnlContenedor.ResumeLayout(false);
             pnlDashboard.ResumeLayout(false);
@@ -857,7 +842,6 @@ namespace Hotel.WindowsForms.Views
         #endregion
 
         private Panel pnlSuperior;
-        private FlowLayoutPanel flpTopDerecha;
         private Label lblEstadoRealtime;
         private Label lblUsuarioRol;
         private Button btnCerrarSesion;

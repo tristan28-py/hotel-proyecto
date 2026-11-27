@@ -17,6 +17,7 @@ namespace Hotel.WindowsForms.Views
         private Form? _formularioActivo;
         private Button? _botonNavActivo;
         private bool _menuExpandido = true;
+        private bool _ajustandoDashboard;
         private Color _colorPuntoAviso = UiTheme.ColoresEstado("Disponible").Punto;
         private DashboardKpiModel? _ultimoKpi;
 
@@ -39,6 +40,14 @@ namespace Hotel.WindowsForms.Views
             _fotoSuiteDestacada = ImagenPlatilloHelper.ObtenerFotoSuite("Suite Presidencial", "303", true, true);
             AplicarEsteticaEditorial();
             ConstruirWorkspaceInferior();
+
+            pnlSuperior.Resize += (_, _) => AjustarBarraSuperior();
+            pnlDashboard.Resize += (_, _) => AjustarLayoutDashboard();
+            flpAccesos.SizeChanged += (_, _) => AjustarLayoutDashboard();
+            Disposed += (_, _) => DesuscribirEventosRealtime();
+
+            AjustarBarraSuperior();
+            AjustarLayoutDashboard();
         }
 
         public FrmPrincipal(HotelAppContext app) : this()
@@ -48,11 +57,14 @@ namespace Hotel.WindowsForms.Views
             _resCtrl = new ReservacionesMvcController(app.Api);
 
             ConfigurarPorRol();
+            AjustarBarraSuperior();
+            AjustarLayoutDashboard();
 
             _app.Realtime.EstadoConexionCambiado += OnEstadoRealtime;
             _app.Realtime.DashboardActualizado += OnDashboardRealtime;
             _app.Realtime.ReservacionesActualizadas += OnDashboardRealtime;
             _app.Realtime.HabitacionesActualizadas += OnDashboardRealtime;
+            _app.Realtime.RestauranteActualizado += OnDashboardRealtime;
         }
 
         private string RolActual => _app?.SesionActual?.Rol ?? "Administrador";
@@ -65,6 +77,7 @@ namespace Hotel.WindowsForms.Views
             UiTheme.HabilitarDoubleBuffer(pnlMenuLateral);
 
             pnlMenuLateral.BackColor = UiTheme.SidebarFondo;
+            pnlMenuLateral.AutoScroll = true;
 
             pnlSuperior.Paint += (_, e) =>
             {
@@ -75,7 +88,14 @@ namespace Hotel.WindowsForms.Views
             UiTheme.EstilizarBotonSecundario(btnMenuToggle, IconKind.Menu);
             btnMenuToggle.Text = string.Empty;
             btnMenuToggle.Size = new Size(38, 34);
-            lblTituloApp.Location = new Point(64, 17);
+
+            lblTituloApp.AutoSize = false;
+            lblTituloApp.AutoEllipsis = true;
+            lblTituloApp.TextAlign = ContentAlignment.MiddleLeft;
+            lblUsuarioRol.AutoSize = false;
+            lblUsuarioRol.AutoEllipsis = true;
+            lblEstadoRealtime.AutoSize = false;
+            lblEstadoRealtime.AutoEllipsis = true;
 
             UiTheme.EstilizarBotonPeligro(btnCerrarSesion, IconKind.LogOut);
             btnCerrarSesion.Size = new Size(92, 32);
@@ -94,7 +114,11 @@ namespace Hotel.WindowsForms.Views
             lblHeroSubtitulo.Font = new Font("Segoe UI", 9.75f);
             lblHeroSubtitulo.Location = new Point(30, 78);
             pnlHero.Paint += PnlHero_Paint;
-            pnlHero.Resize += (_, _) => pnlHero.Invalidate();
+            pnlHero.Resize += (_, _) =>
+            {
+                lblHeroSubtitulo.MaximumSize = new Size(Math.Max(220, pnlHero.ClientSize.Width - 60), 0);
+                pnlHero.Invalidate();
+            };
 
             // Tarjetas KPI con sombra sutil e ícono vectorial visible en la esquina superior derecha
             tlpKpis.Height = 132;
@@ -118,6 +142,9 @@ namespace Hotel.WindowsForms.Views
             };
 
             // Accesos rápidos jerarquizados con íconos vectoriales
+            flpAccesos.AutoSize = true;
+            flpAccesos.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            flpAccesos.WrapContents = true;
             flpAccesos.Padding = new Padding(0, 14, 0, 6);
             UiTheme.EstilizarBotonPrimario(btnAccesoReserva, IconKind.PlusCircle);
             UiTheme.EstilizarBotonSecundario(btnAccesoMapa, IconKind.Bed);
@@ -173,8 +200,9 @@ namespace Hotel.WindowsForms.Views
         {
             _tlpInferior = new TableLayoutPanel
             {
+                Name = "tlpInferior",
                 Dock = DockStyle.Top,
-                Height = 290,
+                Height = 300,
                 ColumnCount = 2,
                 RowCount = 1,
                 BackColor = UiTheme.FondoPrincipal,
@@ -271,6 +299,7 @@ namespace Hotel.WindowsForms.Views
             };
             UiTheme.HabilitarDoubleBuffer(_pnlSuiteDestacada);
             _pnlSuiteDestacada.Paint += PnlSuiteDestacada_Paint;
+            _pnlSuiteDestacada.Resize += (_, _) => _pnlSuiteDestacada.Invalidate();
             _pnlSuiteDestacada.Click += (_, _) =>
             {
                 if (_app != null) AbrirFormulario(new FrmPortalHuesped(_app, 0), btnExplorarSuites);
@@ -289,8 +318,111 @@ namespace Hotel.WindowsForms.Views
             pnlDashboard.Controls.SetChildIndex(_tlpInferior, 0);
         }
 
+        private void AjustarBarraSuperior()
+        {
+            if (IsDisposed || pnlSuperior.IsDisposed)
+                return;
+
+            int ancho = pnlSuperior.ClientSize.Width;
+            int alto = pnlSuperior.ClientSize.Height;
+            if (ancho <= 0 || alto <= 0)
+                return;
+
+            const int rightPad = 14;
+            const int gap = 10;
+            const int controlHeight = 32;
+            int y = Math.Max(0, (alto - controlHeight) / 2);
+
+            btnMenuToggle.Location = new Point(14, Math.Max(0, (alto - btnMenuToggle.Height) / 2));
+            int tituloX = btnMenuToggle.Right + 12;
+
+            int salirW = btnCerrarSesion.Width;
+            int salirX = Math.Max(tituloX, ancho - rightPad - salirW);
+            btnCerrarSesion.Location = new Point(salirX, y);
+
+            int estadoNatural = TextRenderer.MeasureText(lblEstadoRealtime.Text, lblEstadoRealtime.Font).Width
+                + lblEstadoRealtime.Padding.Horizontal + 8;
+            int estadoW = Math.Clamp(estadoNatural, 104, 150);
+
+            const int minTituloW = 130;
+            int espacioParaUsuario = salirX - gap - (tituloX + minTituloW + gap + estadoW + gap);
+            int usuarioNatural = TextRenderer.MeasureText(lblUsuarioRol.Text, lblUsuarioRol.Font).Width
+                + lblUsuarioRol.Padding.Horizontal + 8;
+
+            int usuarioW;
+            if (espacioParaUsuario >= 120)
+            {
+                int minUsuarioW = Math.Min(190, espacioParaUsuario);
+                usuarioW = Math.Clamp(usuarioNatural, minUsuarioW, espacioParaUsuario);
+            }
+            else
+            {
+                int maxUsuarioFallback = Math.Max(60, salirX - gap - tituloX - gap - estadoW - gap);
+                usuarioW = Math.Max(60, Math.Min(usuarioNatural, maxUsuarioFallback));
+            }
+
+            int usuarioX = Math.Max(tituloX, salirX - gap - usuarioW);
+            usuarioW = Math.Max(0, Math.Min(usuarioW, salirX - gap - usuarioX));
+            lblUsuarioRol.SetBounds(usuarioX, y, usuarioW, controlHeight);
+
+            int estadoMaxW = Math.Max(0, usuarioX - gap - tituloX);
+            estadoW = Math.Min(estadoW, estadoMaxW);
+            int estadoX = Math.Max(tituloX, usuarioX - gap - estadoW);
+            lblEstadoRealtime.SetBounds(estadoX, y, estadoW, controlHeight);
+
+            int tituloW = Math.Max(0, estadoX - gap - tituloX);
+            lblTituloApp.SetBounds(tituloX, y, tituloW, controlHeight);
+        }
+
+        private void AjustarLayoutDashboard()
+        {
+            if (_ajustandoDashboard || IsDisposed || pnlDashboard.IsDisposed)
+                return;
+
+            int anchoCliente = pnlDashboard.ClientSize.Width;
+            int altoCliente = pnlDashboard.ClientSize.Height;
+            if (anchoCliente <= 0 || altoCliente <= 0)
+                return;
+
+            _ajustandoDashboard = true;
+            try
+            {
+                int anchoUtil = Math.Max(300, anchoCliente - pnlDashboard.Padding.Horizontal);
+                var maxAccesos = new Size(anchoUtil, 0);
+                if (flpAccesos.MaximumSize != maxAccesos)
+                {
+                    flpAccesos.MaximumSize = maxAccesos;
+                }
+
+                if (_tlpInferior != null && !_tlpInferior.IsDisposed)
+                {
+                    int altoAccesos = Math.Max(flpAccesos.Height, flpAccesos.GetPreferredSize(maxAccesos).Height);
+
+                    int altoSuperior = pnlDashboard.Padding.Vertical
+                        + pnlHero.Height
+                        + pnlAlertaLimpieza.Height
+                        + tlpKpis.Height
+                        + altoAccesos;
+
+                    int altoDisponible = altoCliente - altoSuperior - 2;
+                    int nuevoAlto = Math.Max(300, altoDisponible);
+                    if (_tlpInferior.Height != nuevoAlto)
+                    {
+                        _tlpInferior.Height = nuevoAlto;
+                    }
+                }
+            }
+            finally
+            {
+                _ajustandoDashboard = false;
+            }
+        }
+
         private void PnlHero_Paint(object? sender, PaintEventArgs e)
         {
+            if (pnlHero.Width <= 0 || pnlHero.Height <= 0)
+                return;
+
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
@@ -332,13 +464,17 @@ namespace Hotel.WindowsForms.Views
         private void PnlGraficoDonut_Paint(object? sender, PaintEventArgs e)
         {
             if (_pnlGraficoDonut == null) return;
+            int w = _pnlGraficoDonut.ClientSize.Width;
+            int h = _pnlGraficoDonut.ClientSize.Height;
+            if (w <= 20 || h <= 20) return;
+
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(Color.White);
 
             var k = _ultimoKpi;
-            if (k == null || k.TotalHabitacionesActivas <= 0)
+            if (k == null || (k.TotalHabitacionesActivas <= 0 && k.HabitacionesInactivas <= 0))
             {
                 using var fEmpty = new Font("Segoe UI", 9f);
                 using var bEmpty = new SolidBrush(UiTheme.TextoSuave);
@@ -346,7 +482,7 @@ namespace Hotel.WindowsForms.Views
                 return;
             }
 
-            var segmentos = new (string Etiqueta, int Valor, Color Color)[]
+            var segmentos = new List<(string Etiqueta, int Valor, Color Color)>
             {
                 ("Ocupadas", k.HabitacionesOcupadas, UiTheme.ColoresEstado("Ocupada").Punto),
                 ("Disponibles", k.HabitacionesDisponibles, UiTheme.ColoresEstado("Disponible").Punto),
@@ -355,58 +491,137 @@ namespace Hotel.WindowsForms.Views
                 ("Mantenimiento", k.HabitacionesEnMantenimiento, UiTheme.ColoresEstado("EnMantenimiento").Punto)
             };
 
+            if (k.HabitacionesBloqueadas > 0)
+            {
+                segmentos.Add(("Bloqueadas", k.HabitacionesBloqueadas, UiTheme.ColoresEstado("Bloqueada").Punto));
+            }
+
+            if (k.HabitacionesInactivas > 0)
+            {
+                segmentos.Add(("Inactivas", k.HabitacionesInactivas, UiTheme.ColoresEstado("Inactiva").Punto));
+            }
+
             int total = Math.Max(1, segmentos.Sum(s => s.Valor));
-            int size = Math.Min(138, Math.Min(_pnlGraficoDonut.Height - 24, _pnlGraficoDonut.Width / 2 - 12));
-            if (size < 70) size = 70;
-            var donutRect = new Rectangle(8, (_pnlGraficoDonut.Height - size) / 2, size, size);
+            bool modoCompactoApilado = w < 250;
+
+            Rectangle donutRect;
+            float grosorAnillo;
+            int legX;
+            int legY;
+            int legW;
+            int rowH;
+
+            if (modoCompactoApilado)
+            {
+                rowH = Math.Clamp((h - 92) / Math.Max(1, segmentos.Count), 17, 22);
+                int altoLeyenda = segmentos.Count * rowH;
+                int altoParaDonut = Math.Max(64, h - altoLeyenda - 16);
+                int size = Math.Clamp(Math.Min(w - 32, altoParaDonut - 12), 58, 96);
+                grosorAnillo = size >= 84 ? 12f : 10f;
+                donutRect = new Rectangle((w - size) / 2, 8, size, size);
+                legX = 6;
+                legW = Math.Max(60, w - 12);
+                legY = donutRect.Bottom + 10;
+            }
+            else
+            {
+                int gap = w >= 330 ? 22 : 12;
+                int minLeyendaW = w >= 330 ? 156 : 132;
+                int maxDonutPorAncho = w - minLeyendaW - gap - 18;
+                grosorAnillo = maxDonutPorAncho >= 110 ? 16f : 12f;
+                int pad = (int)Math.Ceiling(grosorAnillo / 2f) + 4;
+                int size = Math.Clamp(Math.Min(148, Math.Min(h - pad * 2, maxDonutPorAncho)), 64, 148);
+                donutRect = new Rectangle(pad, Math.Max(pad, (h - size) / 2), size, size);
+                legX = donutRect.Right + gap;
+                legW = Math.Max(80, w - legX - 6);
+                rowH = Math.Clamp((h - 16) / Math.Max(1, segmentos.Count), 20, 32);
+                legY = Math.Max(8, (h - segmentos.Count * rowH) / 2);
+            }
 
             float startAngle = -90f;
-            using var penTrack = new Pen(UiTheme.SuperficieLino, 16f);
+            using var penTrack = new Pen(UiTheme.SuperficieLino, grosorAnillo);
             g.DrawEllipse(penTrack, donutRect);
 
             foreach (var seg in segmentos)
             {
                 if (seg.Valor <= 0) continue;
                 float sweep = (seg.Valor / (float)total) * 360f;
-                using var penSeg = new Pen(seg.Color, 16f);
+                using var penSeg = new Pen(seg.Color, grosorAnillo);
                 g.DrawArc(penSeg, donutRect, startAngle, Math.Max(2f, sweep - 1.5f));
                 startAngle += sweep;
             }
 
-            // Texto central de ocupación
-            using var fPct = new Font("Georgia", 16f);
-            using var fCap = new Font("Segoe UI", 7.75f);
+            // Texto central de ocupación adaptado al diámetro del anillo
+            float pctFontSize = donutRect.Width >= 100 ? 16f : donutRect.Width >= 78 ? 12.5f : 10.5f;
+            float capFontSize = donutRect.Width >= 100 ? 7.75f : 6.75f;
+            using var fPct = new Font("Georgia", pctFontSize);
+            using var fCap = new Font("Segoe UI", capFontSize);
             using var bDark = new SolidBrush(UiTheme.TextoOscuro);
             using var bMute = new SolidBrush(UiTheme.TextoSuave);
-            var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString($"{k.PorcentajeOcupacion:0}%", fPct, bDark, new RectangleF(donutRect.X, donutRect.Y - 8, donutRect.Width, donutRect.Height), sf);
-            g.DrawString("ocupación", fCap, bMute, new RectangleF(donutRect.X, donutRect.Y + 18, donutRect.Width, donutRect.Height), sf);
+            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
-            // Leyenda limpia a la derecha del anillo
-            int legX = donutRect.Right + 24;
-            int legY = Math.Max(14, (_pnlGraficoDonut.Height - segmentos.Length * 32) / 2);
-            using var fLeg = new Font("Segoe UI", 8.75f);
-            using var fNum = new Font("Segoe UI", 8.75f, FontStyle.Bold);
+            int offsetPct = donutRect.Width >= 100 ? 8 : 6;
+            int offsetCap = donutRect.Width >= 100 ? 18 : 13;
+            g.DrawString($"{k.PorcentajeOcupacion:0}%", fPct, bDark, new RectangleF(donutRect.X, donutRect.Y - offsetPct, donutRect.Width, donutRect.Height), sf);
+            if (donutRect.Width >= 72)
+            {
+                g.DrawString("ocupación", fCap, bMute, new RectangleF(donutRect.X, donutRect.Y + offsetCap, donutRect.Width, donutRect.Height), sf);
+            }
+
+            // Leyenda sin colisiones entre etiquetas y valores numéricos
+            using var fLeg = new Font("Segoe UI", modoCompactoApilado ? 8.25f : 8.75f);
+            using var fNum = new Font("Segoe UI", modoCompactoApilado ? 8.25f : 8.75f, FontStyle.Bold);
+
+            int maxNumW = 26;
+            foreach (var seg in segmentos)
+            {
+                int measured = TextRenderer.MeasureText(seg.Valor.ToString(), fNum).Width + 4;
+                if (measured > maxNumW) maxNumW = measured;
+            }
 
             foreach (var seg in segmentos)
             {
+                if (legY + rowH > h + 2) break;
+
                 using var bDot = new SolidBrush(seg.Color);
-                g.FillEllipse(bDot, legX, legY + 5, 9, 9);
-                g.DrawString(seg.Etiqueta, fLeg, bMute, legX + 16, legY);
-                g.DrawString(seg.Valor.ToString(), fNum, bDark, _pnlGraficoDonut.Width - 28, legY);
-                legY += 32;
+                g.FillEllipse(bDot, legX, legY + (rowH - 8) / 2f, 8, 8);
+
+                var numRect = new Rectangle(legX + legW - maxNumW, legY, maxNumW, rowH);
+                var labelRect = new Rectangle(legX + 14, legY, Math.Max(20, legW - 14 - maxNumW - 4), rowH);
+
+                TextRenderer.DrawText(
+                    g,
+                    seg.Etiqueta,
+                    fLeg,
+                    labelRect,
+                    UiTheme.TextoSuave,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+
+                TextRenderer.DrawText(
+                    g,
+                    seg.Valor.ToString(),
+                    fNum,
+                    numRect,
+                    UiTheme.TextoOscuro,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+
+                legY += rowH;
             }
         }
 
         private void PnlSuiteDestacada_Paint(object? sender, PaintEventArgs e)
         {
-            if (_pnlSuiteDestacada == null) return;
+            if (_pnlSuiteDestacada == null || _pnlSuiteDestacada.Width <= 0 || _pnlSuiteDestacada.Height <= 0)
+                return;
+
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
             g.Clear(Color.White);
 
-            var imgRect = new Rectangle(0, 4, _pnlSuiteDestacada.Width, Math.Max(110, _pnlSuiteDestacada.Height - 76));
+            int w = _pnlSuiteDestacada.Width;
+            int h = _pnlSuiteDestacada.Height;
+            var imgRect = new Rectangle(0, 4, w, Math.Max(90, h - 76));
             if (_fotoSuiteDestacada != null)
             {
                 using var clip = UiTheme.CrearRutaRedondeada(imgRect, 8f);
@@ -416,17 +631,34 @@ namespace Hotel.WindowsForms.Views
                 g.Restore(st);
             }
 
-            int ty = imgRect.Bottom + 10;
+            int ty = imgRect.Bottom + 8;
             using var fTitle = new Font("Georgia", 11f);
             using var fDesc = new Font("Segoe UI", 8.5f);
             using var fLink = new Font("Segoe UI", 8.5f, FontStyle.Bold);
-            using var bDark = new SolidBrush(UiTheme.TextoOscuro);
-            using var bMute = new SolidBrush(UiTheme.TextoSuave);
-            using var bLink = new SolidBrush(UiTheme.Primario);
 
-            g.DrawString("Suite Presidencial · Vista al mar", fTitle, bDark, 0, ty);
-            g.DrawString("Jacuzzi privado en terraza y servicio de habitación 24h.", fDesc, bMute, 0, ty + 22);
-            g.DrawString("Explorar catálogo de suites →", fLink, bLink, 0, ty + 42);
+            TextRenderer.DrawText(
+                g,
+                "Suite Presidencial · Vista al mar",
+                fTitle,
+                new Rectangle(0, ty, w, 22),
+                UiTheme.TextoOscuro,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+            TextRenderer.DrawText(
+                g,
+                "Jacuzzi privado en terraza y servicio de habitación 24h.",
+                fDesc,
+                new Rectangle(0, ty + 22, w, 18),
+                UiTheme.TextoSuave,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+
+            TextRenderer.DrawText(
+                g,
+                "Explorar catálogo de suites →",
+                fLink,
+                new Rectangle(0, ty + 42, w, 18),
+                UiTheme.Primario,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
         private void NavButton_Paint(object? sender, PaintEventArgs e)
@@ -546,28 +778,77 @@ namespace Hotel.WindowsForms.Views
             await ConectarYRefrescarAsync();
         }
 
+        private void DesuscribirEventosRealtime()
+        {
+            if (_app == null) return;
+            _app.Realtime.EstadoConexionCambiado -= OnEstadoRealtime;
+            _app.Realtime.DashboardActualizado -= OnDashboardRealtime;
+            _app.Realtime.ReservacionesActualizadas -= OnDashboardRealtime;
+            _app.Realtime.HabitacionesActualizadas -= OnDashboardRealtime;
+            _app.Realtime.RestauranteActualizado -= OnDashboardRealtime;
+        }
+
+        private void CerrarFormularioActivo()
+        {
+            if (_formularioActivo == null) return;
+
+            Form activo = _formularioActivo;
+            _formularioActivo = null;
+
+            if (pnlContenedor.Controls.Contains(activo))
+            {
+                pnlContenedor.Controls.Remove(activo);
+            }
+
+            if (!activo.IsDisposed)
+            {
+                activo.Close();
+                activo.Dispose();
+            }
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            DesuscribirEventosRealtime();
+            CerrarFormularioActivo();
+            base.OnFormClosed(e);
+        }
+
         private async void FrmPrincipal_FormClosing(object? sender, FormClosingEventArgs e)
         {
-            if (_app != null)
-            {
-                _app.Realtime.EstadoConexionCambiado -= OnEstadoRealtime;
-                _app.Realtime.DashboardActualizado -= OnDashboardRealtime;
-                _app.Realtime.ReservacionesActualizadas -= OnDashboardRealtime;
-                _app.Realtime.HabitacionesActualizadas -= OnDashboardRealtime;
-                await _app.Realtime.DisposeAsync();
-            }
+            if (e.Cancel || _app == null) return;
+            DesuscribirEventosRealtime();
+            await _app.Realtime.DesconectarAsync();
         }
 
         private void OnEstadoRealtime(bool conectado)
         {
-            if (IsHandleCreated && !IsDisposed)
-                BeginInvoke(() => ActualizarBadgeConexion(conectado));
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke(() =>
+                {
+                    if (IsDisposed) return;
+                    ActualizarBadgeConexion(conectado);
+                });
+            }
+            catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
         }
 
         private void OnDashboardRealtime()
         {
-            if (IsHandleCreated && !IsDisposed)
-                BeginInvoke(async () => await CargarDashboardAsync());
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke(async () =>
+                {
+                    if (IsDisposed) return;
+                    await CargarDashboardAsync();
+                });
+            }
+            catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
         }
 
         private void btnMenuToggle_Click(object? sender, EventArgs e)
@@ -579,6 +860,7 @@ namespace Hotel.WindowsForms.Views
                 btn.Padding = _menuExpandido ? new Padding(44, 0, 10, 0) : new Padding(56, 0, 0, 0);
                 btn.Invalidate();
             }
+            AjustarLayoutDashboard();
         }
 
         private void btnCerrarSesion_Click(object? sender, EventArgs e) => Close();
@@ -586,13 +868,10 @@ namespace Hotel.WindowsForms.Views
         private void btnInicio_Click(object? sender, EventArgs e)
         {
             MarcarBotonActivo(btnInicio);
-            if (_formularioActivo != null)
-            {
-                _formularioActivo.Close();
-                _formularioActivo.Dispose();
-                _formularioActivo = null;
-            }
+            CerrarFormularioActivo();
             pnlDashboard.Visible = true;
+            AjustarLayoutDashboard();
+            pnlDashboard.PerformLayout();
             _ = CargarDashboardAsync();
         }
 
@@ -678,28 +957,40 @@ namespace Hotel.WindowsForms.Views
         private void AbrirFormulario(Form hijo, Button botonActivo)
         {
             MarcarBotonActivo(botonActivo);
-            pnlDashboard.Visible = false;
-            if (_formularioActivo != null)
+            pnlContenedor.SuspendLayout();
+            try
             {
-                _formularioActivo.Close();
-                _formularioActivo.Dispose();
+                pnlDashboard.Visible = false;
+                CerrarFormularioActivo();
+
+                _formularioActivo = hijo;
+                hijo.TopLevel = false;
+                hijo.WindowState = FormWindowState.Normal;
+                hijo.FormBorderStyle = FormBorderStyle.None;
+                hijo.Dock = DockStyle.Fill;
+                pnlContenedor.Controls.Add(hijo);
+                hijo.BringToFront();
+                hijo.Show();
+            }
+            finally
+            {
+                pnlContenedor.ResumeLayout(true);
             }
 
-            _formularioActivo = hijo;
-            hijo.TopLevel = false;
-            hijo.FormBorderStyle = FormBorderStyle.None;
-            hijo.Dock = DockStyle.Fill;
-            pnlContenedor.Controls.Add(hijo);
-            hijo.Show();
+            pnlContenedor.PerformLayout();
+            hijo.PerformLayout();
         }
 
         private async Task ConectarYRefrescarAsync()
         {
-            if (_app == null) return;
+            if (_app == null || IsDisposed) return;
             bool saludOk = await _app.Api.VerificarSaludAsync();
+            if (IsDisposed) return;
+
             if (saludOk)
             {
                 await _app.Realtime.ConectarAsync(_app.Api.BaseUrl, _app.SesionActual?.Token);
+                if (IsDisposed) return;
                 await CargarDashboardAsync();
             }
             else
@@ -713,19 +1004,23 @@ namespace Hotel.WindowsForms.Views
 
         private void ActualizarBadgeConexion(bool conectado)
         {
+            if (IsDisposed) return;
             var (fondo, texto, _) = UiTheme.ColoresEstado(conectado ? "Disponible" : "Cancelada");
             lblEstadoRealtime.Text = conectado ? "En línea" : "Sin conexión";
             lblEstadoRealtime.BackColor = fondo;
             lblEstadoRealtime.ForeColor = texto;
+            AjustarBarraSuperior();
         }
 
         private async Task CargarDashboardAsync()
         {
+            if (IsDisposed) return;
+
             if (RolActual == "Cliente")
             {
                 if (_resCtrl == null || _app?.SesionActual?.ClienteId is not int clienteId) return;
                 var resMis = await _resCtrl.BuscarAsync(clienteId: clienteId);
-                if (!resMis.Success || resMis.Data == null) return;
+                if (IsDisposed || !resMis.Success || resMis.Data == null) return;
 
                 var lista = resMis.Data;
                 var activas = lista.Count(r => r.Estado == "EnCurso");
@@ -751,6 +1046,8 @@ namespace Hotel.WindowsForms.Views
 
             if (_reportesCtrl == null) return;
             var res = await _reportesCtrl.ObtenerDashboardAsync();
+            if (IsDisposed) return;
+
             if (res.Success && res.Data != null)
             {
                 var k = res.Data;
@@ -773,7 +1070,7 @@ namespace Hotel.WindowsForms.Views
             if (_resCtrl != null && _dgvRecientes != null)
             {
                 var resRecientes = await _resCtrl.BuscarAsync();
-                if (resRecientes.Success && resRecientes.Data != null)
+                if (!IsDisposed && resRecientes.Success && resRecientes.Data != null)
                     _dgvRecientes.DataSource = resRecientes.Data.Take(8).ToList();
             }
         }
