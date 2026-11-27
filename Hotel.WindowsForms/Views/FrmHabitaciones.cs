@@ -459,26 +459,27 @@ namespace Hotel.WindowsForms.Views
                 if (!res.Success || res.Data == null)
                 {
                     errorApi = ObtenerMensajeError(res.Error, "No se pudieron cargar las habitaciones.");
-                    return;
-                }
-
-                List<HabitacionModel> listaFinal;
-                if (fechaInicio.HasValue)
-                {
-                    IEnumerable<HabitacionModel> datos = res.Data;
-                    if (!string.IsNullOrWhiteSpace(estado))
-                    {
-                        datos = datos.Where(h => string.Equals(h.EstadoOperativo, estado, StringComparison.OrdinalIgnoreCase));
-                    }
-
-                    listaFinal = OrdenarHabitaciones(datos, ordenClave);
                 }
                 else
                 {
-                    listaFinal = res.Data;
-                }
+                    List<HabitacionModel> listaFinal;
+                    if (fechaInicio.HasValue)
+                    {
+                        IEnumerable<HabitacionModel> datos = res.Data;
+                        if (!string.IsNullOrWhiteSpace(estado))
+                        {
+                            datos = datos.Where(h => string.Equals(h.EstadoOperativo, estado, StringComparison.OrdinalIgnoreCase));
+                        }
 
-                RenderizarHabitaciones(listaFinal);
+                        listaFinal = OrdenarHabitaciones(datos, ordenClave);
+                    }
+                    else
+                    {
+                        listaFinal = res.Data;
+                    }
+
+                    RenderizarHabitaciones(listaFinal);
+                }
             }
             finally
             {
