@@ -51,8 +51,9 @@ namespace Hotel.WindowsForms.Views
         private readonly ToolTip _toolTip = new();
 
         private ContextoOperativoModel? _contexto;
+        private Task<bool>? _tareaCargaActiva;
+        private int _versionContexto;
         private bool _inicializado;
-        private bool _recargando;
         private bool _drawerVisible;
         private bool _ajustandoMensajes;
         private Color _colorPuntoVivo = UiTheme.DoradoHotel;
@@ -309,8 +310,15 @@ namespace Hotel.WindowsForms.Views
         public void ConfigurarContexto(HotelAppContext app)
         {
             ArgumentNullException.ThrowIfNull(app);
+            _versionContexto++;
             _app = app;
             _reportesCtrl = new ReportesMvcController(app.Api);
+            _contexto = null;
+            _tareaCargaActiva = null;
+            _eventosEnVivo.Clear();
+            _eventosIds.Clear();
+            _inicializado = false;
+            EventosSinLeer = 0;
             ActualizarPerfilSesion();
         }
 
@@ -327,10 +335,11 @@ namespace Hotel.WindowsForms.Views
         {
             if (IsDisposed) return;
 
+            int version = _versionContexto;
             ActualizarPerfilSesion();
             await CargarContextoInternoAsync(notificarSiError: false);
 
-            if (IsDisposed) return;
+            if (IsDisposed || version != _versionContexto) return;
 
             if (!_inicializado)
             {
@@ -344,8 +353,9 @@ namespace Hotel.WindowsForms.Views
         {
             if (IsDisposed) return;
 
+            int version = _versionContexto;
             bool ok = await CargarContextoInternoAsync(notificarSiError: true);
-            if (IsDisposed) return;
+            if (IsDisposed || version != _versionContexto) return;
 
             if (ok)
             {
@@ -363,10 +373,7 @@ namespace Hotel.WindowsForms.Views
             if (!_servicio.EventoVisibleParaRol(RolActual, ClienteIdActual, evento))
                 return;
 
-            string clave = !string.IsNullOrWhiteSpace(evento.Id)
-                ? evento.Id.Trim()
-                : $"{evento.Modulo}|{evento.Accion}|{evento.Resumen}|{evento.FechaUtc.Ticks}";
-
+            string clave = ObtenerClaveEvento(evento);
             if (!_eventosIds.Add(clave))
                 return;
 
@@ -375,8 +382,7 @@ namespace Hotel.WindowsForms.Views
             {
                 var eliminado = _eventosEnVivo[_eventosEnVivo.Count - 1];
                 _eventosEnVivo.RemoveAt(_eventosEnVivo.Count - 1);
-                if (!string.IsNullOrWhiteSpace(eliminado.Id))
-                    _eventosIds.Remove(eliminado.Id.Trim());
+                _eventosIds.Remove(ObtenerClaveEvento(eliminado));
             }
 
             string hora = evento.FechaUtc == default
@@ -397,6 +403,27 @@ namespace Hotel.WindowsForms.Views
             else
             {
                 AgregarPillEventoVivo(hora, textoResumen);
+                _ = RefrescarContextoSilenciosoAsync();
+            }
+        }
+
+        private static string ObtenerClaveEvento(EventoOperativoModel evento) =>
+            !string.IsNullOrWhiteSpace(evento.Id)
+                ? evento.Id.Trim()
+                : $"{evento.Modulo}|{evento.Accion}|{evento.Resumen}|{evento.FechaUtc.Ticks}";
+
+        private async Task RefrescarContextoSilenciosoAsync()
+        {
+            if (IsDisposed || _reportesCtrl == null)
+                return;
+
+            try
+            {
+                await CargarContextoInternoAsync(notificarSiError: false);
+            }
+            catch
+            {
+                // Refresco silencioso en segundo plano: no debe interrumpir al usuario
             }
         }
 
@@ -432,15 +459,38 @@ namespace Hotel.WindowsForms.Views
 
         private async Task<bool> CargarContextoInternoAsync(bool notificarSiError)
         {
-            if (_reportesCtrl == null || _recargando || IsDisposed)
+            if (_reportesCtrl == null || IsDisposed)
                 return false;
 
-            _recargando = true;
+            if (_tareaCargaActiva is { IsCompleted: false } enVuelo)
+                return await enVuelo;
+
+            int version = _versionContexto;
+            var ctrl = _reportesCtrl;
+            Task<bool> tarea = EjecutarCargaContextoAsync(ctrl, version, notificarSiError);
+            _tareaCargaActiva = tarea;
+            try
+            {
+                return await tarea;
+            }
+            finally
+            {
+                if (ReferenceEquals(_tareaCargaActiva, tarea))
+                    _tareaCargaActiva = null;
+            }
+        }
+
+        private async Task<bool> EjecutarCargaContextoAsync(
+            ReportesMvcController ctrl,
+            int version,
+            bool notificarSiError)
+        {
             _btnRecargar.Enabled = false;
             try
             {
-                var res = await _reportesCtrl.ObtenerContextoOperativoAsync(25);
-                if (IsDisposed) return false;
+                var res = await ctrl.ObtenerContextoOperativoAsync(25);
+                if (IsDisposed || version != _versionContexto)
+                    return false;
 
                 if (res.Success && res.Data != null)
                 {
@@ -472,7 +522,7 @@ namespace Hotel.WindowsForms.Views
             }
             catch
             {
-                if (!IsDisposed && notificarSiError)
+                if (!IsDisposed && version == _versionContexto && notificarSiError)
                 {
                     ActualizarFranjaVivo("No se pudo sincronizar el contexto.", UiTheme.ColoresEstado("Cancelada").Punto);
                 }
@@ -480,7 +530,6 @@ namespace Hotel.WindowsForms.Views
             }
             finally
             {
-                _recargando = false;
                 if (!IsDisposed && !_btnRecargar.IsDisposed)
                     _btnRecargar.Enabled = true;
             }
@@ -581,7 +630,7 @@ namespace Hotel.WindowsForms.Views
             };
 
             var burbuja = CrearPanelBurbuja(UiTheme.Primario, UiTheme.Primario);
-            burbuja.Tag = new BubbleLayoutMeta(EsUsuario: true, EtiquetaTexto: lbl, EtiquetaMeta: null, PanelAcciones: null);
+            burbuja.Tag = new BubbleLayoutMeta(EsUsuario: true, EsEventoVivo: false, EtiquetaTexto: lbl, EtiquetaMeta: null, PanelAcciones: null);
             burbuja.Controls.Add(lbl);
 
             PosicionarBurbujaEnFila(fila, burbuja, anchoFila, maxBurbuja, pad);
@@ -657,7 +706,7 @@ namespace Hotel.WindowsForms.Views
                 burbuja.Controls.Add(flpAcciones);
             }
 
-            burbuja.Tag = new BubbleLayoutMeta(EsUsuario: false, EtiquetaTexto: lblTexto, EtiquetaMeta: lblMeta, PanelAcciones: flpAcciones);
+            burbuja.Tag = new BubbleLayoutMeta(EsUsuario: false, EsEventoVivo: false, EtiquetaTexto: lblTexto, EtiquetaMeta: lblMeta, PanelAcciones: flpAcciones);
             PosicionarBurbujaEnFila(fila, burbuja, anchoFila, maxBurbuja, pad);
             InsertarFilaConLimite(fila);
         }
@@ -680,7 +729,7 @@ namespace Hotel.WindowsForms.Views
                 UseMnemonic = false
             };
             pill.Controls.Add(lbl);
-            pill.Tag = new BubbleLayoutMeta(EsUsuario: false, EtiquetaTexto: lbl, EtiquetaMeta: null, PanelAcciones: null);
+            pill.Tag = new BubbleLayoutMeta(EsUsuario: false, EsEventoVivo: true, EtiquetaTexto: lbl, EtiquetaMeta: null, PanelAcciones: null);
 
             PosicionarBurbujaEnFila(fila, pill, anchoFila, maxBurbuja, pad);
             InsertarFilaConLimite(fila);
@@ -791,8 +840,10 @@ namespace Hotel.WindowsForms.Views
 
         private int ObtenerAnchoUtilFeed()
         {
-            int scrollbar = SystemInformation.VerticalScrollBarWidth + LogicalToDeviceUnits(6);
-            int ancho = _flpMensajes.ClientSize.Width - _flpMensajes.Padding.Horizontal - scrollbar;
+            int reservaScroll = _flpMensajes.VerticalScroll.Visible
+                ? LogicalToDeviceUnits(6)
+                : SystemInformation.VerticalScrollBarWidth + LogicalToDeviceUnits(6);
+            int ancho = _flpMensajes.ClientSize.Width - _flpMensajes.Padding.Horizontal - reservaScroll;
             return Math.Max(LogicalToDeviceUnits(220), ancho);
         }
 
@@ -806,16 +857,20 @@ namespace Hotel.WindowsForms.Views
             try
             {
                 int anchoFila = ObtenerAnchoUtilFeed();
-                int pad = LogicalToDeviceUnits(10);
+                int padNormal = LogicalToDeviceUnits(10);
+                int padVivo = LogicalToDeviceUnits(8);
 
                 foreach (Control ctrl in _flpMensajes.Controls)
                 {
                     if (ctrl is Panel fila && fila.Controls.Count > 0 && fila.Controls[0] is Panel burbuja &&
                         burbuja.Tag is BubbleLayoutMeta meta)
                     {
+                        int pad = meta.EsEventoVivo ? padVivo : padNormal;
                         int maxBurbuja = meta.EsUsuario
                             ? Math.Max(LogicalToDeviceUnits(160), (int)(anchoFila * 0.84))
-                            : Math.Max(LogicalToDeviceUnits(180), (int)(anchoFila * 0.90));
+                            : meta.EsEventoVivo
+                                ? Math.Max(LogicalToDeviceUnits(180), (int)(anchoFila * 0.94))
+                                : Math.Max(LogicalToDeviceUnits(180), (int)(anchoFila * 0.90));
                         PosicionarBurbujaEnFila(fila, burbuja, anchoFila, maxBurbuja, pad);
                     }
                 }
@@ -859,7 +914,7 @@ namespace Hotel.WindowsForms.Views
         {
             if (IsDisposed || _pnlSugerenciasWrap.IsDisposed || _flpSugerencias.IsDisposed) return;
             int anchoUtil = Math.Max(LogicalToDeviceUnits(200), _pnlSugerenciasWrap.ClientSize.Width - _pnlSugerenciasWrap.Padding.Horizontal);
-            var max = new Size(anchoUtil, LogicalToDeviceUnits(110));
+            var max = new Size(anchoUtil, 0);
             if (_flpSugerencias.MaximumSize != max)
                 _flpSugerencias.MaximumSize = max;
         }
@@ -913,6 +968,7 @@ namespace Hotel.WindowsForms.Views
 
         private sealed record BubbleLayoutMeta(
             bool EsUsuario,
+            bool EsEventoVivo,
             Label EtiquetaTexto,
             Label? EtiquetaMeta,
             FlowLayoutPanel? PanelAcciones);

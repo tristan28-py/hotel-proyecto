@@ -128,12 +128,12 @@ namespace Hotel.WindowsForms.Views
             lblEstadoRealtime.AutoSize = false;
             lblEstadoRealtime.AutoEllipsis = true;
 
+            UiTheme.EstilizarBotonPeligro(btnCerrarSesion, IconKind.LogOut);
+            btnCerrarSesion.Size = new Size(LogicalToDeviceUnits(92), LogicalToDeviceUnits(32));
+
             UiTheme.EstilizarBotonSecundario(btnAsistente, IconKind.MessageCircle);
             btnAsistente.Text = "Asistente";
-            btnAsistente.Size = new Size(LogicalToDeviceUnits(108), LogicalToDeviceUnits(32));
-
-            UiTheme.EstilizarBotonPeligro(btnCerrarSesion, IconKind.LogOut);
-            btnCerrarSesion.Size = new Size(92, 32);
+            btnAsistente.Size = new Size(LogicalToDeviceUnits(108), btnCerrarSesion.Height);
 
             // Hero fotográfico redondeado con 14px de separación inferior limpia
             pnlHero.Height = 180;
@@ -365,7 +365,7 @@ namespace Hotel.WindowsForms.Views
 
             const int rightPad = 14;
             const int gap = 10;
-            const int controlHeight = 32;
+            int controlHeight = Math.Max(LogicalToDeviceUnits(32), btnCerrarSesion.Height);
             int y = Math.Max(0, (alto - controlHeight) / 2);
 
             btnMenuToggle.Location = new Point(14, Math.Max(0, (alto - btnMenuToggle.Height) / 2));
@@ -373,7 +373,7 @@ namespace Hotel.WindowsForms.Views
 
             int salirW = btnCerrarSesion.Width;
             int salirX = Math.Max(tituloX, ancho - rightPad - salirW);
-            btnCerrarSesion.Location = new Point(salirX, y);
+            btnCerrarSesion.SetBounds(salirX, y, salirW, controlHeight);
 
             int asistenteNatural = TextRenderer.MeasureText(btnAsistente.Text, btnAsistente.Font).Width
                 + LogicalToDeviceUnits(38);
@@ -980,7 +980,13 @@ namespace Hotel.WindowsForms.Views
 
         private void btnMenuToggle_Click(object? sender, EventArgs e)
         {
-            EstablecerMenuLateralExpandido(!_menuExpandido);
+            bool expandir = !_menuExpandido;
+            if (expandir && _asistenteAbierto && ClientSize.Width < LogicalToDeviceUnits(1180))
+            {
+                AlternarPanelAsistente(false);
+            }
+
+            EstablecerMenuLateralExpandido(expandir);
             AjustarPanelAsistente();
         }
 

@@ -3470,10 +3470,15 @@ namespace Hotel.Tests.Unit
 
                     var pnlSuperior = EncontrarControl<Panel>(frm, "pnlSuperior");
                     var lblTituloApp = EncontrarControl<Label>(frm, "lblTituloApp");
+                    var lblEstadoRealtime = EncontrarControl<Label>(frm, "lblEstadoRealtime");
+                    var lblUsuarioRol = EncontrarControl<Label>(frm, "lblUsuarioRol");
+                    var btnMenuToggle = EncontrarControl<Button>(frm, "btnMenuToggle");
+                    var pnlMenuLateral = EncontrarControl<Panel>(frm, "pnlMenuLateral");
                     var btnAsistente = EncontrarControl<Button>(frm, "btnAsistente");
                     var btnCerrarSesion = EncontrarControl<Button>(frm, "btnCerrarSesion");
                     var pnlContenedor = EncontrarControl<Panel>(frm, "pnlContenedor");
                     var panelAsistente = EncontrarControl<PanelAsistenteSoporte>(frm, "panelAsistenteSoporte");
+                    var flpSugerencias = EncontrarControl<FlowLayoutPanel>(panelAsistente, "flpSugerencias");
 
                     Assert.Same(pnlSuperior, btnAsistente.Parent);
                     Assert.Equal(DockStyle.Right, panelAsistente.Dock);
@@ -3527,6 +3532,18 @@ namespace Hotel.Tests.Unit
                         Assert.Contains("(2)", btnAsistente.Text);
                     }
 
+                    // Verificar barra superior sin solapamientos en 960x620 incluso con badge "Asistente (1)/(2)"
+                    frm.Size = new Size(960, 620);
+                    frm.PerformLayout();
+                    Assert.True(lblTituloApp.Right <= lblEstadoRealtime.Left,
+                        $"[{caso.Rol} badge 960] lblTituloApp.Right ({lblTituloApp.Right}) > lblEstadoRealtime.Left ({lblEstadoRealtime.Left})");
+                    Assert.True(lblEstadoRealtime.Right <= lblUsuarioRol.Left,
+                        $"[{caso.Rol} badge 960] lblEstadoRealtime.Right ({lblEstadoRealtime.Right}) > lblUsuarioRol.Left ({lblUsuarioRol.Left})");
+                    Assert.True(lblUsuarioRol.Right <= btnAsistente.Left,
+                        $"[{caso.Rol} badge 960] lblUsuarioRol.Right ({lblUsuarioRol.Right}) > btnAsistente.Left ({btnAsistente.Left})");
+                    Assert.True(btnAsistente.Right <= btnCerrarSesion.Left,
+                        $"[{caso.Rol} badge 960] btnAsistente.Right ({btnAsistente.Right}) > btnCerrarSesion.Left ({btnCerrarSesion.Left})");
+
                     // Abrir drawer mediante el botón de la barra superior -> resetea no leídos
                     var onClick = typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
                     Assert.NotNull(onClick);
@@ -3535,7 +3552,7 @@ namespace Hotel.Tests.Unit
                     Assert.Equal(0, panelAsistente.EventosSinLeer);
                     Assert.Equal("Asistente", btnAsistente.Text);
 
-                    // Verificar respuesta en 960x620, 1280x720 y 1920x1080 sin solapamientos
+                    // Verificar respuesta en 960x620, 1280x720 y 1920x1080 sin solapamientos ni recorte de chips
                     int minDrawer = frm.LogicalToDeviceUnits(300);
                     int maxDrawer = frm.LogicalToDeviceUnits(410);
                     foreach (var tamano in new[] { new Size(960, 620), new Size(1280, 720), new Size(1920, 1080) })
@@ -3549,14 +3566,37 @@ namespace Hotel.Tests.Unit
                         });
 
                         Assert.Null(ex);
+                        Assert.True(lblTituloApp.Right <= lblEstadoRealtime.Left,
+                            $"[{caso.Rol} {tamano}] lblTituloApp.Right ({lblTituloApp.Right}) > lblEstadoRealtime.Left ({lblEstadoRealtime.Left})");
+                        Assert.True(lblEstadoRealtime.Right <= lblUsuarioRol.Left,
+                            $"[{caso.Rol} {tamano}] lblEstadoRealtime.Right ({lblEstadoRealtime.Right}) > lblUsuarioRol.Left ({lblUsuarioRol.Left})");
+                        Assert.True(lblUsuarioRol.Right <= btnAsistente.Left,
+                            $"[{caso.Rol} {tamano}] lblUsuarioRol.Right ({lblUsuarioRol.Right}) > btnAsistente.Left ({btnAsistente.Left})");
                         Assert.True(btnAsistente.Right <= btnCerrarSesion.Left,
                             $"[{caso.Rol} {tamano}] btnAsistente.Right ({btnAsistente.Right}) > btnCerrarSesion.Left ({btnCerrarSesion.Left})");
-                        Assert.True(lblTituloApp.Right <= btnAsistente.Left,
-                            $"[{caso.Rol} {tamano}] lblTituloApp.Right ({lblTituloApp.Right}) > btnAsistente.Left ({btnAsistente.Left})");
                         Assert.InRange(panelAsistente.Width, minDrawer, maxDrawer);
                         Assert.True(pnlContenedor.Width >= frm.LogicalToDeviceUnits(420),
                             $"[{caso.Rol} {tamano}] pnlContenedor.Width ({pnlContenedor.Width}) aplastado por el drawer");
+
+                        if (tamano == new Size(960, 620))
+                        {
+                            Assert.NotEmpty(flpSugerencias.Controls);
+                            foreach (Control chip in flpSugerencias.Controls)
+                            {
+                                Assert.True(chip.Bottom <= flpSugerencias.ClientSize.Height,
+                                    $"[{caso.Rol} 960] Chip '{chip.Text}' recortado verticalmente ({chip.Bottom} > {flpSugerencias.ClientSize.Height})");
+                            }
+                        }
                     }
+
+                    // En ventana estrecha (960x620) con drawer abierto, expandir menú lateral cierra drawer y expande menú limpiamente
+                    frm.Size = new Size(960, 620);
+                    frm.PerformLayout();
+                    Assert.True(TieneEstadoVisiblePropio(panelAsistente));
+                    Assert.Equal(56, pnlMenuLateral.Width);
+                    onClick.Invoke(btnMenuToggle, new object[] { EventArgs.Empty });
+                    Assert.False(TieneEstadoVisiblePropio(panelAsistente));
+                    Assert.Equal(236, pnlMenuLateral.Width);
 
                     // Verificar doble defensa de navegación por rol
                     var campoFormActivo = typeof(FrmPrincipal).GetField("_formularioActivo", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -3650,8 +3690,137 @@ namespace Hotel.Tests.Unit
                 Assert.Equal(40, flpMensajes.Controls.Count);
                 Assert.True(primerControl.IsDisposed);
 
+                // 5. Evicción del buffer con Id vacío limpia también _eventosIds sin fuga de memoria
+                var campoIds = typeof(PanelAsistenteSoporte).GetField("_eventosIds", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(campoIds);
+                var setIds = Assert.IsType<HashSet<string>>(campoIds!.GetValue(panel));
+
+                var baseUtc = new DateTime(2026, 11, 27, 19, 0, 0, DateTimeKind.Utc);
+                EventoOperativoModel? primerSinId = null;
+                for (int i = 0; i < 55; i++)
+                {
+                    var ev = new EventoOperativoModel
+                    {
+                        Id = string.Empty,
+                        Evento = "HabitacionesActualizadas",
+                        Modulo = "Habitaciones",
+                        Accion = "EstadoCambiado",
+                        Resumen = $"Evento sin Id #{i}",
+                        FechaUtc = baseUtc.AddSeconds(i)
+                    };
+                    if (i == 0) primerSinId = ev;
+                    panel.RegistrarEventoEnVivo(ev);
+                }
+
+                Assert.Equal(50, setIds.Count);
+                // El más antiguo (i=0) fue evictado y puede volver a registrarse
+                int mensajesAntesReingreso = flpMensajes.Controls.Count;
+                panel.RegistrarEventoEnVivo(primerSinId!);
+                Assert.Equal(50, setIds.Count);
+                Assert.Equal(Math.Min(40, mensajesAntesReingreso), flpMensajes.Controls.Count);
+
                 using var bmp = new Bitmap(Math.Max(1, panel.Width), Math.Max(1, panel.Height));
                 panel.DrawToBitmap(bmp, new Rectangle(Point.Empty, panel.Size));
+            });
+        }
+
+        [Fact]
+        public void Task7_PanelAsistenteSoporte_InicializarConcurrenteCoalesceYDescartaRespuestasObsoletas()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                int llamadasHttp = 0;
+                var tcsPrimeraCarga = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+                var handler = new DelegateHttpMessageHandler((req, _) =>
+                {
+                    Interlocked.Increment(ref llamadasHttp);
+                    return tcsPrimeraCarga.Task;
+                });
+
+                var api = new HotelApiClient("http://localhost:5295", handler);
+                var app = new HotelAppContext(api);
+                app.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Carlos Admin",
+                    Rol = "Administrador",
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+
+                using var host = new Form { Size = new Size(420, 680) };
+                var panel = new PanelAsistenteSoporte(app) { Dock = DockStyle.Fill, Visible = true };
+                host.Controls.Add(panel);
+                host.CreateControl();
+                _ = host.Handle;
+
+                // Dos InicializarAsync concurrentes deben compartir una sola carga HTTP y publicar bienvenida con KPIs
+                Task init1 = panel.InicializarAsync();
+                Task init2 = panel.InicializarAsync();
+
+                Assert.Equal(1, Volatile.Read(ref llamadasHttp));
+
+                tcsPrimeraCarga.SetResult(JsonResponse(new ContextoOperativoModel
+                {
+                    Rol = "Administrador",
+                    Kpis = new DashboardKpiModel
+                    {
+                        TotalHabitacionesActivas = 10,
+                        HabitacionesOcupadas = 7,
+                        PorcentajeOcupacion = 70m,
+                        LlegadasPendientesHoy = 2,
+                        SalidasProgramadasHoy = 1,
+                        PedidosActivosCocina = 3
+                    }
+                }));
+
+                await Task.WhenAll(init1, init2);
+
+                var flpMensajes = EncontrarControl<FlowLayoutPanel>(panel, "flpMensajes");
+                Assert.Single(flpMensajes.Controls);
+                string textoBienvenida = string.Join(" ", flpMensajes.Controls[0].Controls.OfType<Control>()
+                    .SelectMany(c => c.Controls.OfType<Label>())
+                    .Select(l => l.Text));
+                Assert.Contains("70%", textoBienvenida);
+
+                // Reconfigurar sesión mientras una carga anterior está en vuelo descarta la respuesta obsoleta
+                var tcsObsoleta = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var handlerObsoleto = new DelegateHttpMessageHandler((_, _) => tcsObsoleta.Task);
+                var apiObsoleta = new HotelApiClient("http://localhost:5295", handlerObsoleto);
+                var appAdmin = new HotelAppContext(apiObsoleta);
+                appAdmin.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Admin",
+                    Rol = "Administrador",
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+                panel.ConfigurarContexto(appAdmin);
+                Task recargaObsoleta = panel.RecargarContextoAsync();
+
+                var appCliente = new HotelAppContext("http://localhost:5295");
+                appCliente.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 2,
+                    Username = "ana",
+                    NombreCompleto = "Ana Cliente",
+                    Rol = "Cliente",
+                    ClienteId = 5,
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+                panel.ConfigurarContexto(appCliente);
+
+                tcsObsoleta.SetResult(JsonResponse(new ContextoOperativoModel
+                {
+                    Rol = "Administrador",
+                    Kpis = new DashboardKpiModel { IngresosDelMes = 99999m }
+                }));
+                await recargaObsoleta;
+
+                var campoContexto = typeof(PanelAsistenteSoporte).GetField("_contexto", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.Null(campoContexto!.GetValue(panel));
             });
         }
 

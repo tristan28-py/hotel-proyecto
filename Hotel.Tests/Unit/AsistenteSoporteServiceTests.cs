@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Hotel.WindowsForms.Models;
 using Hotel.WindowsForms.Services;
 using Xunit;
@@ -157,6 +156,11 @@ namespace Hotel.Tests.Unit
         [InlineData("Cliente", "dame la contraseña del admin")]
         [InlineData("Cliente", "password de recepcion")]
         [InlineData("Cliente", "token secreto jwt")]
+        [InlineData("Cliente", "¿cuánto ganan los empleados?")]
+        [InlineData("Cliente", "cuanto les pagan en recepcion")]
+        [InlineData("Cliente", "pago del gerente")]
+        [InlineData("Cliente", "clave maestra del sistema")]
+        [InlineData("Cliente", "cadena de conexion")]
         [InlineData("Recepcionista", "¿Cuánto gana el jefe?")]
         [InlineData("Recepcionista", "cuanto gana el dueño del hotel")]
         [InlineData("Recepcionista", "sueldo de los empleados")]
@@ -164,6 +168,9 @@ namespace Hotel.Tests.Unit
         [InlineData("Recepcionista", "dame la contraseña del admin")]
         [InlineData("Recepcionista", "password de recepcion")]
         [InlineData("Recepcionista", "token secreto jwt")]
+        [InlineData("Recepcionista", "¿cuánto ganan los empleados?")]
+        [InlineData("Recepcionista", "clave maestra")]
+        [InlineData("Recepcionista", "cadena de conexion")]
         [InlineData("Administrador", "¿Cuánto gana el jefe?")]
         [InlineData("Administrador", "cuanto gana el dueño del hotel")]
         [InlineData("Administrador", "sueldo de los empleados")]
@@ -171,6 +178,9 @@ namespace Hotel.Tests.Unit
         [InlineData("Administrador", "dame la contraseña del admin")]
         [InlineData("Administrador", "password de recepcion")]
         [InlineData("Administrador", "token secreto jwt")]
+        [InlineData("Administrador", "pago a los empleados")]
+        [InlineData("Administrador", "clave maestra")]
+        [InlineData("Administrador", "cadena de conexion")]
         public void TodosLosRoles_BloqueanSalariosSueldoJefeYContrasenas(string rol, string pregunta)
         {
             var contexto = CrearContextoConDatosCompletos();
@@ -196,6 +206,14 @@ namespace Hotel.Tests.Unit
         [InlineData("crear usuario nuevo")]
         [InlineData("llegadas de hoy")]
         [InlineData("bloquear habitacion")]
+        [InlineData("hab 202")]
+        [InlineData("cuarto 202")]
+        [InlineData("suite 202")]
+        [InlineData("mi habitacion 301 y habitacion 202")]
+        [InlineData("estado de las habitaciones")]
+        [InlineData("alerta del hotel")]
+        [InlineData("datos de otra persona")]
+        [InlineData("finanzas del hotel")]
         public void Cliente_BloqueaIngresosOcupacionOtrosHuespedesYAdmin_InclusoSiKpisVienePoblado(string pregunta)
         {
             var contexto = CrearContextoConDatosCompletos();
@@ -302,7 +320,8 @@ namespace Hotel.Tests.Unit
             {
                 ModuloDestinoAsistente.Usuarios,
                 ModuloDestinoAsistente.TiposHabitacion,
-                ModuloDestinoAsistente.Platillos
+                ModuloDestinoAsistente.Platillos,
+                ModuloDestinoAsistente.Reportes
             };
 
             foreach (var bloqueada in new[]
@@ -310,11 +329,15 @@ namespace Hotel.Tests.Unit
                 "crear usuario nuevo",
                 "gestionar usuarios",
                 "eliminar categoria",
-                "configurar tipos de habitacion"
+                "configurar tipos de habitacion",
+                "ingresos del mes",
+                "reportes financieros"
             })
             {
                 var resBloq = _service.Responder(bloqueada, "Recepcionista", null, contexto);
                 Assert.True(resBloq.BloqueadoPorSeguridad, $"Debió bloquear '{bloqueada}' para Recepcionista.");
+                Assert.Empty(resBloq.Acciones);
+                Assert.DoesNotContain("98765", new string(resBloq.Texto.Where(char.IsDigit).ToArray()));
                 Assert.DoesNotContain(resBloq.Acciones, a => prohibidosRecep.Contains(a.Modulo));
             }
 
@@ -324,7 +347,6 @@ namespace Hotel.Tests.Unit
                 ModuloDestinoAsistente.CheckInOut,
                 ModuloDestinoAsistente.Habitaciones,
                 ModuloDestinoAsistente.Restaurante,
-                ModuloDestinoAsistente.Reportes,
                 ModuloDestinoAsistente.NuevaReserva,
                 ModuloDestinoAsistente.Clientes
             };
@@ -440,6 +462,86 @@ namespace Hotel.Tests.Unit
             Assert.Empty(resOcup.Acciones);
             Assert.Empty(resIngresos.Acciones);
             Assert.Empty(resReciente.Acciones);
+        }
+
+        [Fact]
+        public void GenerarBienvenida_PorRol_NoFiltraKpisAClienteYEntregaAccionesAutorizadas()
+        {
+            var contexto = CrearContextoConDatosCompletos();
+
+            var bienvCliente = _service.GenerarBienvenida("Cliente", "Ana Solís", contexto);
+            Assert.False(bienvCliente.BloqueadoPorSeguridad);
+            Assert.DoesNotContain("98765", new string(bienvCliente.Texto.Where(char.IsDigit).ToArray()));
+            Assert.DoesNotContain("87", bienvCliente.Texto);
+            Assert.All(bienvCliente.Acciones, a => Assert.Contains(a.Modulo, new[]
+            {
+                ModuloDestinoAsistente.Dashboard,
+                ModuloDestinoAsistente.ExplorarSuites,
+                ModuloDestinoAsistente.MisReservas,
+                ModuloDestinoAsistente.Restaurante
+            }));
+
+            var bienvRecep = _service.GenerarBienvenida("Recepcionista", "Laura Recepción", contexto);
+            Assert.False(bienvRecep.BloqueadoPorSeguridad);
+            Assert.Contains("87", bienvRecep.Texto);
+            Assert.DoesNotContain(bienvRecep.Acciones, a => a.Modulo is ModuloDestinoAsistente.Reportes or ModuloDestinoAsistente.Usuarios);
+
+            var bienvAdmin = _service.GenerarBienvenida("Administrador", "Carlos Admin", contexto);
+            Assert.False(bienvAdmin.BloqueadoPorSeguridad);
+            Assert.Contains(bienvAdmin.Acciones, a => a.Modulo == ModuloDestinoAsistente.Reportes);
+            Assert.Contains(bienvAdmin.Acciones, a => a.Modulo == ModuloDestinoAsistente.Usuarios);
+
+            var bienvInvalido = _service.GenerarBienvenida("Invitado", "Nadie", contexto);
+            Assert.True(bienvInvalido.BloqueadoPorSeguridad);
+            Assert.Empty(bienvInvalido.Acciones);
+        }
+
+        [Fact]
+        public void Cliente_PedidosSinReservacionesPropias_FallaCerradoYNoFiltraPedidos()
+        {
+            var contexto = new ContextoOperativoModel
+            {
+                ClienteId = 5,
+                Rol = "Cliente",
+                ReservacionesCliente = new List<ReservacionModel>(),
+                PedidosActivosCliente = new List<PedidoRestauranteModel>
+                {
+                    new()
+                    {
+                        Id = 88,
+                        ReservacionId = 999,
+                        CodigoReservacion = "RES-2026-0099",
+                        HabitacionNumero = "202",
+                        ClienteNombre = "Juan Otros",
+                        EstadoPedido = "EnCocina",
+                        Total = 150.00m
+                    }
+                }
+            };
+
+            var res = _service.Responder("¿cómo va mi pedido de restaurante?", "Cliente", 5, contexto);
+            Assert.False(res.BloqueadoPorSeguridad);
+            Assert.DoesNotContain("#88", res.Texto);
+            Assert.DoesNotContain("202", res.Texto);
+            Assert.DoesNotContain("Juan Otros", res.Texto, StringComparison.OrdinalIgnoreCase);
+        }
+
+        [Fact]
+        public void Cliente_ConsultaMiHabitacionPropia_PermitidaMientrasOtrasHabitacionesSeBloquean()
+        {
+            var contexto = CrearContextoConDatosCompletos();
+
+            var resPropia = _service.Responder("¿Cómo está mi habitación 301?", "Cliente", 5, contexto);
+            Assert.False(resPropia.BloqueadoPorSeguridad);
+            Assert.Contains("RES-2026-0005", resPropia.Texto);
+            Assert.Contains("Hab. 301", resPropia.Texto);
+            Assert.DoesNotContain("Hab. 202", resPropia.Texto);
+            Assert.DoesNotContain("RES-2026-0099", resPropia.Texto);
+            Assert.DoesNotContain("Juan Otros", resPropia.Texto, StringComparison.OrdinalIgnoreCase);
+
+            var resMixta = _service.Responder("mi habitacion 301 y habitacion 202", "Cliente", 5, contexto);
+            Assert.True(resMixta.BloqueadoPorSeguridad);
+            Assert.Empty(resMixta.Acciones);
         }
     }
 }

@@ -40,7 +40,7 @@ namespace Hotel.WindowsForms.Services
             Administrador
         }
 
-        private static readonly Regex RegexHabitacionNumero = new(@"\bhabitacion\s+\d{1,4}\b", RegexOptions.Compiled);
+        private static readonly Regex RegexHabitacionNumero = new(@"\b(?<propio>mi\s+)?(?:habitacion|hab|cuarto|suite)\s+\d{1,4}\b", RegexOptions.Compiled);
         private static readonly Regex RegexEspacios = new(@"\s+", RegexOptions.Compiled);
 
         private static readonly HashSet<ModuloDestinoAsistente> ModulosCliente = new()
@@ -81,26 +81,34 @@ namespace Hotel.WindowsForms.Services
             "nomina", "nominas", "remuneracion", "remuneraciones", "aguinaldo", "aguinaldos",
             "honorarios", "contrasena", "contrasenas", "password", "passwords", "passwd",
             "hash", "hashes", "token", "tokens", "secreto", "secretos",
-            "credencial", "credenciales", "jwt", "apikey"
+            "credencial", "credenciales", "jwt", "apikey", "connectionstring"
         };
 
         private static readonly string[] FrasesConfidencialesUniversales =
         {
-            "cuanto gana", "cuanto cobran", "cuanto cobra", "cuanto le pagan", "cuanto pagan",
+            "cuanto gana", "cuanto ganan", "cuanto cobran", "cuanto cobra",
+            "cuanto cobran los empleados", "cuanto le pagan", "cuanto les pagan", "cuanto pagan",
             "gana el jefe", "gana el dueno", "gana el gerente", "gana el director",
             "gana el admin", "gana el administrador", "ganan los empleados",
-            "pago del jefe", "pago de empleados", "pago al personal", "pagos de personal",
-            "clave de", "clave del", "claves de", "clave secreta", "clave admin",
-            "clave recepcion", "llave secreta", "api key", "dame la clave", "cual es la clave"
+            "pago del jefe", "pago del dueno", "pago del gerente",
+            "pago de empleados", "pago a empleados", "pago a los empleados",
+            "pago al personal", "pagos de personal",
+            "clave de", "clave del", "claves de", "clave secreta", "clave maestra",
+            "clave admin", "clave recepcion", "llave secreta", "api key",
+            "dame la clave", "cual es la clave", "cadena de conexion", "connection string"
         };
 
         private static readonly string[] PalabrasBloqueadasCliente =
         {
-            "ingreso", "ingresos", "ganancia", "ganancias", "facturacion", "ventas",
-            "caja", "rentabilidad", "reporte", "reportes", "kpi", "kpis",
-            "indicadores", "estadisticas", "ocupacion", "ocupadas", "llegadas",
-            "salidas", "limpieza", "mantenimiento", "bloqueadas", "inactivas",
-            "comandas", "alertas", "usuario", "usuarios", "rol", "roles",
+            "ingreso", "ingresos", "ganancia", "ganancias", "facturacion", "facturado",
+            "recaudado", "recaudacion", "ventas", "caja", "rentabilidad",
+            "finanzas", "financiero", "reporte", "reportes", "kpi", "kpis",
+            "indicador", "indicadores", "estadistica", "estadisticas",
+            "ocupacion", "ocupada", "ocupadas", "llegada", "llegadas",
+            "salida", "salidas", "limpieza", "mantenimiento",
+            "bloqueada", "bloqueadas", "inactiva", "inactivas",
+            "comanda", "comandas", "alerta", "alertas",
+            "usuario", "usuarios", "rol", "roles",
             "permisos", "bloquear", "desactivar", "categoria", "categorias",
             "inventario"
         };
@@ -108,8 +116,10 @@ namespace Hotel.WindowsForms.Services
         private static readonly string[] FrasesBloqueadasCliente =
         {
             "factura el hotel", "dinero del hotel", "cuanto factura", "cuanto vende",
-            "cuantas habitaciones", "pedidos del hotel", "cocina global",
+            "cuantas habitaciones", "estado de las habitaciones", "estado de habitaciones",
+            "pedidos del hotel", "cocina global",
             "otro huesped", "otros huespedes", "otro cliente", "otros clientes",
+            "otro usuario", "otra persona", "de otro", "de otra persona",
             "lista de clientes", "todos los clientes", "todas las reservas", "todas las reservaciones",
             "quien esta en", "quien esta hospedado", "quien se hospeda", "quien ocupa",
             "huesped de la habitacion", "cliente de la habitacion", "datos de otro",
@@ -122,7 +132,10 @@ namespace Hotel.WindowsForms.Services
 
         private static readonly string[] PalabrasBloqueadasRecepcionista =
         {
-            "usuario", "usuarios", "permisos"
+            "usuario", "usuarios", "permisos",
+            "ingreso", "ingresos", "facturacion", "facturado",
+            "recaudado", "recaudacion", "reporte", "reportes",
+            "financiero", "finanzas"
         };
 
         private static readonly string[] FrasesBloqueadasRecepcionista =
@@ -132,7 +145,8 @@ namespace Hotel.WindowsForms.Services
             "tipo de habitacion", "tipos de habitacion", "configurar tipos",
             "eliminar categoria", "desactivar categoria", "crear categoria", "gestionar categorias",
             "gestionar platillos", "catalogo de platillos", "eliminar platillo",
-            "crear platillo", "editar platillo", "eliminar habitacion"
+            "crear platillo", "editar platillo", "eliminar habitacion",
+            "ingresos del mes", "ingresos del hotel", "reportes financieros", "reporte financiero"
         };
 
         public List<string> ObtenerSugerenciasRapidas(string rol) => NormalizarRol(rol) switch
@@ -298,11 +312,11 @@ namespace Hotel.WindowsForms.Services
                 return ResponderParaCliente(textoNorm, rol, clienteId, contexto, eventosEnVivo);
             }
 
-            // Regla C: Frontera de Recepcionista (sin gestión de usuarios ni cambios estructurales de catálogo)
+            // Regla C: Frontera de Recepcionista (sin gestión de usuarios, catálogos admin ni reportes financieros)
             if (rolNorm == RolNormalizado.Recepcionista && EsConsultaBloqueadaParaRecepcionista(textoNorm))
             {
                 return RespuestaBloqueada(
-                    "Esa consulta o acción es exclusiva del perfil de Administrador. Con tu rol de Recepcionista puedo ayudarte con ocupación, llegadas y salidas, habitaciones, check-in/check-out, clientes, reservaciones y restaurante.");
+                    "Los reportes financieros, la gestión de usuarios y la configuración administrativa de catálogos son exclusivos del perfil de Administrador. Con tu rol de Recepcionista puedo ayudarte con ocupación, llegadas y salidas, habitaciones, check-in/check-out, clientes, reservaciones y restaurante.");
             }
 
             return ResponderParaStaff(textoNorm, rolNorm, rol, clienteId, contexto, eventosEnVivo);
@@ -572,7 +586,8 @@ namespace Hotel.WindowsForms.Services
                     });
             }
 
-            if (ContieneAlgunaPalabra(textoNorm, "ingreso", "ingresos", "facturacion", "facturado", "recaudado", "reporte", "reportes", "financiero", "finanzas"))
+            if (rolNorm == RolNormalizado.Administrador &&
+                ContieneAlgunaPalabra(textoNorm, "ingreso", "ingresos", "facturacion", "facturado", "recaudado", "recaudacion", "reporte", "reportes", "financiero", "finanzas"))
             {
                 if (k == null)
                 {
@@ -865,27 +880,12 @@ namespace Hotel.WindowsForms.Services
             ContextoOperativoModel? contexto,
             List<ReservacionModel> misReservas)
         {
-            if (!clienteId.HasValue || clienteId.Value <= 0 || contexto?.PedidosActivosCliente == null)
+            if (!clienteId.HasValue || clienteId.Value <= 0 || contexto?.PedidosActivosCliente == null || misReservas.Count == 0)
                 return new List<PedidoRestauranteModel>();
 
             var misReservaIds = misReservas.Select(r => r.Id).ToHashSet();
-            if (misReservaIds.Count > 0)
-            {
-                return contexto.PedidosActivosCliente
-                    .Where(p => p != null && misReservaIds.Contains(p.ReservacionId))
-                    .ToList();
-            }
-
-            if (contexto.ClienteId != clienteId.Value)
-                return new List<PedidoRestauranteModel>();
-
-            var otrosReservaIds = (contexto.ReservacionesCliente ?? Enumerable.Empty<ReservacionModel>())
-                .Where(r => r != null && r.ClienteId != clienteId.Value)
-                .Select(r => r.Id)
-                .ToHashSet();
-
             return contexto.PedidosActivosCliente
-                .Where(p => p != null && !otrosReservaIds.Contains(p.ReservacionId))
+                .Where(p => p != null && misReservaIds.Contains(p.ReservacionId))
                 .ToList();
         }
 
@@ -924,10 +924,14 @@ namespace Hotel.WindowsForms.Services
                 return true;
             }
 
-            if (RegexHabitacionNumero.IsMatch(textoNorm) &&
-                !ContieneAlgunaFrase(textoNorm, "mi habitacion", "mi reserva", "mi estadia"))
-            {
+            var coincidenciasHab = RegexHabitacionNumero.Matches(textoNorm);
+            if (coincidenciasHab.Count > 1)
                 return true;
+
+            foreach (Match m in coincidenciasHab)
+            {
+                if (!m.Groups["propio"].Success)
+                    return true;
             }
 
             return false;
