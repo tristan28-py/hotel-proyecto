@@ -37,6 +37,7 @@ namespace Hotel.WindowsForms.Views
             dtpFechaHoraDeseada = new DateTimePicker();
             lblFechaHoraDeseada = new Label();
             txtMesa = new TextBox();
+            lblMesa = new Label();
             rdoMesa = new RadioButton();
             rdoRoomService = new RadioButton();
             cboEstadiaActiva = new ComboBox();
@@ -234,6 +235,7 @@ namespace Hotel.WindowsForms.Views
             pnlPedido.Controls.Add(dtpFechaHoraDeseada);
             pnlPedido.Controls.Add(lblFechaHoraDeseada);
             pnlPedido.Controls.Add(txtMesa);
+            pnlPedido.Controls.Add(lblMesa);
             pnlPedido.Controls.Add(rdoMesa);
             pnlPedido.Controls.Add(rdoRoomService);
             pnlPedido.Controls.Add(cboEstadiaActiva);
@@ -252,10 +254,10 @@ namespace Hotel.WindowsForms.Views
             flpAccionesPedido.BackColor = Color.White;
             flpAccionesPedido.Controls.Add(btnLimpiarCarrito);
             flpAccionesPedido.Controls.Add(btnEnviarPedido);
-            flpAccionesPedido.Location = new Point(12, 294);
+            flpAccionesPedido.Location = new Point(12, 310);
             flpAccionesPedido.Name = "flpAccionesPedido";
             flpAccionesPedido.Size = new Size(300, 38);
-            flpAccionesPedido.TabIndex = 10;
+            flpAccionesPedido.TabIndex = 11;
             // 
             // btnLimpiarCarrito
             // 
@@ -293,10 +295,10 @@ namespace Hotel.WindowsForms.Views
             // 
             lblTotalPedido.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             lblTotalPedido.Font = new Font("Segoe UI", 9.25F, FontStyle.Bold);
-            lblTotalPedido.Location = new Point(12, 268);
+            lblTotalPedido.Location = new Point(12, 286);
             lblTotalPedido.Name = "lblTotalPedido";
             lblTotalPedido.Size = new Size(424, 20);
-            lblTotalPedido.TabIndex = 9;
+            lblTotalPedido.TabIndex = 10;
             lblTotalPedido.Text = "Subtotal: $0.00 | Recargo: $0.00 | Total: $0.00";
             // 
             // dgvCarrito
@@ -307,59 +309,70 @@ namespace Hotel.WindowsForms.Views
             dgvCarrito.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvCarrito.BackgroundColor = Color.White;
             dgvCarrito.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvCarrito.Location = new Point(12, 152);
+            dgvCarrito.Location = new Point(12, 176);
             dgvCarrito.MultiSelect = false;
             dgvCarrito.Name = "dgvCarrito";
             dgvCarrito.ReadOnly = true;
             dgvCarrito.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvCarrito.Size = new Size(424, 110);
-            dgvCarrito.TabIndex = 8;
+            dgvCarrito.Size = new Size(424, 104);
+            dgvCarrito.TabIndex = 9;
             dgvCarrito.CellDoubleClick += dgvCarrito_CellDoubleClick;
             // 
             // txtInstrucciones
             // 
             txtInstrucciones.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtInstrucciones.Location = new Point(12, 122);
+            txtInstrucciones.Location = new Point(12, 146);
             txtInstrucciones.MaxLength = 500;
             txtInstrucciones.Name = "txtInstrucciones";
             txtInstrucciones.PlaceholderText = "Instrucciones especiales para cocina";
             txtInstrucciones.Size = new Size(424, 23);
-            txtInstrucciones.TabIndex = 7;
+            txtInstrucciones.TabIndex = 8;
             // 
             // dtpFechaHoraDeseada
             // 
             dtpFechaHoraDeseada.CustomFormat = "dd/MM/yyyy HH:mm";
             dtpFechaHoraDeseada.Format = DateTimePickerFormat.Custom;
-            dtpFechaHoraDeseada.Location = new Point(128, 91);
+            dtpFechaHoraDeseada.Location = new Point(128, 115);
             dtpFechaHoraDeseada.Name = "dtpFechaHoraDeseada";
             dtpFechaHoraDeseada.Size = new Size(172, 23);
-            dtpFechaHoraDeseada.TabIndex = 6;
+            dtpFechaHoraDeseada.TabIndex = 7;
             // 
             // lblFechaHoraDeseada
             // 
             lblFechaHoraDeseada.AutoSize = true;
             lblFechaHoraDeseada.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblFechaHoraDeseada.Location = new Point(12, 95);
+            lblFechaHoraDeseada.Location = new Point(12, 119);
             lblFechaHoraDeseada.Name = "lblFechaHoraDeseada";
             lblFechaHoraDeseada.Size = new Size(106, 15);
-            lblFechaHoraDeseada.TabIndex = 5;
+            lblFechaHoraDeseada.TabIndex = 6;
             lblFechaHoraDeseada.Text = "Entrega deseada:";
             // 
             // txtMesa
             // 
             txtMesa.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtMesa.Enabled = false;
-            txtMesa.Location = new Point(282, 61);
+            txtMesa.Location = new Point(128, 86);
             txtMesa.MaxLength = 20;
+            txtMesa.MinimumSize = new Size(100, 23);
             txtMesa.Name = "txtMesa";
             txtMesa.PlaceholderText = "Número de mesa";
-            txtMesa.Size = new Size(154, 23);
-            txtMesa.TabIndex = 4;
+            txtMesa.Size = new Size(308, 23);
+            txtMesa.TabIndex = 5;
+            // 
+            // lblMesa
+            // 
+            lblMesa.AutoSize = true;
+            lblMesa.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblMesa.Location = new Point(12, 90);
+            lblMesa.Name = "lblMesa";
+            lblMesa.Size = new Size(104, 15);
+            lblMesa.TabIndex = 4;
+            lblMesa.Text = "Número de mesa:";
             // 
             // rdoMesa
             // 
             rdoMesa.AutoSize = true;
-            rdoMesa.Location = new Point(182, 63);
+            rdoMesa.Location = new Point(176, 61);
             rdoMesa.Name = "rdoMesa";
             rdoMesa.Size = new Size(88, 19);
             rdoMesa.TabIndex = 3;
@@ -370,7 +383,7 @@ namespace Hotel.WindowsForms.Views
             // 
             rdoRoomService.AutoSize = true;
             rdoRoomService.Checked = true;
-            rdoRoomService.Location = new Point(12, 63);
+            rdoRoomService.Location = new Point(12, 61);
             rdoRoomService.Name = "rdoRoomService";
             rdoRoomService.Size = new Size(146, 19);
             rdoRoomService.TabIndex = 2;
@@ -444,10 +457,10 @@ namespace Hotel.WindowsForms.Views
             flpAccionesComandas.Controls.Add(btnEditarCmd);
             flpAccionesComandas.Controls.Add(btnCancelarCmd);
             flpAccionesComandas.Dock = DockStyle.Top;
-            flpAccionesComandas.Location = new Point(8, 90);
+            flpAccionesComandas.Location = new Point(8, 84);
             flpAccionesComandas.Name = "flpAccionesComandas";
-            flpAccionesComandas.Padding = new Padding(2, 4, 2, 4);
-            flpAccionesComandas.Size = new Size(442, 38);
+            flpAccionesComandas.Padding = new Padding(2, 2, 2, 2);
+            flpAccionesComandas.Size = new Size(442, 30);
             flpAccionesComandas.TabIndex = 2;
             // 
             // btnCocina
@@ -457,10 +470,10 @@ namespace Hotel.WindowsForms.Views
             btnCocina.FlatStyle = FlatStyle.Flat;
             btnCocina.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnCocina.ForeColor = Color.Black;
-            btnCocina.Location = new Point(5, 6);
-            btnCocina.Margin = new Padding(3, 2, 3, 2);
+            btnCocina.Location = new Point(4, 3);
+            btnCocina.Margin = new Padding(2, 1, 2, 1);
             btnCocina.Name = "btnCocina";
-            btnCocina.Size = new Size(80, 26);
+            btnCocina.Size = new Size(70, 24);
             btnCocina.TabIndex = 0;
             btnCocina.Text = "En cocina";
             btnCocina.UseVisualStyleBackColor = false;
@@ -473,10 +486,10 @@ namespace Hotel.WindowsForms.Views
             btnCamino.FlatStyle = FlatStyle.Flat;
             btnCamino.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnCamino.ForeColor = Color.White;
-            btnCamino.Location = new Point(91, 6);
-            btnCamino.Margin = new Padding(3, 2, 3, 2);
+            btnCamino.Location = new Point(78, 3);
+            btnCamino.Margin = new Padding(2, 1, 2, 1);
             btnCamino.Name = "btnCamino";
-            btnCamino.Size = new Size(82, 26);
+            btnCamino.Size = new Size(72, 24);
             btnCamino.TabIndex = 1;
             btnCamino.Text = "En camino";
             btnCamino.UseVisualStyleBackColor = false;
@@ -489,10 +502,10 @@ namespace Hotel.WindowsForms.Views
             btnEntregado.FlatStyle = FlatStyle.Flat;
             btnEntregado.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnEntregado.ForeColor = Color.White;
-            btnEntregado.Location = new Point(179, 6);
-            btnEntregado.Margin = new Padding(3, 2, 3, 2);
+            btnEntregado.Location = new Point(154, 3);
+            btnEntregado.Margin = new Padding(2, 1, 2, 1);
             btnEntregado.Name = "btnEntregado";
-            btnEntregado.Size = new Size(82, 26);
+            btnEntregado.Size = new Size(72, 24);
             btnEntregado.TabIndex = 2;
             btnEntregado.Text = "Entregado";
             btnEntregado.UseVisualStyleBackColor = false;
@@ -505,10 +518,10 @@ namespace Hotel.WindowsForms.Views
             btnEditarCmd.FlatStyle = FlatStyle.Flat;
             btnEditarCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnEditarCmd.ForeColor = Color.White;
-            btnEditarCmd.Location = new Point(267, 6);
-            btnEditarCmd.Margin = new Padding(3, 2, 3, 2);
+            btnEditarCmd.Location = new Point(230, 3);
+            btnEditarCmd.Margin = new Padding(2, 1, 2, 1);
             btnEditarCmd.Name = "btnEditarCmd";
-            btnEditarCmd.Size = new Size(72, 26);
+            btnEditarCmd.Size = new Size(56, 24);
             btnEditarCmd.TabIndex = 3;
             btnEditarCmd.Text = "Editar";
             btnEditarCmd.UseVisualStyleBackColor = false;
@@ -521,10 +534,10 @@ namespace Hotel.WindowsForms.Views
             btnCancelarCmd.FlatStyle = FlatStyle.Flat;
             btnCancelarCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnCancelarCmd.ForeColor = Color.White;
-            btnCancelarCmd.Location = new Point(345, 6);
-            btnCancelarCmd.Margin = new Padding(3, 2, 3, 2);
+            btnCancelarCmd.Location = new Point(290, 3);
+            btnCancelarCmd.Margin = new Padding(2, 1, 2, 1);
             btnCancelarCmd.Name = "btnCancelarCmd";
-            btnCancelarCmd.Size = new Size(80, 26);
+            btnCancelarCmd.Size = new Size(64, 24);
             btnCancelarCmd.TabIndex = 4;
             btnCancelarCmd.Text = "Cancelar";
             btnCancelarCmd.UseVisualStyleBackColor = false;
@@ -545,18 +558,18 @@ namespace Hotel.WindowsForms.Views
             flpFiltrosComandas.Controls.Add(btnFiltrarCmd);
             flpFiltrosComandas.Controls.Add(btnLimpiarCmd);
             flpFiltrosComandas.Dock = DockStyle.Top;
-            flpFiltrosComandas.Location = new Point(8, 32);
+            flpFiltrosComandas.Location = new Point(8, 28);
             flpFiltrosComandas.Name = "flpFiltrosComandas";
             flpFiltrosComandas.Padding = new Padding(6, 4, 6, 4);
-            flpFiltrosComandas.Size = new Size(442, 58);
+            flpFiltrosComandas.Size = new Size(442, 56);
             flpFiltrosComandas.TabIndex = 1;
             // 
             // lblFiltroEstadoCmd
             // 
             lblFiltroEstadoCmd.AutoSize = true;
             lblFiltroEstadoCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblFiltroEstadoCmd.Location = new Point(9, 10);
-            lblFiltroEstadoCmd.Margin = new Padding(3, 6, 3, 3);
+            lblFiltroEstadoCmd.Location = new Point(8, 9);
+            lblFiltroEstadoCmd.Margin = new Padding(2, 5, 2, 2);
             lblFiltroEstadoCmd.Name = "lblFiltroEstadoCmd";
             lblFiltroEstadoCmd.Size = new Size(46, 15);
             lblFiltroEstadoCmd.TabIndex = 0;
@@ -567,18 +580,18 @@ namespace Hotel.WindowsForms.Views
             cboFiltroEstadoCmd.DropDownStyle = ComboBoxStyle.DropDownList;
             cboFiltroEstadoCmd.FormattingEnabled = true;
             cboFiltroEstadoCmd.Items.AddRange(new object[] { "Todos", "Recibido", "EnCocina", "EnCamino", "Entregado", "Cancelado" });
-            cboFiltroEstadoCmd.Location = new Point(61, 7);
-            cboFiltroEstadoCmd.Margin = new Padding(3, 3, 8, 3);
+            cboFiltroEstadoCmd.Location = new Point(58, 6);
+            cboFiltroEstadoCmd.Margin = new Padding(2, 2, 4, 2);
             cboFiltroEstadoCmd.Name = "cboFiltroEstadoCmd";
-            cboFiltroEstadoCmd.Size = new Size(106, 23);
+            cboFiltroEstadoCmd.Size = new Size(88, 23);
             cboFiltroEstadoCmd.TabIndex = 1;
             // 
             // lblCmdDesde
             // 
             lblCmdDesde.AutoSize = true;
             lblCmdDesde.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblCmdDesde.Location = new Point(178, 10);
-            lblCmdDesde.Margin = new Padding(3, 6, 3, 3);
+            lblCmdDesde.Location = new Point(152, 9);
+            lblCmdDesde.Margin = new Padding(2, 5, 2, 2);
             lblCmdDesde.Name = "lblCmdDesde";
             lblCmdDesde.Size = new Size(44, 15);
             lblCmdDesde.TabIndex = 2;
@@ -588,19 +601,19 @@ namespace Hotel.WindowsForms.Views
             // 
             dtpCmdDesde.Checked = false;
             dtpCmdDesde.Format = DateTimePickerFormat.Short;
-            dtpCmdDesde.Location = new Point(228, 7);
-            dtpCmdDesde.Margin = new Padding(3, 3, 8, 3);
+            dtpCmdDesde.Location = new Point(200, 6);
+            dtpCmdDesde.Margin = new Padding(2, 2, 4, 2);
             dtpCmdDesde.Name = "dtpCmdDesde";
             dtpCmdDesde.ShowCheckBox = true;
-            dtpCmdDesde.Size = new Size(116, 23);
+            dtpCmdDesde.Size = new Size(100, 23);
             dtpCmdDesde.TabIndex = 3;
             // 
             // lblCmdHasta
             // 
             lblCmdHasta.AutoSize = true;
             lblCmdHasta.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblCmdHasta.Location = new Point(355, 10);
-            lblCmdHasta.Margin = new Padding(3, 6, 3, 3);
+            lblCmdHasta.Location = new Point(306, 9);
+            lblCmdHasta.Margin = new Padding(2, 5, 2, 2);
             lblCmdHasta.Name = "lblCmdHasta";
             lblCmdHasta.Size = new Size(41, 15);
             lblCmdHasta.TabIndex = 4;
@@ -610,19 +623,19 @@ namespace Hotel.WindowsForms.Views
             // 
             dtpCmdHasta.Checked = false;
             dtpCmdHasta.Format = DateTimePickerFormat.Short;
-            dtpCmdHasta.Location = new Point(9, 36);
-            dtpCmdHasta.Margin = new Padding(3, 3, 8, 3);
+            dtpCmdHasta.Location = new Point(8, 33);
+            dtpCmdHasta.Margin = new Padding(2, 2, 4, 2);
             dtpCmdHasta.Name = "dtpCmdHasta";
             dtpCmdHasta.ShowCheckBox = true;
-            dtpCmdHasta.Size = new Size(116, 23);
+            dtpCmdHasta.Size = new Size(100, 23);
             dtpCmdHasta.TabIndex = 5;
             // 
             // lblFiltroHabCmd
             // 
             lblFiltroHabCmd.AutoSize = true;
             lblFiltroHabCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
-            lblFiltroHabCmd.Location = new Point(136, 39);
-            lblFiltroHabCmd.Margin = new Padding(3, 6, 3, 3);
+            lblFiltroHabCmd.Location = new Point(114, 36);
+            lblFiltroHabCmd.Margin = new Padding(2, 5, 2, 2);
             lblFiltroHabCmd.Name = "lblFiltroHabCmd";
             lblFiltroHabCmd.Size = new Size(68, 15);
             lblFiltroHabCmd.TabIndex = 6;
@@ -632,10 +645,10 @@ namespace Hotel.WindowsForms.Views
             // 
             cboFiltroHabCmd.DropDownStyle = ComboBoxStyle.DropDownList;
             cboFiltroHabCmd.FormattingEnabled = true;
-            cboFiltroHabCmd.Location = new Point(210, 36);
-            cboFiltroHabCmd.Margin = new Padding(3, 3, 8, 3);
+            cboFiltroHabCmd.Location = new Point(186, 33);
+            cboFiltroHabCmd.Margin = new Padding(2, 2, 4, 2);
             cboFiltroHabCmd.Name = "cboFiltroHabCmd";
-            cboFiltroHabCmd.Size = new Size(134, 23);
+            cboFiltroHabCmd.Size = new Size(108, 23);
             cboFiltroHabCmd.TabIndex = 7;
             // 
             // btnFiltrarCmd
@@ -645,10 +658,10 @@ namespace Hotel.WindowsForms.Views
             btnFiltrarCmd.FlatStyle = FlatStyle.Flat;
             btnFiltrarCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnFiltrarCmd.ForeColor = Color.White;
-            btnFiltrarCmd.Location = new Point(355, 35);
-            btnFiltrarCmd.Margin = new Padding(3, 2, 3, 2);
+            btnFiltrarCmd.Location = new Point(300, 32);
+            btnFiltrarCmd.Margin = new Padding(2, 1, 2, 1);
             btnFiltrarCmd.Name = "btnFiltrarCmd";
-            btnFiltrarCmd.Size = new Size(72, 26);
+            btnFiltrarCmd.Size = new Size(62, 24);
             btnFiltrarCmd.TabIndex = 8;
             btnFiltrarCmd.Text = "Filtrar";
             btnFiltrarCmd.UseVisualStyleBackColor = false;
@@ -661,10 +674,10 @@ namespace Hotel.WindowsForms.Views
             btnLimpiarCmd.FlatStyle = FlatStyle.Flat;
             btnLimpiarCmd.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
             btnLimpiarCmd.ForeColor = Color.White;
-            btnLimpiarCmd.Location = new Point(9, 65);
-            btnLimpiarCmd.Margin = new Padding(3, 2, 3, 2);
+            btnLimpiarCmd.Location = new Point(366, 32);
+            btnLimpiarCmd.Margin = new Padding(2, 1, 2, 1);
             btnLimpiarCmd.Name = "btnLimpiarCmd";
-            btnLimpiarCmd.Size = new Size(74, 26);
+            btnLimpiarCmd.Size = new Size(64, 24);
             btnLimpiarCmd.TabIndex = 9;
             btnLimpiarCmd.Text = "Limpiar";
             btnLimpiarCmd.UseVisualStyleBackColor = false;
@@ -676,7 +689,7 @@ namespace Hotel.WindowsForms.Views
             lblComandas.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             lblComandas.Location = new Point(8, 8);
             lblComandas.Name = "lblComandas";
-            lblComandas.Size = new Size(442, 24);
+            lblComandas.Size = new Size(442, 20);
             lblComandas.TabIndex = 0;
             lblComandas.Text = "Comandas activas";
             lblComandas.TextAlign = ContentAlignment.MiddleLeft;
@@ -740,6 +753,7 @@ namespace Hotel.WindowsForms.Views
         private DateTimePicker dtpFechaHoraDeseada;
         private Label lblFechaHoraDeseada;
         private TextBox txtMesa;
+        private Label lblMesa;
         private RadioButton rdoMesa;
         private RadioButton rdoRoomService;
         private ComboBox cboEstadiaActiva;

@@ -39,6 +39,7 @@ namespace Hotel.WindowsForms.Views
         private bool _refrescoEnCurso;
         private bool _refrescoPendiente;
         private int _versionMenu;
+        private int _versionRenderMenu;
         private int _versionComandas;
 
         private bool EsCliente =>
@@ -83,9 +84,10 @@ namespace Hotel.WindowsForms.Views
 
             UiTheme.ConfigurarBarraFiltros(flpFiltroMenu);
             UiTheme.ConfigurarBarraFiltros(flpFiltrosComandas);
+            flpFiltrosComandas.Padding = new Padding(6, 4, 6, 4);
             UiTheme.ConfigurarBarraFiltros(flpAccionesComandas);
             flpAccionesComandas.BackColor = UiTheme.Blanco;
-            flpAccionesComandas.Padding = new Padding(2, 4, 2, 4);
+            flpAccionesComandas.Padding = new Padding(2, 2, 2, 2);
 
             UiTheme.EstilizarBotonSecundario(btnActualizarMenu);
             UiTheme.EstilizarBotonPrimario(btnEnviarPedido);
@@ -156,12 +158,12 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitPrincipal.IsDisposed)
                 return;
 
-            int minPanel1 = LogicalToDeviceUnits(280);
-            int minPanel2 = LogicalToDeviceUnits(320);
+            int minPanel1 = LogicalToDeviceUnits(250);
+            int minPanel2 = LogicalToDeviceUnits(360);
             int anchoDerecho = Math.Clamp(
-                (int)(splitPrincipal.Width * 0.48),
-                LogicalToDeviceUnits(360),
-                LogicalToDeviceUnits(580));
+                (int)(splitPrincipal.Width * 0.54),
+                LogicalToDeviceUnits(390),
+                LogicalToDeviceUnits(600));
             int distanciaPrincipal = Math.Max(minPanel1, splitPrincipal.Width - anchoDerecho);
             UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaPrincipal, minPanel1, minPanel2);
             AjustarSplitDerecho();
@@ -172,9 +174,9 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitDerecho.IsDisposed)
                 return;
 
-            int minTop = LogicalToDeviceUnits(210);
-            int minBottom = LogicalToDeviceUnits(190);
-            int distancia = Math.Max(minTop, (int)(splitDerecho.Height * 0.50));
+            int minTop = LogicalToDeviceUnits(165);
+            int minBottom = LogicalToDeviceUnits(245);
+            int distancia = Math.Max(minTop, (int)(splitDerecho.Height * 0.42));
             UiTheme.AjustarSplitSeguro(splitDerecho, distancia, minTop, minBottom);
         }
 
@@ -292,6 +294,10 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnActualizarMenu_Click(object? sender, EventArgs e)
         {
+            if (!btnActualizarMenu.Enabled)
+                return;
+
+            btnActualizarMenu.Enabled = false;
             try
             {
                 await CargarDatosAsync(mostrarErrores: true);
@@ -299,6 +305,11 @@ namespace Hotel.WindowsForms.Views
             catch (Exception ex)
             {
                 MostrarErrorSiActivo($"No se pudo actualizar el restaurante: {ex.Message}");
+            }
+            finally
+            {
+                if (!IsDisposed && !btnActualizarMenu.IsDisposed)
+                    btnActualizarMenu.Enabled = !_operacionEnCurso;
             }
         }
 
@@ -643,12 +654,44 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || flpMenu.IsDisposed)
                 return;
 
+            int versionRender = ++_versionRenderMenu;
             string filtroTexto = txtBuscarPlatillo.Text.Trim();
             IEnumerable<PlatilloModel> visibles = string.IsNullOrWhiteSpace(filtroTexto)
                 ? _platillosCategoriaActual
                 : _platillosCategoriaActual.Where(p =>
                     (p.Nombre?.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (p.Descripcion?.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ?? false));
+
+            int cardW = LogicalToDeviceUnits(246);
+            int cardH = LogicalToDeviceUnits(250);
+            int cardMargin = LogicalToDeviceUnits(6);
+            int fotoInset = LogicalToDeviceUnits(1);
+            int fotoW = cardW - (fotoInset * 2);
+            int fotoH = LogicalToDeviceUnits(108);
+            int padX = LogicalToDeviceUnits(12);
+            int contentW = cardW - (padX * 2);
+            int badgeRightMargin = LogicalToDeviceUnits(20);
+            int badgeTop = LogicalToDeviceUnits(8);
+            int badgePadX = LogicalToDeviceUnits(12);
+            int badgePadY = LogicalToDeviceUnits(4);
+            int badgeMinH = LogicalToDeviceUnits(20);
+            float badgeRadius = LogicalToDeviceUnits(10);
+            float fotoRadius = LogicalToDeviceUnits(9);
+            int yNombre = LogicalToDeviceUnits(116);
+            int hNombre = LogicalToDeviceUnits(22);
+            int yCat = LogicalToDeviceUnits(139);
+            int hCat = LogicalToDeviceUnits(17);
+            int yDesc = LogicalToDeviceUnits(158);
+            int hDesc = LogicalToDeviceUnits(36);
+            int yPrecio = LogicalToDeviceUnits(206);
+            int wPrecio = LogicalToDeviceUnits(92);
+            int hPrecio = LogicalToDeviceUnits(26);
+            int xBtn = padX + wPrecio + LogicalToDeviceUnits(4);
+            int yBtn = LogicalToDeviceUnits(202);
+            int wBtn = cardW - xBtn - padX;
+            int hBtn = LogicalToDeviceUnits(34);
+
+            var fotosPendientes = new List<(PlatilloModel Platillo, Panel PanelFoto, Action<Image> AsignarFoto)>();
 
             UiTheme.LimpiarControlesConDispose(flpMenu);
             flpMenu.SuspendLayout();
@@ -660,17 +703,17 @@ namespace Hotel.WindowsForms.Views
 
                     var card = new Panel
                     {
-                        Width = 246,
-                        Height = 250,
+                        Width = cardW,
+                        Height = cardH,
                         BackColor = Color.White,
-                        Margin = new Padding(6)
+                        Margin = new Padding(cardMargin)
                     };
                     UiTheme.EstilizarPanelTarjeta(card);
 
                     var pnlFoto = new Panel
                     {
-                        Location = new Point(1, 1),
-                        Size = new Size(244, 108),
+                        Location = new Point(fotoInset, fotoInset),
+                        Size = new Size(fotoW, fotoH),
                         BackColor = UiTheme.SuperficieLino
                     };
                     UiTheme.HabilitarDoubleBuffer(pnlFoto);
@@ -684,51 +727,27 @@ namespace Hotel.WindowsForms.Views
                         g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
                         var rect = new Rectangle(0, 0, pnlFoto.Width, pnlFoto.Height);
-                        UiTheme.DibujarImagenCover(g, fotoActual, rect, radioSuperior: 9f);
+                        UiTheme.DibujarImagenCover(g, fotoActual, rect, radioSuperior: fotoRadius);
 
                         string tagTiempo = $"{p.TiempoPreparacionMinutos} min";
                         var sz = TextRenderer.MeasureText(tagTiempo, _fontCardTag);
-                        var tRect = new RectangleF(pnlFoto.Width - sz.Width - 20, 8, sz.Width + 12, 20);
-                        using var tPath = UiTheme.CrearRutaRedondeada(tRect, 10f);
+                        int badgeW = sz.Width + badgePadX;
+                        int badgeH = Math.Max(badgeMinH, sz.Height + badgePadY);
+                        var tRect = new RectangleF(pnlFoto.Width - sz.Width - badgeRightMargin, badgeTop, badgeW, badgeH);
+                        using var tPath = UiTheme.CrearRutaRedondeada(tRect, badgeRadius);
                         using var tBg = new SolidBrush(Color.FromArgb(185, 22, 37, 32));
                         g.FillPath(tBg, tPath);
                         TextRenderer.DrawText(g, tagTiempo, _fontCardTag, Rectangle.Round(tRect), Color.White,
                             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                     };
 
-                    if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
-                    {
-                        _ = Task.Run(async () =>
-                        {
-                            try
-                            {
-                                var imgRemota = await ImagenPlatilloHelper.CargarImagenRemotaOCategoriaAsync(p.ImagenUrl, p.CategoriaNombre);
-                                if (!IsDisposed && !pnlFoto.IsDisposed && pnlFoto.IsHandleCreated)
-                                {
-                                    pnlFoto.BeginInvoke(() =>
-                                    {
-                                        if (!IsDisposed && !pnlFoto.IsDisposed)
-                                        {
-                                            fotoActual = imgRemota;
-                                            pnlFoto.Invalidate();
-                                        }
-                                    });
-                                }
-                            }
-                            catch (Exception)
-                            {
-                                // Mantener fotografía de respaldo por categoría
-                            }
-                        });
-                    }
-
                     var lblNombre = new Label
                     {
                         Text = p.Nombre,
                         Font = _fontCardNombre,
                         ForeColor = UiTheme.TextoOscuro,
-                        Location = new Point(12, 116),
-                        Size = new Size(220, 22),
+                        Location = new Point(padX, yNombre),
+                        Size = new Size(contentW, hNombre),
                         AutoEllipsis = true
                     };
                     var lblCat = new Label
@@ -736,8 +755,8 @@ namespace Hotel.WindowsForms.Views
                         Text = p.CategoriaNombre ?? "Cocina",
                         ForeColor = UiTheme.DoradoHotel,
                         Font = _fontCardCategoria,
-                        Location = new Point(12, 139),
-                        Size = new Size(220, 17),
+                        Location = new Point(padX, yCat),
+                        Size = new Size(contentW, hCat),
                         AutoEllipsis = true
                     };
                     var lblDesc = new Label
@@ -745,34 +764,65 @@ namespace Hotel.WindowsForms.Views
                         Text = p.Descripcion ?? string.Empty,
                         ForeColor = UiTheme.TextoSuave,
                         Font = _fontCardDesc,
-                        Location = new Point(12, 158),
-                        Size = new Size(220, 36),
+                        Location = new Point(padX, yDesc),
+                        Size = new Size(contentW, hDesc),
                         AutoEllipsis = true
                     };
                     var lblPrecio = new Label
                     {
-                        Text = $"${p.Precio:N2}",
+                        Text = $"{p.Precio:C2}",
                         ForeColor = UiTheme.TextoOscuro,
                         Font = _fontCardPrecio,
-                        Location = new Point(12, 206),
-                        Size = new Size(88, 26)
+                        Location = new Point(padX, yPrecio),
+                        Size = new Size(wPrecio, hPrecio),
+                        AutoEllipsis = true
                     };
                     var btnAgregar = new Button
                     {
                         Text = "+ Agregar",
-                        Location = new Point(106, 202),
-                        Size = new Size(126, 34)
+                        Location = new Point(xBtn, yBtn),
+                        Size = new Size(wBtn, hBtn)
                     };
                     UiTheme.EstilizarBotonSecundario(btnAgregar);
                     btnAgregar.Click += (_, _) => AgregarAlCarrito(p);
 
                     card.Controls.AddRange([btnAgregar, lblPrecio, lblDesc, lblCat, lblNombre, pnlFoto]);
                     flpMenu.Controls.Add(card);
+
+                    if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
+                        fotosPendientes.Add((p, pnlFoto, img => { fotoActual = img; }));
                 }
             }
             finally
             {
                 flpMenu.ResumeLayout(true);
+            }
+
+            foreach (var item in fotosPendientes)
+                _ = CargarFotoTarjetaAsync(item.Platillo, item.PanelFoto, versionRender, item.AsignarFoto);
+        }
+
+        private async Task CargarFotoTarjetaAsync(
+            PlatilloModel platillo,
+            Panel pnlFoto,
+            int versionRender,
+            Action<Image> asignarFoto)
+        {
+            try
+            {
+                Image imgRemota = await ImagenPlatilloHelper.CargarImagenRemotaOCategoriaAsync(
+                    platillo.ImagenUrl,
+                    platillo.CategoriaNombre);
+
+                if (IsDisposed || pnlFoto.IsDisposed || versionRender != _versionRenderMenu)
+                    return;
+
+                asignarFoto(imgRemota);
+                pnlFoto.Invalidate();
+            }
+            catch (Exception)
+            {
+                // Mantener fotografía de respaldo por categoría
             }
         }
 
@@ -861,7 +911,6 @@ namespace Hotel.WindowsForms.Views
             dtpFechaHoraDeseada.Value = ClampFechaPicker(fechaLocal, dtpFechaHoraDeseada);
 
             btnEnviarPedido.Text = $"Guardar pedido #{ped.Id}";
-            UiTheme.EstilizarBotonPrimario(btnEnviarPedido);
             btnLimpiarCarrito.Text = "Cancelar ed.";
             ActualizarTotalCarrito();
         }
@@ -922,8 +971,8 @@ namespace Hotel.WindowsForms.Views
                     }
 
                     SalirModoEdicion(limpiarCarrito: true);
-                    NotificarUsuario($"Pedido #{pedidoId} actualizado correctamente.", "Éxito", MessageBoxIcon.Information);
                     await CargarComandasAsync(mostrarErrores: true);
+                    NotificarUsuario($"Pedido #{pedidoId} actualizado correctamente.", "Éxito", MessageBoxIcon.Information);
                 }
                 finally
                 {
@@ -965,8 +1014,8 @@ namespace Hotel.WindowsForms.Views
                 }
 
                 SalirModoEdicion(limpiarCarrito: true);
-                NotificarUsuario("Pedido enviado a cocina y cargado al folio de la habitación.", "Éxito", MessageBoxIcon.Information);
                 await CargarComandasAsync(mostrarErrores: true);
+                NotificarUsuario("Pedido enviado a cocina y cargado al folio de la habitación.", "Éxito", MessageBoxIcon.Information);
             }
             finally
             {
@@ -979,7 +1028,6 @@ namespace Hotel.WindowsForms.Views
             _pedidoEnEdicionId = null;
             cboEstadiaActiva.Enabled = true;
             btnEnviarPedido.Text = "Cargar a habitación";
-            UiTheme.EstilizarBotonPrimario(btnEnviarPedido);
             btnLimpiarCarrito.Text = "Vaciar";
             if (limpiarCarrito)
             {
@@ -1142,6 +1190,9 @@ namespace Hotel.WindowsForms.Views
                     return;
                 }
 
+                if (_pedidoEnEdicionId == pedidoId)
+                    SalirModoEdicion(limpiarCarrito: true);
+
                 await CargarComandasAsync(mostrarErrores: true);
             }
             finally
@@ -1163,7 +1214,7 @@ namespace Hotel.WindowsForms.Views
             }
 
             int pedidoId = ped.Id;
-            if (ConfirmarUsuario("¿Desea cancelar este pedido de restaurante?", "Confirmar cancelación") != DialogResult.Yes)
+            if (ConfirmarUsuario($"¿Desea cancelar el pedido #{pedidoId} de restaurante?", "Confirmar cancelación") != DialogResult.Yes)
                 return;
 
             EstablecerOperacionEnCurso(true);
@@ -1249,6 +1300,7 @@ namespace Hotel.WindowsForms.Views
                 return;
 
             bool habilitado = !enCurso;
+            btnActualizarMenu.Enabled = habilitado;
             btnEnviarPedido.Enabled = habilitado;
             btnLimpiarCarrito.Enabled = habilitado;
             btnFiltrarCmd.Enabled = habilitado;

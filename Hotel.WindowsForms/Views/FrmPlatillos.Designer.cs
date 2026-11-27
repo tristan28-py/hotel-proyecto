@@ -246,7 +246,7 @@ namespace Hotel.WindowsForms.Views
             chkActivo.AutoSize = true;
             chkActivo.Checked = true;
             chkActivo.CheckState = CheckState.Checked;
-            chkActivo.Location = new Point(136, 346);
+            chkActivo.Location = new Point(14, 346);
             chkActivo.Name = "chkActivo";
             chkActivo.Size = new Size(165, 19);
             chkActivo.TabIndex = 14;
@@ -258,7 +258,7 @@ namespace Hotel.WindowsForms.Views
             chkDisponible.AutoSize = true;
             chkDisponible.Checked = true;
             chkDisponible.CheckState = CheckState.Checked;
-            chkDisponible.Location = new Point(136, 318);
+            chkDisponible.Location = new Point(14, 318);
             chkDisponible.Name = "chkDisponible";
             chkDisponible.Size = new Size(161, 19);
             chkDisponible.TabIndex = 13;
@@ -544,7 +544,7 @@ namespace Hotel.WindowsForms.Views
             chkCatActivo.AutoSize = true;
             chkCatActivo.Checked = true;
             chkCatActivo.CheckState = CheckState.Checked;
-            chkCatActivo.Location = new Point(118, 186);
+            chkCatActivo.Location = new Point(14, 186);
             chkCatActivo.Name = "chkCatActivo";
             chkCatActivo.Size = new Size(116, 19);
             chkCatActivo.TabIndex = 5;

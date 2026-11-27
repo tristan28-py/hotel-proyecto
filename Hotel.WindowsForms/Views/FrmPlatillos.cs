@@ -7,8 +7,10 @@ namespace Hotel.WindowsForms.Views
     public partial class FrmPlatillos : Form
     {
         private readonly RestauranteMvcController? _ctrl;
+        private readonly List<CategoriaPlatilloModel> _categoriasCache = new();
         private int _platilloId;
         private int _categoriaId;
+        private int _versionCarga;
         private bool _actualizandoPlatillos;
         private bool _actualizandoCategorias;
         private bool _operacionEnCurso;
@@ -207,10 +209,18 @@ namespace Hotel.WindowsForms.Views
             _platilloId = p.Id;
             lblTituloPlatillo.Text = p.Id > 0 ? $"Editar platillo #{p.Id}" : "Nuevo platillo";
 
-            if (cboCategoria.DataSource is IEnumerable<CategoriaPlatilloModel> cats &&
-                cats.Any(c => c.Id == p.CategoriaId))
+            if (_categoriasCache.Count > 0)
+            {
+                PoblarComboCategorias(categoriaIncluidaId: p.CategoriaId, seleccionarId: p.CategoriaId);
+            }
+            else if (cboCategoria.DataSource is IEnumerable<CategoriaPlatilloModel> cats &&
+                     cats.Any(c => c.Id == p.CategoriaId))
             {
                 cboCategoria.SelectedValue = p.CategoriaId;
+            }
+            else
+            {
+                cboCategoria.SelectedIndex = -1;
             }
 
             txtNombre.Text = p.Nombre ?? string.Empty;
@@ -238,8 +248,10 @@ namespace Hotel.WindowsForms.Views
             if (_ctrl == null)
                 return;
 
+            int version = ++_versionCarga;
+
             var catsRes = await _ctrl.ListarCategoriasAsync(soloActivas: false);
-            if (IsDisposed)
+            if (IsDisposed || version != _versionCarga)
                 return;
 
             if (catsRes.Success && catsRes.Data != null)
@@ -255,7 +267,7 @@ namespace Hotel.WindowsForms.Views
             }
 
             var platsRes = await _ctrl.ListarPlatillosAsync();
-            if (IsDisposed)
+            if (IsDisposed || version != _versionCarga)
                 return;
 
             if (platsRes.Success && platsRes.Data != null)
@@ -274,14 +286,12 @@ namespace Hotel.WindowsForms.Views
         private void EnlazarCategorias(List<CategoriaPlatilloModel> categorias)
         {
             int? categoriaComboPrevia = cboCategoria.SelectedValue is int idCombo ? idCombo : null;
+            int? categoriaIncluida = _platilloId > 0 ? categoriaComboPrevia : null;
 
-            cboCategoria.DataSource = null;
-            cboCategoria.DisplayMember = nameof(CategoriaPlatilloModel.Nombre);
-            cboCategoria.ValueMember = nameof(CategoriaPlatilloModel.Id);
-            cboCategoria.DataSource = categorias.ToList();
+            _categoriasCache.Clear();
+            _categoriasCache.AddRange(categorias);
 
-            if (categoriaComboPrevia.HasValue && categorias.Any(c => c.Id == categoriaComboPrevia.Value))
-                cboCategoria.SelectedValue = categoriaComboPrevia.Value;
+            PoblarComboCategorias(categoriaIncluidaId: categoriaIncluida, seleccionarId: categoriaComboPrevia);
 
             _actualizandoCategorias = true;
             try
@@ -313,6 +323,49 @@ namespace Hotel.WindowsForms.Views
             {
                 _actualizandoCategorias = false;
             }
+        }
+
+        private void PoblarComboCategorias(int? categoriaIncluidaId = null, int? seleccionarId = null)
+        {
+            var opciones = _categoriasCache
+                .Where(c => c.Activo)
+                .Select(c => new CategoriaPlatilloModel
+                {
+                    Id = c.Id,
+                    Nombre = c.Nombre,
+                    Descripcion = c.Descripcion,
+                    Activo = c.Activo
+                })
+                .ToList();
+
+            if (categoriaIncluidaId.HasValue && !opciones.Any(c => c.Id == categoriaIncluidaId.Value))
+            {
+                var inactiva = _categoriasCache.FirstOrDefault(c => c.Id == categoriaIncluidaId.Value);
+                if (inactiva != null)
+                {
+                    opciones.Add(new CategoriaPlatilloModel
+                    {
+                        Id = inactiva.Id,
+                        Nombre = $"{inactiva.Nombre} (Inactiva)",
+                        Descripcion = inactiva.Descripcion,
+                        Activo = inactiva.Activo
+                    });
+                }
+            }
+
+            cboCategoria.DataSource = null;
+            cboCategoria.DisplayMember = nameof(CategoriaPlatilloModel.Nombre);
+            cboCategoria.ValueMember = nameof(CategoriaPlatilloModel.Id);
+            cboCategoria.DataSource = opciones;
+
+            if (seleccionarId.HasValue && opciones.Any(c => c.Id == seleccionarId.Value))
+                cboCategoria.SelectedValue = seleccionarId.Value;
+            else if (seleccionarId.HasValue)
+                cboCategoria.SelectedIndex = -1;
+            else if (opciones.Count > 0)
+                cboCategoria.SelectedIndex = 0;
+            else
+                cboCategoria.SelectedIndex = -1;
         }
 
         private void EnlazarPlatillos(List<PlatilloModel> platillos)
@@ -400,8 +453,8 @@ namespace Hotel.WindowsForms.Views
                 }
 
                 LimpiarPlatillo();
-                NotificarUsuario("Platillo guardado correctamente.", "Éxito", MessageBoxIcon.Information);
                 await CargarTodoAsync(mostrarErrores: true);
+                NotificarUsuario("Platillo guardado correctamente.", "Éxito", MessageBoxIcon.Information);
             }
             finally
             {
@@ -421,7 +474,11 @@ namespace Hotel.WindowsForms.Views
                 return;
             }
 
-            if (ConfirmarUsuario("¿Desea desactivar este platillo del catálogo?", "Confirmar desactivación") != DialogResult.Yes)
+            string nombrePlatillo = string.IsNullOrWhiteSpace(txtNombre.Text)
+                ? $"#{platilloId}"
+                : $"'{txtNombre.Text.Trim()}' (#{platilloId})";
+
+            if (ConfirmarUsuario($"¿Desea desactivar el platillo {nombrePlatillo} del catálogo?", "Confirmar desactivación") != DialogResult.Yes)
                 return;
 
             EstablecerOperacionEnCurso(true);
@@ -441,8 +498,8 @@ namespace Hotel.WindowsForms.Views
                 }
 
                 LimpiarPlatillo();
-                NotificarUsuario("Platillo desactivado correctamente.", "Éxito", MessageBoxIcon.Information);
                 await CargarTodoAsync(mostrarErrores: true);
+                NotificarUsuario("Platillo desactivado correctamente.", "Éxito", MessageBoxIcon.Information);
             }
             finally
             {
@@ -490,8 +547,8 @@ namespace Hotel.WindowsForms.Views
                 }
 
                 LimpiarCategoria();
-                NotificarUsuario("Categoría guardada correctamente.", "Éxito", MessageBoxIcon.Information);
                 await CargarTodoAsync(mostrarErrores: true);
+                NotificarUsuario("Categoría guardada correctamente.", "Éxito", MessageBoxIcon.Information);
             }
             finally
             {
@@ -511,7 +568,11 @@ namespace Hotel.WindowsForms.Views
                 return;
             }
 
-            if (ConfirmarUsuario("¿Desea desactivar esta categoría de menú?", "Confirmar desactivación") != DialogResult.Yes)
+            string nombreCategoria = string.IsNullOrWhiteSpace(txtCatNombre.Text)
+                ? $"#{categoriaId}"
+                : $"'{txtCatNombre.Text.Trim()}' (#{categoriaId})";
+
+            if (ConfirmarUsuario($"¿Desea desactivar la categoría {nombreCategoria} del menú?", "Confirmar desactivación") != DialogResult.Yes)
                 return;
 
             EstablecerOperacionEnCurso(true);
@@ -531,8 +592,8 @@ namespace Hotel.WindowsForms.Views
                 }
 
                 LimpiarCategoria();
-                NotificarUsuario("Categoría desactivada correctamente.", "Éxito", MessageBoxIcon.Information);
                 await CargarTodoAsync(mostrarErrores: true);
+                NotificarUsuario("Categoría desactivada correctamente.", "Éxito", MessageBoxIcon.Information);
             }
             finally
             {
@@ -558,6 +619,8 @@ namespace Hotel.WindowsForms.Views
         {
             _platilloId = 0;
             lblTituloPlatillo.Text = "Nuevo platillo";
+            if (_categoriasCache.Count > 0)
+                PoblarComboCategorias();
             txtNombre.Clear();
             txtDescripcion.Clear();
             numPrecio.Value = Math.Clamp(12m, numPrecio.Minimum, numPrecio.Maximum);
