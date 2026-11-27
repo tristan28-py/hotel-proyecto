@@ -17,7 +17,10 @@ namespace Hotel.WindowsForms.Views
 
         private void InitializeComponent()
         {
+            pnlEncabezado = new Panel();
             lblTitulo = new Label();
+            splitPrincipal = new SplitContainer();
+            pnlListado = new Panel();
             dgvTipos = new DataGridView();
             pnlFormulario = new Panel();
             btnEliminar = new Button();
@@ -34,6 +37,12 @@ namespace Hotel.WindowsForms.Views
             lblDescripcion = new Label();
             lblNombre = new Label();
             lblSubtitulo = new Label();
+            pnlEncabezado.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).BeginInit();
+            splitPrincipal.Panel1.SuspendLayout();
+            splitPrincipal.Panel2.SuspendLayout();
+            splitPrincipal.SuspendLayout();
+            pnlListado.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvTipos).BeginInit();
             pnlFormulario.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)numPrecio).BeginInit();
@@ -41,38 +50,81 @@ namespace Hotel.WindowsForms.Views
             ((System.ComponentModel.ISupportInitialize)numAdultos).BeginInit();
             SuspendLayout();
             // 
+            // pnlEncabezado
+            // 
+            pnlEncabezado.BackColor = Color.Transparent;
+            pnlEncabezado.Controls.Add(lblTitulo);
+            pnlEncabezado.Dock = DockStyle.Top;
+            pnlEncabezado.Location = new Point(14, 12);
+            pnlEncabezado.Name = "pnlEncabezado";
+            pnlEncabezado.Size = new Size(996, 40);
+            pnlEncabezado.TabIndex = 0;
+            // 
             // lblTitulo
             // 
             lblTitulo.AutoSize = true;
-            lblTitulo.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
+            lblTitulo.Font = new Font("Georgia", 15.5F);
             lblTitulo.ForeColor = Color.FromArgb(30, 41, 59);
-            lblTitulo.Location = new Point(16, 14);
+            lblTitulo.Location = new Point(0, 5);
             lblTitulo.Name = "lblTitulo";
-            lblTitulo.Size = new Size(273, 25);
+            lblTitulo.Size = new Size(300, 26);
             lblTitulo.TabIndex = 0;
-            lblTitulo.Text = "Catalogo de Tipos de Habitacion";
+            lblTitulo.Text = "Catálogo de tipos de habitación";
+            // 
+            // splitPrincipal
+            // 
+            splitPrincipal.BackColor = Color.FromArgb(245, 242, 236);
+            splitPrincipal.Dock = DockStyle.Fill;
+            splitPrincipal.Location = new Point(14, 52);
+            splitPrincipal.Name = "splitPrincipal";
+            // 
+            // splitPrincipal.Panel1
+            // 
+            splitPrincipal.Panel1.Controls.Add(pnlListado);
+            splitPrincipal.Panel1.Padding = new Padding(0, 6, 4, 0);
+            // 
+            // splitPrincipal.Panel2
+            // 
+            splitPrincipal.Panel2.Controls.Add(pnlFormulario);
+            splitPrincipal.Panel2.Padding = new Padding(4, 6, 0, 0);
+            splitPrincipal.Size = new Size(996, 564);
+            splitPrincipal.SplitterDistance = 604;
+            splitPrincipal.SplitterWidth = 8;
+            splitPrincipal.TabIndex = 1;
+            // 
+            // pnlListado
+            // 
+            pnlListado.BackColor = Color.White;
+            pnlListado.BorderStyle = BorderStyle.FixedSingle;
+            pnlListado.Controls.Add(dgvTipos);
+            pnlListado.Dock = DockStyle.Fill;
+            pnlListado.Location = new Point(0, 6);
+            pnlListado.Name = "pnlListado";
+            pnlListado.Padding = new Padding(8);
+            pnlListado.Size = new Size(600, 558);
+            pnlListado.TabIndex = 0;
             // 
             // dgvTipos
             // 
             dgvTipos.AllowUserToAddRows = false;
             dgvTipos.AllowUserToDeleteRows = false;
-            dgvTipos.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvTipos.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvTipos.BackgroundColor = Color.White;
             dgvTipos.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvTipos.Location = new Point(16, 52);
+            dgvTipos.Dock = DockStyle.Fill;
+            dgvTipos.Location = new Point(8, 8);
             dgvTipos.MultiSelect = false;
             dgvTipos.Name = "dgvTipos";
             dgvTipos.ReadOnly = true;
             dgvTipos.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvTipos.Size = new Size(600, 560);
-            dgvTipos.TabIndex = 1;
+            dgvTipos.Size = new Size(582, 540);
+            dgvTipos.TabIndex = 0;
             dgvTipos.CellClick += dgvTipos_CellClick;
             // 
             // pnlFormulario
             // 
-            pnlFormulario.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             pnlFormulario.AutoScroll = true;
+            pnlFormulario.AutoScrollMinSize = new Size(334, 368);
             pnlFormulario.BackColor = Color.White;
             pnlFormulario.BorderStyle = BorderStyle.FixedSingle;
             pnlFormulario.Controls.Add(btnEliminar);
@@ -89,10 +141,12 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(lblDescripcion);
             pnlFormulario.Controls.Add(lblNombre);
             pnlFormulario.Controls.Add(lblSubtitulo);
-            pnlFormulario.Location = new Point(630, 52);
+            pnlFormulario.Dock = DockStyle.Fill;
+            pnlFormulario.Location = new Point(4, 6);
             pnlFormulario.Name = "pnlFormulario";
-            pnlFormulario.Size = new Size(375, 560);
-            pnlFormulario.TabIndex = 2;
+            pnlFormulario.Padding = new Padding(12);
+            pnlFormulario.Size = new Size(380, 558);
+            pnlFormulario.TabIndex = 0;
             // 
             // btnEliminar
             // 
@@ -101,9 +155,9 @@ namespace Hotel.WindowsForms.Views
             btnEliminar.FlatStyle = FlatStyle.Flat;
             btnEliminar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnEliminar.ForeColor = Color.White;
-            btnEliminar.Location = new Point(256, 315);
+            btnEliminar.Location = new Point(236, 315);
             btnEliminar.Name = "btnEliminar";
-            btnEliminar.Size = new Size(98, 34);
+            btnEliminar.Size = new Size(96, 34);
             btnEliminar.TabIndex = 13;
             btnEliminar.Text = "Eliminar";
             btnEliminar.UseVisualStyleBackColor = false;
@@ -116,9 +170,9 @@ namespace Hotel.WindowsForms.Views
             btnGuardar.FlatStyle = FlatStyle.Flat;
             btnGuardar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnGuardar.ForeColor = Color.White;
-            btnGuardar.Location = new Point(132, 315);
+            btnGuardar.Location = new Point(120, 315);
             btnGuardar.Name = "btnGuardar";
-            btnGuardar.Size = new Size(114, 34);
+            btnGuardar.Size = new Size(108, 34);
             btnGuardar.TabIndex = 12;
             btnGuardar.Text = "Guardar";
             btnGuardar.UseVisualStyleBackColor = false;
@@ -131,9 +185,9 @@ namespace Hotel.WindowsForms.Views
             btnNuevo.FlatStyle = FlatStyle.Flat;
             btnNuevo.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnNuevo.ForeColor = Color.White;
-            btnNuevo.Location = new Point(20, 315);
+            btnNuevo.Location = new Point(16, 315);
             btnNuevo.Name = "btnNuevo";
-            btnNuevo.Size = new Size(102, 34);
+            btnNuevo.Size = new Size(96, 34);
             btnNuevo.TabIndex = 11;
             btnNuevo.Text = "Nuevo";
             btnNuevo.UseVisualStyleBackColor = false;
@@ -141,46 +195,51 @@ namespace Hotel.WindowsForms.Views
             // 
             // numPrecio
             // 
+            numPrecio.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numPrecio.DecimalPlaces = 2;
             numPrecio.Location = new Point(140, 262);
             numPrecio.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
             numPrecio.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numPrecio.Name = "numPrecio";
-            numPrecio.Size = new Size(214, 23);
+            numPrecio.Size = new Size(212, 23);
             numPrecio.TabIndex = 10;
             numPrecio.Value = new decimal(new int[] { 100, 0, 0, 0 });
             // 
             // numNinos
             // 
+            numNinos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numNinos.Location = new Point(140, 224);
             numNinos.Maximum = new decimal(new int[] { 10, 0, 0, 0 });
             numNinos.Name = "numNinos";
-            numNinos.Size = new Size(214, 23);
+            numNinos.Size = new Size(212, 23);
             numNinos.TabIndex = 9;
             // 
             // numAdultos
             // 
+            numAdultos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numAdultos.Location = new Point(140, 186);
             numAdultos.Maximum = new decimal(new int[] { 10, 0, 0, 0 });
             numAdultos.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numAdultos.Name = "numAdultos";
-            numAdultos.Size = new Size(214, 23);
+            numAdultos.Size = new Size(212, 23);
             numAdultos.TabIndex = 8;
             numAdultos.Value = new decimal(new int[] { 2, 0, 0, 0 });
             // 
             // txtDescripcion
             // 
+            txtDescripcion.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtDescripcion.Location = new Point(140, 102);
             txtDescripcion.Multiline = true;
             txtDescripcion.Name = "txtDescripcion";
-            txtDescripcion.Size = new Size(214, 68);
+            txtDescripcion.Size = new Size(212, 68);
             txtDescripcion.TabIndex = 7;
             // 
             // txtNombre
             // 
+            txtNombre.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtNombre.Location = new Point(140, 64);
             txtNombre.Name = "txtNombre";
-            txtNombre.Size = new Size(214, 23);
+            txtNombre.Size = new Size(212, 23);
             txtNombre.TabIndex = 6;
             // 
             // lblPrecio
@@ -189,9 +248,9 @@ namespace Hotel.WindowsForms.Views
             lblPrecio.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             lblPrecio.Location = new Point(20, 264);
             lblPrecio.Name = "lblPrecio";
-            lblPrecio.Size = new Size(92, 17);
+            lblPrecio.Size = new Size(100, 17);
             lblPrecio.TabIndex = 5;
-            lblPrecio.Text = "Precio/Noche:";
+            lblPrecio.Text = "Precio / noche:";
             // 
             // lblNinos
             // 
@@ -201,7 +260,7 @@ namespace Hotel.WindowsForms.Views
             lblNinos.Name = "lblNinos";
             lblNinos.Size = new Size(78, 17);
             lblNinos.TabIndex = 4;
-            lblNinos.Text = "Cap. Ninos:";
+            lblNinos.Text = "Cap. niños:";
             // 
             // lblAdultos
             // 
@@ -211,7 +270,7 @@ namespace Hotel.WindowsForms.Views
             lblAdultos.Name = "lblAdultos";
             lblAdultos.Size = new Size(88, 17);
             lblAdultos.TabIndex = 3;
-            lblAdultos.Text = "Cap. Adultos:";
+            lblAdultos.Text = "Cap. adultos:";
             // 
             // lblDescripcion
             // 
@@ -221,7 +280,7 @@ namespace Hotel.WindowsForms.Views
             lblDescripcion.Name = "lblDescripcion";
             lblDescripcion.Size = new Size(84, 17);
             lblDescripcion.TabIndex = 2;
-            lblDescripcion.Text = "Descripcion:";
+            lblDescripcion.Text = "Descripción:";
             // 
             // lblNombre
             // 
@@ -236,26 +295,33 @@ namespace Hotel.WindowsForms.Views
             // lblSubtitulo
             // 
             lblSubtitulo.AutoSize = true;
-            lblSubtitulo.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            lblSubtitulo.Font = new Font("Georgia", 11.5F);
             lblSubtitulo.ForeColor = Color.FromArgb(30, 41, 59);
             lblSubtitulo.Location = new Point(20, 18);
             lblSubtitulo.Name = "lblSubtitulo";
             lblSubtitulo.Size = new Size(167, 20);
             lblSubtitulo.TabIndex = 0;
-            lblSubtitulo.Text = "Datos del Tipo";
+            lblSubtitulo.Text = "Datos del tipo";
             // 
             // FrmTipoHabitacion
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(243, 246, 250);
+            BackColor = Color.FromArgb(245, 242, 236);
             ClientSize = new Size(1024, 630);
-            Controls.Add(pnlFormulario);
-            Controls.Add(dgvTipos);
-            Controls.Add(lblTitulo);
+            Controls.Add(splitPrincipal);
+            Controls.Add(pnlEncabezado);
             Name = "FrmTipoHabitacion";
-            Text = "Tipos de Habitacion";
+            Padding = new Padding(14, 12, 14, 14);
+            Text = "Tipos de habitación";
             Load += FrmTipoHabitacion_Load;
+            pnlEncabezado.ResumeLayout(false);
+            pnlEncabezado.PerformLayout();
+            splitPrincipal.Panel1.ResumeLayout(false);
+            splitPrincipal.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).EndInit();
+            splitPrincipal.ResumeLayout(false);
+            pnlListado.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvTipos).EndInit();
             pnlFormulario.ResumeLayout(false);
             pnlFormulario.PerformLayout();
@@ -268,7 +334,10 @@ namespace Hotel.WindowsForms.Views
 
         #endregion
 
+        private Panel pnlEncabezado;
         private Label lblTitulo;
+        private SplitContainer splitPrincipal;
+        private Panel pnlListado;
         private DataGridView dgvTipos;
         private Panel pnlFormulario;
         private Button btnEliminar;

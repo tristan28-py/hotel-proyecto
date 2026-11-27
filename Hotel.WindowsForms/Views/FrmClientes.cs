@@ -1,12 +1,15 @@
 using Hotel.WindowsForms.Controllers;
+using Hotel.WindowsForms.Helpers;
 using Hotel.WindowsForms.Models;
 
 namespace Hotel.WindowsForms.Views
 {
     public partial class FrmClientes : Form
     {
+        private const string ResumenHistorialDefault = "Historial de estadías del huésped";
+
         private readonly ClientesMvcController? _ctrl;
-        private int _idSeleccionado = 0;
+        private int _idSeleccionado;
 
         public FrmClientes()
         {
@@ -14,14 +17,17 @@ namespace Hotel.WindowsForms.Views
             cboTipoDoc.SelectedIndex = 0;
             dtpFechaNacimiento.Value = DateTime.Today.AddYears(-25);
             dtpFechaNacimiento.Checked = false;
-            Helpers.UiTheme.ConfigurarColumnas(dgvClientes,
-                ("TipoDocumento", "Tipo", 12, 70, null),
-                ("NumeroDocumento", "Documento", 18, 100, null),
-                ("Nombres", "Nombres", 20, 110, null),
-                ("Apellidos", "Apellidos", 20, 110, null),
-                ("Telefono", "Telefono", 16, 95, null),
-                ("EsClienteFrecuente", "VIP", 14, 55, null));
-            Helpers.UiTheme.ConfigurarColumnas(dgvHistorial,
+
+            UiTheme.ConfigurarColumnas(dgvClientes,
+                ("TipoDocumento", "Tipo", 10, 65, null),
+                ("NumeroDocumento", "Documento", 15, 95, null),
+                ("Nombres", "Nombres", 17, 100, null),
+                ("Apellidos", "Apellidos", 17, 100, null),
+                ("Email", "Correo", 20, 130, null),
+                ("Telefono", "Teléfono", 13, 90, null),
+                ("EsClienteFrecuente", "VIP", 8, 48, null));
+
+            UiTheme.ConfigurarColumnas(dgvHistorial,
                 ("Codigo", "Código", 20, 105, null),
                 ("HabitacionNumero", "Hab.", 12, 60, null),
                 ("FechaInicio", "Entrada", 18, 90, "dd/MM/yyyy"),
@@ -29,12 +35,19 @@ namespace Hotel.WindowsForms.Views
                 ("Estado", "Estado", 16, 90, null),
                 ("CostoTotal", "Total", 16, 85, "C2"));
 
-            Helpers.UiTheme.AplicarEstiloFormulario(this);
-            lblTituloForm.Font = new Font("Georgia", 12f);
-            lblResumenHist.Text = "Historial de estadías del huésped";
-            Helpers.UiTheme.EstilizarBotonSecundario(btnBuscar);
-            Helpers.UiTheme.EstilizarBotonSecundario(btnNuevo);
-            Helpers.UiTheme.EstilizarBotonPrimario(btnGuardar);
+            UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.ConfigurarBarraFiltros(flpBusqueda);
+
+            lblResumenHist.Text = ResumenHistorialDefault;
+            UiTheme.EstilizarBotonPrimario(btnBuscar);
+            UiTheme.EstilizarBotonSecundario(btnLimpiarBusqueda);
+            UiTheme.EstilizarBotonSecundario(btnNuevo);
+            UiTheme.EstilizarBotonPrimario(btnGuardar);
+
+            Resize += (_, _) => AjustarSplits();
+            splitPrincipal.SizeChanged += (_, _) => AjustarSplits();
+            splitIzquierdo.SizeChanged += (_, _) => AjustarSplitIzquierdo();
+            AjustarSplits();
         }
 
         public FrmClientes(HotelAppContext app) : this()
@@ -42,22 +55,91 @@ namespace Hotel.WindowsForms.Views
             _ctrl = new ClientesMvcController(app.Api);
         }
 
+        private void AjustarSplits()
+        {
+            if (IsDisposed || splitPrincipal.IsDisposed)
+                return;
+
+            int distanciaPrincipal = Math.Max(340, splitPrincipal.Width - 392);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaPrincipal, 300, 320);
+            AjustarSplitIzquierdo();
+        }
+
+        private void AjustarSplitIzquierdo()
+        {
+            if (IsDisposed || splitIzquierdo.IsDisposed)
+                return;
+
+            int distanciaIzquierda = Math.Max(140, (int)(splitIzquierdo.Height * 0.56));
+            UiTheme.AjustarSplitSeguro(splitIzquierdo, distanciaIzquierda, 140, 130);
+        }
+
         private async void FrmClientes_Load(object? sender, EventArgs e)
         {
-            await BuscarAsync();
+            try
+            {
+                await BuscarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudieron cargar los clientes: {ex.Message}");
+            }
         }
 
         private async void btnBuscar_Click(object? sender, EventArgs e)
         {
-            await BuscarAsync();
+            try
+            {
+                await BuscarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al buscar clientes: {ex.Message}");
+            }
+        }
+
+        private async void btnLimpiarBusqueda_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                txtBuscar.Clear();
+                await BuscarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cargar clientes: {ex.Message}");
+            }
+        }
+
+        private async void txtBuscar_KeyDown(object? sender, KeyEventArgs e)
+        {
+            if (e.KeyCode != Keys.Enter)
+                return;
+
+            e.SuppressKeyPress = true;
+            try
+            {
+                await BuscarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al buscar clientes: {ex.Message}");
+            }
         }
 
         private async void dgvClientes_CellClick(object? sender, DataGridViewCellEventArgs e)
         {
-            if (e.RowIndex >= 0 && dgvClientes.Rows[e.RowIndex].DataBoundItem is ClienteModel c)
+            try
             {
-                CargarFormulario(c);
-                await CargarHistorialAsync(c.Id);
+                if (e.RowIndex >= 0 && dgvClientes.Rows[e.RowIndex].DataBoundItem is ClienteModel c)
+                {
+                    CargarFormulario(c);
+                    await CargarHistorialAsync(c.Id);
+                }
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cargar el historial del cliente: {ex.Message}");
             }
         }
 
@@ -68,34 +150,66 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnGuardar_Click(object? sender, EventArgs e)
         {
-            await GuardarAsync();
+            try
+            {
+                await GuardarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al guardar el cliente: {ex.Message}");
+            }
         }
 
         private async Task BuscarAsync()
         {
             if (_ctrl == null) return;
             var res = await _ctrl.ListarAsync(txtBuscar.Text.Trim());
-            if (res.Success)
+            if (IsDisposed) return;
+
+            if (res.Success && res.Data != null)
+            {
                 dgvClientes.DataSource = res.Data;
+            }
             else
-                MessageBox.Show(res.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            {
+                MostrarErrorSiActivo(ObtenerMensajeError(res.Error, "No se pudo consultar el listado de clientes."));
+            }
         }
 
         private async Task CargarHistorialAsync(int clienteId)
         {
             if (_ctrl == null) return;
             var res = await _ctrl.ObtenerHistorialAsync(clienteId);
+            if (IsDisposed || _idSeleccionado != clienteId) return;
+
             if (res.Success && res.Data != null)
             {
-                lblResumenHist.Text = $"Estadias completadas: {res.Data.TotalEstadias} | Total facturado: {res.Data.TotalFacturadoAcumulado:C2}";
+                lblResumenHist.Text = $"Estadías completadas: {res.Data.TotalEstadias} | Total facturado: {res.Data.TotalFacturadoAcumulado:C2}";
                 dgvHistorial.DataSource = res.Data.Reservaciones;
+            }
+            else
+            {
+                dgvHistorial.DataSource = null;
+                lblResumenHist.Text = ResumenHistorialDefault;
+                MostrarErrorSiActivo(ObtenerMensajeError(res.Error, "No se pudo cargar el historial del cliente."));
             }
         }
 
         private void CargarFormulario(ClienteModel c)
         {
             _idSeleccionado = c.Id;
-            cboTipoDoc.SelectedItem = c.TipoDocumento;
+            string tipoNorm = (c.TipoDocumento ?? string.Empty).Replace("é", "e", StringComparison.OrdinalIgnoreCase);
+            int idxTipo = -1;
+            for (int i = 0; i < cboTipoDoc.Items.Count; i++)
+            {
+                if (string.Equals(cboTipoDoc.Items[i]?.ToString(), tipoNorm, StringComparison.OrdinalIgnoreCase))
+                {
+                    idxTipo = i;
+                    break;
+                }
+            }
+            cboTipoDoc.SelectedIndex = idxTipo >= 0 ? idxTipo : 0;
+
             txtDoc.Text = c.NumeroDocumento;
             txtNombres.Text = c.Nombres;
             txtApellidos.Text = c.Apellidos;
@@ -106,7 +220,10 @@ namespace Hotel.WindowsForms.Views
             txtDireccion.Text = c.Direccion ?? string.Empty;
             if (c.FechaNacimiento.HasValue)
             {
-                dtpFechaNacimiento.Value = c.FechaNacimiento.Value.ToDateTime(TimeOnly.MinValue);
+                DateTime fecha = c.FechaNacimiento.Value.ToDateTime(TimeOnly.MinValue);
+                if (fecha < dtpFechaNacimiento.MinDate) fecha = dtpFechaNacimiento.MinDate;
+                if (fecha > dtpFechaNacimiento.MaxDate) fecha = dtpFechaNacimiento.MaxDate;
+                dtpFechaNacimiento.Value = fecha;
                 dtpFechaNacimiento.Checked = true;
             }
             else
@@ -134,6 +251,8 @@ namespace Hotel.WindowsForms.Views
             dtpFechaNacimiento.Checked = false;
             txtPreferencias.Clear();
             chkFrecuente.Checked = false;
+            dgvHistorial.DataSource = null;
+            lblResumenHist.Text = ResumenHistorialDefault;
         }
 
         private async Task GuardarAsync()
@@ -157,15 +276,27 @@ namespace Hotel.WindowsForms.Views
             };
 
             var res = _idSeleccionado == 0 ? await _ctrl.CrearAsync(dto) : await _ctrl.ActualizarAsync(dto);
+            if (IsDisposed) return;
+
             if (!res.Success)
             {
-                MessageBox.Show(res.Error, "Validacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ObtenerMensajeError(res.Error, "No se pudo guardar el cliente."),
+                    "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            MessageBox.Show("Cliente guardado correctamente.", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Cliente guardado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
             Limpiar();
             await BuscarAsync();
         }
+
+        private void MostrarErrorSiActivo(string mensaje)
+        {
+            if (!IsDisposed)
+                MessageBox.Show(mensaje, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private static string ObtenerMensajeError(string? error, string respaldo) =>
+            string.IsNullOrWhiteSpace(error) ? respaldo : error;
     }
 }

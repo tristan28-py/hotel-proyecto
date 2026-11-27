@@ -515,6 +515,314 @@ namespace Hotel.Tests.Unit
             });
         }
 
+        [Fact]
+        public void Task3_ModulosCatalogo_RedimensionanSinExcepcionYCumprenContratosUi()
+        {
+            EjecutarEnSta(() =>
+            {
+                var tamanos = new[]
+                {
+                    new Size(760, 520),
+                    new Size(1100, 700),
+                    new Size(1600, 960)
+                };
+
+                // 1. FrmHabitaciones
+                var appHab = new HotelAppContext("http://localhost:5295");
+                using (var frmHab = new FrmHabitaciones(appHab))
+                {
+                    Assert.Equal(1, ContarSuscriptoresEvento(appHab.Realtime, nameof(HotelRealtimeService.HabitacionesActualizadas)));
+
+                    frmHab.CreateControl();
+                    _ = frmHab.Handle;
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmHab.Size = tamano;
+                            frmHab.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                    }
+
+                    var cboFiltroTipo = EncontrarControl<ComboBox>(frmHab, "cboFiltroTipo");
+                    var cboFiltroEstado = EncontrarControl<ComboBox>(frmHab, "cboFiltroEstado");
+                    var numFiltroCapacidad = EncontrarControl<NumericUpDown>(frmHab, "numFiltroCapacidad");
+                    var numTarifaMin = EncontrarControl<NumericUpDown>(frmHab, "numTarifaMin");
+                    var numTarifaMax = EncontrarControl<NumericUpDown>(frmHab, "numTarifaMax");
+                    var chkSoloActivas = EncontrarControl<CheckBox>(frmHab, "chkSoloActivas");
+                    var cboOrdenarPor = EncontrarControl<ComboBox>(frmHab, "cboOrdenarPor");
+                    var chkFiltrarFechas = EncontrarControl<CheckBox>(frmHab, "chkFiltrarFechas");
+                    var dtpDispInicio = EncontrarControl<DateTimePicker>(frmHab, "dtpDispInicio");
+                    var dtpDispFin = EncontrarControl<DateTimePicker>(frmHab, "dtpDispFin");
+
+                    Control[] filtros =
+                    {
+                        cboFiltroTipo,
+                        cboFiltroEstado,
+                        numFiltroCapacidad,
+                        numTarifaMin,
+                        numTarifaMax,
+                        chkSoloActivas,
+                        cboOrdenarPor,
+                        chkFiltrarFechas,
+                        dtpDispInicio,
+                        dtpDispFin
+                    };
+
+                    foreach (var ctrl in filtros)
+                    {
+                        var flp = EncontrarAncestro<FlowLayoutPanel>(ctrl);
+                        Assert.NotNull(flp);
+                        Assert.True(flp!.WrapContents, $"FlowLayoutPanel contenedor de {ctrl.Name} debe tener WrapContents = true");
+                    }
+
+                    Assert.False(chkFiltrarFechas.Checked);
+                    Assert.False(dtpDispInicio.Enabled);
+                    Assert.False(dtpDispFin.Enabled);
+
+                    chkFiltrarFechas.Checked = true;
+                    Assert.True(dtpDispInicio.Enabled);
+                    Assert.True(dtpDispFin.Enabled);
+
+                    chkFiltrarFechas.Checked = false;
+                    Assert.False(dtpDispInicio.Enabled);
+                    Assert.False(dtpDispFin.Enabled);
+
+                    var flpLeyenda = EncontrarControl<FlowLayoutPanel>(frmHab, "flpLeyenda");
+                    Assert.Contains(
+                        flpLeyenda.Controls.OfType<Label>(),
+                        lbl => lbl.Text.Contains("Bloqueada", StringComparison.OrdinalIgnoreCase));
+
+                    var pnlFormHab = EncontrarControl<Panel>(frmHab, "pnlFormulario");
+                    Assert.True(pnlFormHab.AutoScroll);
+
+                    var onFormClosed = typeof(Form).GetMethod("OnFormClosed", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(onFormClosed);
+                    onFormClosed!.Invoke(frmHab, new object[] { new FormClosedEventArgs(CloseReason.UserClosing) });
+                    Assert.Equal(0, ContarSuscriptoresEvento(appHab.Realtime, nameof(HotelRealtimeService.HabitacionesActualizadas)));
+                }
+
+                // 2. FrmTipoHabitacion
+                var appTipos = new HotelAppContext("http://localhost:5295");
+                using (var frmTipos = new FrmTipoHabitacion(appTipos))
+                {
+                    frmTipos.CreateControl();
+                    _ = frmTipos.Handle;
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmTipos.Size = tamano;
+                            frmTipos.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                    }
+
+                    var pnlFormTipos = EncontrarControl<Panel>(frmTipos, "pnlFormulario");
+                    Assert.True(pnlFormTipos.AutoScroll);
+                }
+
+                // 3. FrmClientes
+                var appCli = new HotelAppContext("http://localhost:5295");
+                using (var frmCli = new FrmClientes(appCli))
+                {
+                    frmCli.CreateControl();
+                    _ = frmCli.Handle;
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmCli.Size = tamano;
+                            frmCli.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                    }
+
+                    var dgvClientes = EncontrarControl<DataGridView>(frmCli, "dgvClientes");
+                    Assert.Contains(
+                        dgvClientes.Columns.Cast<DataGridViewColumn>(),
+                        c => string.Equals(c.DataPropertyName, "Email", StringComparison.OrdinalIgnoreCase));
+
+                    var pnlFormCli = EncontrarControl<Panel>(frmCli, "pnlFormulario");
+                    Assert.True(pnlFormCli.AutoScroll);
+                }
+
+                // 4. FrmUsuarios
+                var appUsr = new HotelAppContext("http://localhost:5295");
+                using (var frmUsr = new FrmUsuarios(appUsr))
+                {
+                    frmUsr.CreateControl();
+                    _ = frmUsr.Handle;
+
+                    foreach (var tamano in tamanos)
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frmUsr.Size = tamano;
+                            frmUsr.PerformLayout();
+                        });
+                        Assert.Null(ex);
+                    }
+
+                    var pnlFormUsr = EncontrarControl<Panel>(frmUsr, "pnlFormulario");
+                    Assert.True(pnlFormUsr.AutoScroll);
+
+                    var cboRol = EncontrarControl<ComboBox>(frmUsr, "cboRol");
+                    var cboCliente = EncontrarControl<ComboBox>(frmUsr, "cboCliente");
+                    var dgvUsuarios = EncontrarControl<DataGridView>(frmUsr, "dgvUsuarios");
+
+                    cboRol.SelectedItem = "Recepcionista";
+                    Assert.False(TieneEstadoVisiblePropio(cboCliente));
+
+                    cboRol.SelectedItem = "Administrador";
+                    Assert.False(TieneEstadoVisiblePropio(cboCliente));
+
+                    cboRol.SelectedItem = "Cliente";
+                    Assert.True(TieneEstadoVisiblePropio(cboCliente));
+                    var btnCrear = EncontrarControl<Button>(frmUsr, "btnCrear");
+                    Assert.True(cboCliente.Bottom < btnCrear.Top,
+                        $"cboCliente ({cboCliente.Bottom}) no debe solapar btnCrear ({btnCrear.Top})");
+
+                    cboRol.SelectedItem = "Recepcionista";
+                    Assert.False(TieneEstadoVisiblePropio(cboCliente));
+
+                    Assert.Contains(
+                        dgvUsuarios.Columns.Cast<DataGridViewColumn>(),
+                        c => string.Equals(c.DataPropertyName, "ClienteId", StringComparison.OrdinalIgnoreCase));
+                }
+            });
+        }
+
+        [Fact]
+        public void Task3_FrmHabitaciones_DisponeTarjetasPreviasYExponeOpcionesOrden()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                using var frm = new FrmHabitaciones(app);
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var cboOrdenarPor = EncontrarControl<ComboBox>(frm, "cboOrdenarPor");
+                var textosOrden = cboOrdenarPor.Items.Cast<object>().Select(o => o.ToString()).ToList();
+                Assert.Equal(new[] { "Número", "Piso", "Precio ↑", "Precio ↓", "Estado" }, textosOrden);
+
+                var flpMapa = EncontrarControl<FlowLayoutPanel>(frm, "flpMapa");
+                var renderizar = typeof(FrmHabitaciones).GetMethod(
+                    "RenderizarHabitaciones",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(renderizar);
+
+                var primeraCarga = new List<HabitacionModel>
+                {
+                    new() { Id = 1, Numero = "101", Piso = 1, TipoHabitacionNombre = "Suite", PrecioBasePorNoche = 180m, EstadoOperativo = "Disponible", Activa = true },
+                    new() { Id = 2, Numero = "202", Piso = 2, TipoHabitacionNombre = "Doble", PrecioBasePorNoche = 120m, EstadoOperativo = "Bloqueada", Activa = true }
+                };
+
+                renderizar!.Invoke(frm, new object[] { primeraCarga });
+                var tarjetasIniciales = flpMapa.Controls.Cast<Control>().ToList();
+                Assert.Equal(2, tarjetasIniciales.Count);
+
+                var segundaCarga = new List<HabitacionModel>
+                {
+                    new() { Id = 3, Numero = "303", Piso = 3, TipoHabitacionNombre = "Presidencial", PrecioBasePorNoche = 350m, EstadoOperativo = "Ocupada", Activa = true }
+                };
+
+                renderizar.Invoke(frm, new object[] { segundaCarga });
+                Assert.Single(flpMapa.Controls);
+                Assert.All(tarjetasIniciales, c => Assert.True(c.IsDisposed));
+            });
+        }
+
+        [Fact]
+        public void Task3_ModulosCatalogo_ClampTipoHabitacionYLimpiarHistorialCliente()
+        {
+            EjecutarEnSta(() =>
+            {
+                // Clamp en FrmTipoHabitacion al seleccionar valores fuera de rango
+                var appTipos = new HotelAppContext("http://localhost:5295");
+                using (var frmTipos = new FrmTipoHabitacion(appTipos))
+                {
+                    frmTipos.CreateControl();
+                    _ = frmTipos.Handle;
+
+                    var dgvTipos = EncontrarControl<DataGridView>(frmTipos, "dgvTipos");
+                    var numAdultos = EncontrarControl<NumericUpDown>(frmTipos, "numAdultos");
+                    var numNinos = EncontrarControl<NumericUpDown>(frmTipos, "numNinos");
+                    var numPrecio = EncontrarControl<NumericUpDown>(frmTipos, "numPrecio");
+
+                    dgvTipos.DataSource = new List<TipoHabitacionModel>
+                    {
+                        new()
+                        {
+                            Id = 99,
+                            Nombre = "Villa Imperial",
+                            Descripcion = "Capacidad extrema de prueba",
+                            CapacidadAdultos = 25,
+                            CapacidadNinos = -2,
+                            PrecioBasePorNoche = 250000m
+                        }
+                    };
+
+                    var cellClick = typeof(FrmTipoHabitacion).GetMethod(
+                        "dgvTipos_CellClick",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(cellClick);
+
+                    var ex = Record.Exception(() =>
+                        cellClick!.Invoke(frmTipos, new object?[] { dgvTipos, new DataGridViewCellEventArgs(0, 0) }));
+                    Assert.Null(ex);
+
+                    Assert.Equal(numAdultos.Maximum, numAdultos.Value);
+                    Assert.Equal(numNinos.Minimum, numNinos.Value);
+                    Assert.Equal(numPrecio.Maximum, numPrecio.Value);
+                }
+
+                // Limpiar() en FrmClientes limpia historial y restablece resumen
+                var appCli = new HotelAppContext("http://localhost:5295");
+                using (var frmCli = new FrmClientes(appCli))
+                {
+                    frmCli.CreateControl();
+                    _ = frmCli.Handle;
+
+                    var dgvHistorial = EncontrarControl<DataGridView>(frmCli, "dgvHistorial");
+                    var lblResumenHist = EncontrarControl<Label>(frmCli, "lblResumenHist");
+                    string textoInicial = lblResumenHist.Text;
+
+                    dgvHistorial.DataSource = new List<ReservacionModel>
+                    {
+                        new() { Id = 1, Codigo = "RES-0001", HabitacionNumero = "101", Estado = "Completada", CostoTotal = 450m }
+                    };
+                    lblResumenHist.Text = "Estadías completadas: 1 | Total facturado: $450.00";
+
+                    var limpiar = typeof(FrmClientes).GetMethod(
+                        "Limpiar",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(limpiar);
+                    limpiar!.Invoke(frmCli, null);
+
+                    Assert.Null(dgvHistorial.DataSource);
+                    Assert.Equal(textoInicial, lblResumenHist.Text);
+                }
+            });
+        }
+
+        private static T? EncontrarAncestro<T>(Control control) where T : Control
+        {
+            Control? actual = control.Parent;
+            while (actual != null)
+            {
+                if (actual is T coincidencia)
+                    return coincidencia;
+                actual = actual.Parent;
+            }
+            return null;
+        }
+
         private static bool TieneEstadoVisiblePropio(Control control)
         {
             var getState = typeof(Control).GetMethod("GetState", BindingFlags.Instance | BindingFlags.NonPublic);

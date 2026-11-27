@@ -1,4 +1,5 @@
 using Hotel.WindowsForms.Controllers;
+using Hotel.WindowsForms.Helpers;
 using Hotel.WindowsForms.Models;
 
 namespace Hotel.WindowsForms.Views
@@ -6,22 +7,26 @@ namespace Hotel.WindowsForms.Views
     public partial class FrmTipoHabitacion : Form
     {
         private readonly HabitacionesMvcController? _ctrl;
-        private int _idSeleccionado = 0;
+        private int _idSeleccionado;
 
         public FrmTipoHabitacion()
         {
             InitializeComponent();
-            Helpers.UiTheme.ConfigurarColumnas(dgvTipos,
+            UiTheme.ConfigurarColumnas(dgvTipos,
                 ("Nombre", "Tipo de habitación", 26, 130, null),
                 ("CapacidadAdultos", "Adultos", 12, 65, null),
                 ("CapacidadNinos", "Niños", 12, 60, null),
                 ("PrecioBasePorNoche", "Tarifa base", 18, 95, "C2"),
                 ("Descripcion", "Descripción", 32, 160, null));
 
-            Helpers.UiTheme.AplicarEstiloFormulario(this);
-            Helpers.UiTheme.EstilizarBotonSecundario(btnNuevo);
-            Helpers.UiTheme.EstilizarBotonPrimario(btnGuardar);
-            Helpers.UiTheme.EstilizarBotonPeligro(btnEliminar);
+            UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.EstilizarBotonSecundario(btnNuevo);
+            UiTheme.EstilizarBotonPrimario(btnGuardar);
+            UiTheme.EstilizarBotonPeligro(btnEliminar);
+
+            Resize += (_, _) => AjustarSplitPrincipal();
+            splitPrincipal.SizeChanged += (_, _) => AjustarSplitPrincipal();
+            AjustarSplitPrincipal();
         }
 
         public FrmTipoHabitacion(HotelAppContext app) : this()
@@ -29,19 +34,41 @@ namespace Hotel.WindowsForms.Views
             _ctrl = new HabitacionesMvcController(app.Api);
         }
 
+        private void AjustarSplitPrincipal()
+        {
+            if (IsDisposed || splitPrincipal.IsDisposed)
+                return;
+
+            int distanciaDeseada = Math.Max(320, splitPrincipal.Width - 384);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, 280, 320);
+        }
+
         private async void FrmTipoHabitacion_Load(object? sender, EventArgs e)
         {
-            await CargarTiposAsync();
+            try
+            {
+                await CargarTiposAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudieron cargar los tipos de habitación: {ex.Message}");
+            }
         }
 
         private async Task CargarTiposAsync()
         {
             if (_ctrl == null) return;
             var res = await _ctrl.ListarTiposAsync();
-            if (res.Success)
+            if (IsDisposed) return;
+
+            if (res.Success && res.Data != null)
+            {
                 dgvTipos.DataSource = res.Data;
+            }
             else
-                MessageBox.Show(res.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            {
+                MostrarErrorSiActivo(ObtenerMensajeError(res.Error, "No se pudieron cargar los tipos de habitación."));
+            }
         }
 
         private void dgvTipos_CellClick(object? sender, DataGridViewCellEventArgs e)
@@ -51,9 +78,9 @@ namespace Hotel.WindowsForms.Views
                 _idSeleccionado = t.Id;
                 txtNombre.Text = t.Nombre;
                 txtDescripcion.Text = t.Descripcion ?? string.Empty;
-                numAdultos.Value = t.CapacidadAdultos;
-                numNinos.Value = t.CapacidadNinos;
-                numPrecio.Value = t.PrecioBasePorNoche;
+                numAdultos.Value = Math.Clamp((decimal)t.CapacidadAdultos, numAdultos.Minimum, numAdultos.Maximum);
+                numNinos.Value = Math.Clamp((decimal)t.CapacidadNinos, numNinos.Minimum, numNinos.Maximum);
+                numPrecio.Value = Math.Clamp(t.PrecioBasePorNoche, numPrecio.Minimum, numPrecio.Maximum);
             }
         }
 
@@ -63,6 +90,18 @@ namespace Hotel.WindowsForms.Views
         }
 
         private async void btnGuardar_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await GuardarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al guardar el tipo de habitación: {ex.Message}");
+            }
+        }
+
+        private async Task GuardarAsync()
         {
             if (_ctrl == null) return;
 
@@ -80,27 +119,51 @@ namespace Hotel.WindowsForms.Views
                 ? await _ctrl.CrearTipoAsync(dto)
                 : await _ctrl.ActualizarTipoAsync(dto);
 
+            if (IsDisposed) return;
+
             if (!res.Success)
             {
-                MessageBox.Show(res.Error, "Validacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ObtenerMensajeError(res.Error, "No se pudo guardar el tipo de habitación."),
+                    "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
+            MessageBox.Show("Tipo de habitación guardado correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LimpiarCampos();
             await CargarTiposAsync();
         }
 
         private async void btnEliminar_Click(object? sender, EventArgs e)
         {
-            if (_ctrl == null || _idSeleccionado == 0) return;
+            try
+            {
+                await EliminarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al eliminar el tipo de habitación: {ex.Message}");
+            }
+        }
 
-            if (MessageBox.Show("Desea eliminar este tipo de habitacion?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+        private async Task EliminarAsync()
+        {
+            if (_ctrl == null) return;
+            if (_idSeleccionado == 0)
+            {
+                MessageBox.Show("Seleccione primero un tipo de habitación para eliminar.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (MessageBox.Show("¿Desea eliminar este tipo de habitación?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
             var res = await _ctrl.EliminarTipoAsync(_idSeleccionado);
+            if (IsDisposed) return;
+
             if (!res.Success)
             {
-                MessageBox.Show(res.Error, "No se pudo eliminar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ObtenerMensajeError(res.Error, "No se pudo eliminar el tipo de habitación."),
+                    "No se pudo eliminar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -113,9 +176,18 @@ namespace Hotel.WindowsForms.Views
             _idSeleccionado = 0;
             txtNombre.Clear();
             txtDescripcion.Clear();
-            numAdultos.Value = 2;
-            numNinos.Value = 0;
-            numPrecio.Value = 100;
+            numAdultos.Value = Math.Clamp(2m, numAdultos.Minimum, numAdultos.Maximum);
+            numNinos.Value = Math.Clamp(0m, numNinos.Minimum, numNinos.Maximum);
+            numPrecio.Value = Math.Clamp(100m, numPrecio.Minimum, numPrecio.Maximum);
         }
+
+        private void MostrarErrorSiActivo(string mensaje)
+        {
+            if (!IsDisposed)
+                MessageBox.Show(mensaje, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private static string ObtenerMensajeError(string? error, string respaldo) =>
+            string.IsNullOrWhiteSpace(error) ? respaldo : error;
     }
 }

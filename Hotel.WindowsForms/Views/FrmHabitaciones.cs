@@ -6,14 +6,48 @@ namespace Hotel.WindowsForms.Views
 {
     public partial class FrmHabitaciones : Form
     {
+        private sealed record OpcionOrden(string Texto, string Clave)
+        {
+            public override string ToString() => Texto;
+        }
+
         private readonly HotelAppContext? _app;
         private readonly HabitacionesMvcController? _ctrl;
-        private int _idSeleccionado = 0;
+        private readonly Font _fontCardNum = new("Georgia", 12f);
+        private readonly Font _fontCardTipo = new("Segoe UI", 8.5f);
+        private readonly Font _fontCardTarifa = new("Segoe UI", 9.5f, FontStyle.Bold);
+        private readonly Font _fontCardExtras = new("Segoe UI", 8f);
+        private readonly Font _fontCardBadge = new("Segoe UI", 7.75f, FontStyle.Bold);
+
+        private int _idSeleccionado;
+        private bool _suscritoTiempoReal;
+        private bool _cargandoHabitaciones;
+        private bool _refrescoPendiente;
 
         public FrmHabitaciones()
         {
             InitializeComponent();
             cboEstado.SelectedIndex = 0;
+            cboFiltroEstado.SelectedIndex = 0;
+
+            cboOrdenarPor.Items.AddRange(new object[]
+            {
+                new OpcionOrden("Número", "numero"),
+                new OpcionOrden("Piso", "piso"),
+                new OpcionOrden("Precio ↑", "precio_asc"),
+                new OpcionOrden("Precio ↓", "precio_desc"),
+                new OpcionOrden("Estado", "estado")
+            });
+            cboOrdenarPor.SelectedIndex = 0;
+
+            CargarTiposEnFiltro(new List<TipoHabitacionModel>());
+
+            dtpDispInicio.Value = DateTime.Today;
+            dtpDispFin.Value = DateTime.Today.AddDays(1);
+            chkFiltrarFechas.Checked = false;
+            dtpDispInicio.Enabled = false;
+            dtpDispFin.Enabled = false;
+
             UiTheme.ConfigurarColumnas(dgvHabitaciones,
                 ("Numero", "Hab.", 12, 65, null),
                 ("Piso", "Piso", 10, 55, null),
@@ -23,24 +57,55 @@ namespace Hotel.WindowsForms.Views
                 ("Activa", "Activa", 10, 60, null));
 
             UiTheme.AplicarEstiloFormulario(this);
+
             lblTitulo.Text = "Habitaciones";
-            lblTitulo.Font = new Font("Georgia", 15.5f);
             tabMapa.Text = "Mapa visual";
             tabListado.Text = "Listado detallado";
             lblSeleccion.Text = "Nueva habitación";
-            lblSeleccion.Font = new Font("Georgia", 11.5f);
             lblNumero.Text = "Número:";
             chkActiva.Text = "Habitación activa";
+
+            UiTheme.ConfigurarBarraFiltros(flpLeyenda);
+            flpLeyenda.BackColor = UiTheme.Blanco;
+            flpLeyenda.Padding = new Padding(10, 6, 10, 6);
+            UiTheme.ConfigurarBarraFiltros(flpFiltros);
+
             EstilizarLeyenda(lblLegDisponible, "Disponible");
             EstilizarLeyenda(lblLegOcupada, "Ocupada");
             EstilizarLeyenda(lblLegLimpieza, "EnLimpieza");
             EstilizarLeyenda(lblLegReservada, "Reservada");
             EstilizarLeyenda(lblLegMantenimiento, "EnMantenimiento");
+            EstilizarLeyenda(lblLegBloqueada, "Bloqueada");
+
             UiTheme.EstilizarBotonSecundario(btnActualizar);
+            UiTheme.EstilizarBotonPrimario(btnAplicarFiltros);
+            UiTheme.EstilizarBotonSecundario(btnLimpiarFiltros);
             UiTheme.EstilizarBotonSecundario(btnNuevo);
             UiTheme.EstilizarBotonPrimario(btnGuardar);
             UiTheme.EstilizarBotonSecundario(btnEstadoRapido);
             UiTheme.EstilizarBotonPeligro(btnDesactivar);
+
+            Resize += (_, _) => AjustarSplitPrincipal();
+            splitPrincipal.SizeChanged += (_, _) => AjustarSplitPrincipal();
+            Disposed += (_, _) =>
+            {
+                DesuscribirTiempoReal();
+                _fontCardNum.Dispose();
+                _fontCardTipo.Dispose();
+                _fontCardTarifa.Dispose();
+                _fontCardExtras.Dispose();
+                _fontCardBadge.Dispose();
+            };
+
+            AjustarSplitPrincipal();
+        }
+
+        public FrmHabitaciones(HotelAppContext app) : this()
+        {
+            _app = app;
+            _ctrl = new HabitacionesMvcController(app.Api);
+            _app.Realtime.HabitacionesActualizadas += OnTiempoRealHabitaciones;
+            _suscritoTiempoReal = true;
         }
 
         private static void EstilizarLeyenda(Label lbl, string estado)
@@ -49,37 +114,116 @@ namespace Hotel.WindowsForms.Views
             lbl.BackColor = fondo;
             lbl.ForeColor = texto;
             lbl.Text = UiTheme.EtiquetaEstadoLegible(estado);
-            lbl.Font = new Font("Segoe UI", 8.25f, FontStyle.Bold);
             lbl.Padding = new Padding(10, 4, 10, 4);
         }
 
-        public FrmHabitaciones(HotelAppContext app) : this()
+        private void AjustarSplitPrincipal()
         {
-            _app = app;
-            _ctrl = new HabitacionesMvcController(app.Api);
-            _app.Realtime.HabitacionesActualizadas += OnTiempoRealHabitaciones;
+            if (IsDisposed || splitPrincipal.IsDisposed)
+                return;
+
+            int distanciaDeseada = Math.Max(340, splitPrincipal.Width - 384);
+            UiTheme.AjustarSplitSeguro(splitPrincipal, distanciaDeseada, 300, 320);
+        }
+
+        private void DesuscribirTiempoReal()
+        {
+            if (!_suscritoTiempoReal || _app == null)
+                return;
+
+            _app.Realtime.HabitacionesActualizadas -= OnTiempoRealHabitaciones;
+            _suscritoTiempoReal = false;
         }
 
         private async void FrmHabitaciones_Load(object? sender, EventArgs e)
         {
-            await CargarDatosAsync();
+            try
+            {
+                await CargarDatosAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"No se pudieron cargar las habitaciones: {ex.Message}");
+            }
         }
 
         private void FrmHabitaciones_FormClosed(object? sender, FormClosedEventArgs e)
         {
-            if (_app != null)
-                _app.Realtime.HabitacionesActualizadas -= OnTiempoRealHabitaciones;
+            DesuscribirTiempoReal();
         }
 
         private void OnTiempoRealHabitaciones()
         {
-            if (IsHandleCreated && !IsDisposed)
-                BeginInvoke(async () => await CargarHabitacionesAsync());
+            if (IsDisposed || !IsHandleCreated)
+                return;
+
+            try
+            {
+                BeginInvoke(new Action(async () =>
+                {
+                    if (IsDisposed || !IsHandleCreated)
+                        return;
+
+                    try
+                    {
+                        await CargarHabitacionesAsync(desdeTiempoReal: true);
+                    }
+                    catch (Exception ex)
+                    {
+                        MostrarErrorSiActivo($"Error al sincronizar habitaciones: {ex.Message}");
+                    }
+                }));
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        private void chkFiltrarFechas_CheckedChanged(object? sender, EventArgs e)
+        {
+            bool habilitar = chkFiltrarFechas.Checked;
+            dtpDispInicio.Enabled = habilitar;
+            dtpDispFin.Enabled = habilitar;
         }
 
         private async void btnActualizar_Click(object? sender, EventArgs e)
         {
-            await CargarHabitacionesAsync();
+            try
+            {
+                await CargarDatosAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al actualizar habitaciones: {ex.Message}");
+            }
+        }
+
+        private async void btnAplicarFiltros_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await CargarHabitacionesAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al aplicar filtros: {ex.Message}");
+            }
+        }
+
+        private async void btnLimpiarFiltros_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                RestablecerFiltros();
+                await CargarHabitacionesAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al restablecer filtros: {ex.Message}");
+            }
         }
 
         private void dgvHabitaciones_CellClick(object? sender, DataGridViewCellEventArgs e)
@@ -95,161 +239,380 @@ namespace Hotel.WindowsForms.Views
 
         private async void btnGuardar_Click(object? sender, EventArgs e)
         {
-            await GuardarAsync();
+            try
+            {
+                await GuardarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al guardar la habitación: {ex.Message}");
+            }
         }
 
         private async void btnEstadoRapido_Click(object? sender, EventArgs e)
         {
-            await CambiarEstadoRapidoAsync();
+            try
+            {
+                await CambiarEstadoRapidoAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al cambiar el estado de la habitación: {ex.Message}");
+            }
         }
 
         private async void btnDesactivar_Click(object? sender, EventArgs e)
         {
-            await DesactivarAsync();
+            try
+            {
+                await DesactivarAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al desactivar la habitación: {ex.Message}");
+            }
+        }
+
+        private void RestablecerFiltros()
+        {
+            if (cboFiltroTipo.Items.Count > 0) cboFiltroTipo.SelectedIndex = 0;
+            if (cboFiltroEstado.Items.Count > 0) cboFiltroEstado.SelectedIndex = 0;
+            numFiltroCapacidad.Value = numFiltroCapacidad.Minimum;
+            numTarifaMin.Value = numTarifaMin.Minimum;
+            numTarifaMax.Value = numTarifaMax.Minimum;
+            chkSoloActivas.Checked = false;
+            if (cboOrdenarPor.Items.Count > 0) cboOrdenarPor.SelectedIndex = 0;
+            chkFiltrarFechas.Checked = false;
+            dtpDispInicio.Value = DateTime.Today;
+            dtpDispFin.Value = DateTime.Today.AddDays(1);
+        }
+
+        private void CargarTiposEnFiltro(List<TipoHabitacionModel> tipos)
+        {
+            int tipoPrevio = (cboFiltroTipo.SelectedItem as TipoHabitacionModel)?.Id ?? 0;
+            var opciones = new List<TipoHabitacionModel>
+            {
+                new() { Id = 0, Nombre = "Todos los tipos" }
+            };
+            opciones.AddRange(tipos);
+
+            cboFiltroTipo.DataSource = null;
+            cboFiltroTipo.DataSource = opciones;
+            cboFiltroTipo.DisplayMember = nameof(TipoHabitacionModel.Nombre);
+            cboFiltroTipo.ValueMember = nameof(TipoHabitacionModel.Id);
+
+            int idx = opciones.FindIndex(t => t.Id == tipoPrevio);
+            cboFiltroTipo.SelectedIndex = idx >= 0 ? idx : 0;
         }
 
         private async Task CargarDatosAsync()
         {
             if (_ctrl == null) return;
+
             var tiposRes = await _ctrl.ListarTiposAsync();
+            if (IsDisposed) return;
+
             if (tiposRes.Success && tiposRes.Data != null)
             {
-                cboTipo.DataSource = tiposRes.Data;
-                cboTipo.DisplayMember = "Nombre";
-                cboTipo.ValueMember = "Id";
+                int tipoEditPrevio = cboTipo.SelectedValue is int id ? id : 0;
+                cboTipo.DataSource = new List<TipoHabitacionModel>(tiposRes.Data);
+                cboTipo.DisplayMember = nameof(TipoHabitacionModel.Nombre);
+                cboTipo.ValueMember = nameof(TipoHabitacionModel.Id);
+                if (tipoEditPrevio > 0 && tiposRes.Data.Any(t => t.Id == tipoEditPrevio))
+                    cboTipo.SelectedValue = tipoEditPrevio;
+
+                CargarTiposEnFiltro(tiposRes.Data);
             }
+            else
+            {
+                MostrarErrorSiActivo(ObtenerMensajeError(tiposRes.Error, "No se pudieron cargar los tipos de habitación."));
+            }
+
             await CargarHabitacionesAsync();
         }
 
-        private async Task CargarHabitacionesAsync()
+        private static string MapearOrdenParaApi(string clave) => clave switch
         {
-            if (_ctrl == null) return;
-            var res = await _ctrl.ListarHabitacionesAsync();
-            if (!res.Success || res.Data == null)
+            "precio_asc" => "tarifa_asc",
+            "precio_desc" => "tarifa_desc",
+            _ => clave
+        };
+
+        private static List<HabitacionModel> OrdenarHabitaciones(IEnumerable<HabitacionModel> habitaciones, string clave) => clave switch
+        {
+            "piso" => habitaciones.OrderBy(h => h.Piso).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
+            "precio_asc" => habitaciones.OrderBy(h => h.PrecioBasePorNoche).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
+            "precio_desc" => habitaciones.OrderByDescending(h => h.PrecioBasePorNoche).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
+            "estado" => habitaciones.OrderBy(h => h.EstadoOperativo, StringComparer.OrdinalIgnoreCase).ThenBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList(),
+            _ => habitaciones.OrderBy(h => h.Numero, StringComparer.OrdinalIgnoreCase).ToList()
+        };
+
+        private async Task CargarHabitacionesAsync(bool desdeTiempoReal = false)
+        {
+            if (_ctrl == null || IsDisposed) return;
+
+            if (_cargandoHabitaciones)
             {
-                MessageBox.Show(res.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _refrescoPendiente = true;
                 return;
             }
 
-            dgvHabitaciones.DataSource = res.Data;
-
-            flpMapa.SuspendLayout();
-            flpMapa.Controls.Clear();
-            foreach (var h in res.Data)
+            decimal? tarifaMin = numTarifaMin.Value > 0 ? numTarifaMin.Value : null;
+            decimal? tarifaMax = numTarifaMax.Value > 0 ? numTarifaMax.Value : null;
+            if (tarifaMin.HasValue && tarifaMax.HasValue && tarifaMax.Value < tarifaMin.Value)
             {
-                var (badgeBg, badgeFg, badgeDot) = h.Activa
-                    ? UiTheme.ColoresEstado(h.EstadoOperativo)
-                    : (UiTheme.SuperficieLino, UiTheme.TextoSuave, UiTheme.TextoSuave);
-                Image fotoHab = ImagenPlatilloHelper.ObtenerFotoSuite(
-                    h.TipoHabitacionNombre, h.Numero, h.TieneVistaMar, h.TieneJacuzzi);
-
-                var card = new Panel
+                if (!desdeTiempoReal)
                 {
-                    Width = 220,
-                    Height = 196,
-                    Margin = new Padding(8),
-                    BackColor = Color.White,
-                    Cursor = Cursors.Hand
-                };
-                UiTheme.EstilizarPanelTarjeta(card, h.Id == _idSeleccionado);
-
-                var pnlHeaderFoto = new Panel
-                {
-                    Location = new Point(1, 1),
-                    Size = new Size(218, 76),
-                    BackColor = UiTheme.SuperficieLino,
-                    Cursor = Cursors.Hand
-                };
-                UiTheme.HabilitarDoubleBuffer(pnlHeaderFoto);
-                pnlHeaderFoto.Paint += (_, pe) =>
-                {
-                    var g = pe.Graphics;
-                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-
-                    UiTheme.DibujarImagenCover(g, fotoHab, new Rectangle(0, 0, pnlHeaderFoto.Width, pnlHeaderFoto.Height), radioSuperior: 9f);
-
-                    string estadoTxt = h.Activa ? UiTheme.EtiquetaEstadoLegible(h.EstadoOperativo) : "Inactiva";
-                    using var fB = new Font("Segoe UI", 7.75f, FontStyle.Bold);
-                    var sz = TextRenderer.MeasureText(estadoTxt, fB);
-                    var pill = new RectangleF(10, 10, sz.Width + 22, 22);
-                    using var pPath = UiTheme.CrearRutaRedondeada(pill, 11f);
-                    using var pBg = new SolidBrush(Color.FromArgb(242, badgeBg));
-                    g.FillPath(pBg, pPath);
-                    using var dotB = new SolidBrush(badgeDot);
-                    g.FillEllipse(dotB, pill.X + 8, pill.Y + 8, 6, 6);
-                    TextRenderer.DrawText(g, estadoTxt, fB, new Rectangle((int)pill.X + 16, (int)pill.Y, (int)pill.Width - 18, (int)pill.Height),
-                        badgeFg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
-                };
-
-                var lblNum = new Label
-                {
-                    Text = $"Habitación {h.Numero}",
-                    Font = new Font("Georgia", 12f),
-                    ForeColor = UiTheme.TextoOscuro,
-                    Location = new Point(14, 86),
-                    Size = new Size(192, 24),
-                    AutoEllipsis = true
-                };
-                var lblTipo = new Label
-                {
-                    Text = $"{h.TipoHabitacionNombre} · Piso {h.Piso}",
-                    Font = new Font("Segoe UI", 8.5f),
-                    ForeColor = UiTheme.TextoSuave,
-                    Location = new Point(14, 112),
-                    Size = new Size(192, 20),
-                    AutoEllipsis = true
-                };
-                var lblTarifa = new Label
-                {
-                    Text = $"{h.PrecioBasePorNoche:C2} / noche",
-                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                    ForeColor = UiTheme.TextoOscuro,
-                    Location = new Point(14, 138),
-                    Size = new Size(192, 22)
-                };
-                var extras = new List<string>();
-                if (h.TieneVistaMar) extras.Add("Vista al mar");
-                if (h.TieneJacuzzi) extras.Add("Jacuzzi");
-                if (h.TieneFrigobar) extras.Add("Frigobar");
-                var lblExtras = new Label
-                {
-                    Text = extras.Count > 0 ? string.Join(" · ", extras) : "Estándar",
-                    Font = new Font("Segoe UI", 8f),
-                    ForeColor = UiTheme.TextoSuave,
-                    Location = new Point(14, 164),
-                    Size = new Size(192, 20),
-                    AutoEllipsis = true
-                };
-
-                EventHandler onSelect = (_, _) =>
-                {
-                    CargarEnFormulario(h);
-                    foreach (Control c in flpMapa.Controls)
-                    {
-                        if (c is Panel p)
-                            UiTheme.EstilizarPanelTarjeta(p, p == card);
-                    }
-                };
-                card.Click += onSelect;
-                foreach (Control child in new Control[] { pnlHeaderFoto, lblNum, lblTipo, lblTarifa, lblExtras })
-                {
-                    child.Click += onSelect;
-                    card.Controls.Add(child);
+                    MessageBox.Show(
+                        "La tarifa máxima no puede ser menor que la tarifa mínima.",
+                        "Validación de filtros",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
                 }
-                flpMapa.Controls.Add(card);
+                return;
             }
-            flpMapa.ResumeLayout();
+
+            DateOnly? fechaInicio = null;
+            DateOnly? fechaFin = null;
+            if (chkFiltrarFechas.Checked)
+            {
+                fechaInicio = DateOnly.FromDateTime(dtpDispInicio.Value);
+                fechaFin = DateOnly.FromDateTime(dtpDispFin.Value);
+                if (fechaFin.Value <= fechaInicio.Value)
+                {
+                    if (!desdeTiempoReal)
+                    {
+                        MessageBox.Show(
+                            "La fecha de salida debe ser posterior a la fecha de entrada.",
+                            "Validación de fechas",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Warning);
+                    }
+                    return;
+                }
+            }
+
+            int? tipoId = cboFiltroTipo.SelectedItem is TipoHabitacionModel tipoSel && tipoSel.Id > 0
+                ? tipoSel.Id
+                : null;
+            string? estadoSel = cboFiltroEstado.SelectedItem?.ToString();
+            string? estado = !string.IsNullOrWhiteSpace(estadoSel) && !string.Equals(estadoSel, "Todos", StringComparison.OrdinalIgnoreCase)
+                ? estadoSel
+                : null;
+            int? capacidadMin = numFiltroCapacidad.Value > 0 ? (int)numFiltroCapacidad.Value : null;
+            string ordenClave = (cboOrdenarPor.SelectedItem as OpcionOrden)?.Clave ?? "numero";
+            string ordenApi = MapearOrdenParaApi(ordenClave);
+
+            _cargandoHabitaciones = true;
+            try
+            {
+                Utilitario.Result<List<HabitacionModel>> res;
+                if (fechaInicio.HasValue && fechaFin.HasValue)
+                {
+                    int huespedes = Math.Max(1, capacidadMin ?? 1);
+                    res = await _ctrl.BuscarDisponiblesAsync(
+                        fechaInicio.Value,
+                        fechaFin.Value,
+                        huespedes,
+                        tipoId,
+                        tarifaMin,
+                        tarifaMax);
+                }
+                else
+                {
+                    res = await _ctrl.ListarHabitacionesAsync(
+                        chkSoloActivas.Checked,
+                        tipoId,
+                        estado,
+                        capacidadMin,
+                        tarifaMin,
+                        tarifaMax,
+                        ordenApi);
+                }
+
+                if (IsDisposed) return;
+
+                if (!res.Success || res.Data == null)
+                {
+                    MostrarErrorSiActivo(ObtenerMensajeError(res.Error, "No se pudieron cargar las habitaciones."));
+                    return;
+                }
+
+                IEnumerable<HabitacionModel> datos = res.Data;
+                if (fechaInicio.HasValue && !string.IsNullOrWhiteSpace(estado))
+                {
+                    datos = datos.Where(h => string.Equals(h.EstadoOperativo, estado, StringComparison.OrdinalIgnoreCase));
+                }
+
+                List<HabitacionModel> listaFinal = OrdenarHabitaciones(datos, ordenClave);
+                RenderizarHabitaciones(listaFinal);
+            }
+            finally
+            {
+                _cargandoHabitaciones = false;
+                if (_refrescoPendiente && !IsDisposed)
+                {
+                    _refrescoPendiente = false;
+                    _ = RefrescarPendienteAsync();
+                }
+            }
+        }
+
+        private async Task RefrescarPendienteAsync()
+        {
+            try
+            {
+                await CargarHabitacionesAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al refrescar habitaciones: {ex.Message}");
+            }
+        }
+
+        private void RenderizarHabitaciones(List<HabitacionModel> habitaciones)
+        {
+            dgvHabitaciones.DataSource = habitaciones;
+
+            UiTheme.LimpiarControlesConDispose(flpMapa);
+            flpMapa.SuspendLayout();
+            try
+            {
+                if (habitaciones.Count == 0)
+                {
+                    flpMapa.Controls.Add(new Label
+                    {
+                        AutoSize = true,
+                        Text = "No se encontraron habitaciones con los filtros aplicados.",
+                        Font = _fontCardTipo,
+                        ForeColor = UiTheme.TextoSuave,
+                        Margin = new Padding(12)
+                    });
+                    return;
+                }
+
+                foreach (var h in habitaciones)
+                {
+                    var (badgeBg, badgeFg, badgeDot) = h.Activa
+                        ? UiTheme.ColoresEstado(h.EstadoOperativo)
+                        : (UiTheme.SuperficieLino, UiTheme.TextoSuave, UiTheme.TextoSuave);
+                    Image fotoHab = ImagenPlatilloHelper.ObtenerFotoSuite(
+                        h.TipoHabitacionNombre, h.Numero, h.TieneVistaMar, h.TieneJacuzzi);
+
+                    var card = new Panel
+                    {
+                        Width = 220,
+                        Height = 196,
+                        Margin = new Padding(8),
+                        BackColor = Color.White,
+                        Cursor = Cursors.Hand
+                    };
+                    UiTheme.EstilizarPanelTarjeta(card, h.Id == _idSeleccionado);
+
+                    var pnlHeaderFoto = new Panel
+                    {
+                        Location = new Point(1, 1),
+                        Size = new Size(218, 76),
+                        BackColor = UiTheme.SuperficieLino,
+                        Cursor = Cursors.Hand
+                    };
+                    UiTheme.HabilitarDoubleBuffer(pnlHeaderFoto);
+                    pnlHeaderFoto.Paint += (_, pe) =>
+                    {
+                        var g = pe.Graphics;
+                        g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                        g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                        UiTheme.DibujarImagenCover(g, fotoHab, new Rectangle(0, 0, pnlHeaderFoto.Width, pnlHeaderFoto.Height), radioSuperior: 9f);
+
+                        string estadoTxt = h.Activa ? UiTheme.EtiquetaEstadoLegible(h.EstadoOperativo) : "Inactiva";
+                        var sz = TextRenderer.MeasureText(estadoTxt, _fontCardBadge);
+                        var pill = new RectangleF(10, 10, sz.Width + 22, 22);
+                        using var pPath = UiTheme.CrearRutaRedondeada(pill, 11f);
+                        using var pBg = new SolidBrush(Color.FromArgb(242, badgeBg));
+                        g.FillPath(pBg, pPath);
+                        using var dotB = new SolidBrush(badgeDot);
+                        g.FillEllipse(dotB, pill.X + 8, pill.Y + 8, 6, 6);
+                        TextRenderer.DrawText(g, estadoTxt, _fontCardBadge,
+                            new Rectangle((int)pill.X + 16, (int)pill.Y, (int)pill.Width - 18, (int)pill.Height),
+                            badgeFg, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+                    };
+
+                    var lblNum = new Label
+                    {
+                        Text = $"Habitación {h.Numero}",
+                        Font = _fontCardNum,
+                        ForeColor = UiTheme.TextoOscuro,
+                        Location = new Point(14, 86),
+                        Size = new Size(192, 24),
+                        AutoEllipsis = true
+                    };
+                    var lblTipo = new Label
+                    {
+                        Text = $"{h.TipoHabitacionNombre} · Piso {h.Piso}",
+                        Font = _fontCardTipo,
+                        ForeColor = UiTheme.TextoSuave,
+                        Location = new Point(14, 112),
+                        Size = new Size(192, 20),
+                        AutoEllipsis = true
+                    };
+                    var lblTarifa = new Label
+                    {
+                        Text = $"{h.PrecioBasePorNoche:C2} / noche",
+                        Font = _fontCardTarifa,
+                        ForeColor = UiTheme.TextoOscuro,
+                        Location = new Point(14, 138),
+                        Size = new Size(192, 22)
+                    };
+                    var extras = new List<string>();
+                    if (h.TieneVistaMar) extras.Add("Vista al mar");
+                    if (h.TieneJacuzzi) extras.Add("Jacuzzi");
+                    if (h.TieneFrigobar) extras.Add("Frigobar");
+                    var lblExtras = new Label
+                    {
+                        Text = extras.Count > 0 ? string.Join(" · ", extras) : "Estándar",
+                        Font = _fontCardExtras,
+                        ForeColor = UiTheme.TextoSuave,
+                        Location = new Point(14, 164),
+                        Size = new Size(192, 20),
+                        AutoEllipsis = true
+                    };
+
+                    EventHandler onSelect = (_, _) =>
+                    {
+                        CargarEnFormulario(h);
+                        foreach (Control c in flpMapa.Controls)
+                        {
+                            if (c is Panel p)
+                                UiTheme.EstilizarPanelTarjeta(p, p == card);
+                        }
+                    };
+                    card.Click += onSelect;
+                    foreach (Control child in new Control[] { pnlHeaderFoto, lblNum, lblTipo, lblTarifa, lblExtras })
+                    {
+                        child.Click += onSelect;
+                        card.Controls.Add(child);
+                    }
+                    flpMapa.Controls.Add(card);
+                }
+            }
+            finally
+            {
+                flpMapa.ResumeLayout(true);
+            }
         }
 
         private void CargarEnFormulario(HabitacionModel h)
         {
             _idSeleccionado = h.Id;
-            lblSeleccion.Text = $"Editando Habitacion {h.Numero}";
+            lblSeleccion.Text = $"Editando habitación {h.Numero}";
             txtNumero.Text = h.Numero;
-            numPiso.Value = Math.Clamp(h.Piso, 1, 50);
-            cboTipo.SelectedValue = h.TipoHabitacionId;
+            numPiso.Value = Math.Clamp((decimal)h.Piso, numPiso.Minimum, numPiso.Maximum);
+            if (cboTipo.Items.Count > 0)
+                cboTipo.SelectedValue = h.TipoHabitacionId;
             cboEstado.SelectedItem = h.EstadoOperativo;
+            if (cboEstado.SelectedIndex < 0 && cboEstado.Items.Count > 0)
+                cboEstado.SelectedIndex = 0;
             chkJacuzzi.Checked = h.TieneJacuzzi;
             chkVistaMar.Checked = h.TieneVistaMar;
             chkWifi6.Checked = h.TieneWifi6;
@@ -261,9 +624,9 @@ namespace Hotel.WindowsForms.Views
         private void LimpiarFormulario()
         {
             _idSeleccionado = 0;
-            lblSeleccion.Text = "Nueva Habitacion";
+            lblSeleccion.Text = "Nueva habitación";
             txtNumero.Clear();
-            numPiso.Value = 1;
+            numPiso.Value = numPiso.Minimum;
             if (cboTipo.Items.Count > 0) cboTipo.SelectedIndex = 0;
             cboEstado.SelectedItem = "Disponible";
             chkJacuzzi.Checked = false;
@@ -279,7 +642,7 @@ namespace Hotel.WindowsForms.Views
             if (_ctrl == null) return;
             if (cboTipo.SelectedValue == null)
             {
-                MessageBox.Show("Seleccione un tipo de habitacion.", "Validacion", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Seleccione un tipo de habitación.", "Validación", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -302,49 +665,76 @@ namespace Hotel.WindowsForms.Views
                 ? await _ctrl.CrearHabitacionAsync(dto)
                 : await _ctrl.ActualizarHabitacionAsync(dto);
 
+            if (IsDisposed) return;
+
             if (!res.Success)
             {
-                MessageBox.Show(res.Error, "Error al guardar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ObtenerMensajeError(res.Error, "No se pudo guardar la habitación."),
+                    "Error al guardar", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
-            MessageBox.Show("Habitacion guardada correctamente.", "Exito", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show("Habitación guardada correctamente.", "Éxito", MessageBoxButtons.OK, MessageBoxIcon.Information);
             LimpiarFormulario();
             await CargarHabitacionesAsync();
         }
 
         private async Task CambiarEstadoRapidoAsync()
         {
-            if (_ctrl == null || _idSeleccionado == 0)
+            if (_ctrl == null) return;
+            if (_idSeleccionado == 0)
             {
-                MessageBox.Show("Seleccione primero una habitacion del mapa.", "Informacion", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Seleccione primero una habitación del mapa o listado.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
             string estado = cboEstado.SelectedItem?.ToString() ?? "Disponible";
             var res = await _ctrl.CambiarEstadoAsync(_idSeleccionado, estado);
+            if (IsDisposed) return;
+
             if (!res.Success)
             {
-                MessageBox.Show(res.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ObtenerMensajeError(res.Error, "No se pudo cambiar el estado de la habitación."),
+                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
             await CargarHabitacionesAsync();
         }
 
         private async Task DesactivarAsync()
         {
-            if (_ctrl == null || _idSeleccionado == 0) return;
-            if (MessageBox.Show("Desea desactivar esta habitacion?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+            if (_ctrl == null) return;
+            if (_idSeleccionado == 0)
+            {
+                MessageBox.Show("Seleccione primero una habitación para desactivar.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (MessageBox.Show("¿Desea desactivar esta habitación?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 return;
 
             var res = await _ctrl.DesactivarHabitacionAsync(_idSeleccionado);
+            if (IsDisposed) return;
+
             if (!res.Success)
             {
-                MessageBox.Show(res.Error, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(ObtenerMensajeError(res.Error, "No se pudo desactivar la habitación."),
+                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
+
             LimpiarFormulario();
             await CargarHabitacionesAsync();
         }
+
+        private void MostrarErrorSiActivo(string mensaje)
+        {
+            if (!IsDisposed)
+                MessageBox.Show(mensaje, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
+        private static string ObtenerMensajeError(string? error, string respaldo) =>
+            string.IsNullOrWhiteSpace(error) ? respaldo : error;
     }
 }

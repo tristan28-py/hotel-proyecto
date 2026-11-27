@@ -17,10 +17,14 @@ namespace Hotel.WindowsForms.Views
 
         private void InitializeComponent()
         {
-            pnlBusqueda = new Panel();
-            btnBuscar = new Button();
-            txtBuscar = new TextBox();
+            flpBusqueda = new FlowLayoutPanel();
             lblBuscar = new Label();
+            txtBuscar = new TextBox();
+            btnBuscar = new Button();
+            btnLimpiarBusqueda = new Button();
+            splitPrincipal = new SplitContainer();
+            splitIzquierdo = new SplitContainer();
+            pnlListadoClientes = new Panel();
             dgvClientes = new DataGridView();
             pnlHistorial = new Panel();
             dgvHistorial = new DataGridView();
@@ -52,24 +56,56 @@ namespace Hotel.WindowsForms.Views
             lblNumDoc = new Label();
             lblTipoDoc = new Label();
             lblTituloForm = new Label();
-            pnlBusqueda.SuspendLayout();
+            flpBusqueda.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).BeginInit();
+            splitPrincipal.Panel1.SuspendLayout();
+            splitPrincipal.Panel2.SuspendLayout();
+            splitPrincipal.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)splitIzquierdo).BeginInit();
+            splitIzquierdo.Panel1.SuspendLayout();
+            splitIzquierdo.Panel2.SuspendLayout();
+            splitIzquierdo.SuspendLayout();
+            pnlListadoClientes.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvClientes).BeginInit();
             pnlHistorial.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)dgvHistorial).BeginInit();
             pnlFormulario.SuspendLayout();
             SuspendLayout();
             // 
-            // pnlBusqueda
+            // flpBusqueda
             // 
-            pnlBusqueda.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pnlBusqueda.BackColor = Color.White;
-            pnlBusqueda.Controls.Add(btnBuscar);
-            pnlBusqueda.Controls.Add(txtBuscar);
-            pnlBusqueda.Controls.Add(lblBuscar);
-            pnlBusqueda.Location = new Point(14, 12);
-            pnlBusqueda.Name = "pnlBusqueda";
-            pnlBusqueda.Size = new Size(996, 46);
-            pnlBusqueda.TabIndex = 0;
+            flpBusqueda.AutoSize = true;
+            flpBusqueda.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            flpBusqueda.Controls.Add(lblBuscar);
+            flpBusqueda.Controls.Add(txtBuscar);
+            flpBusqueda.Controls.Add(btnBuscar);
+            flpBusqueda.Controls.Add(btnLimpiarBusqueda);
+            flpBusqueda.Dock = DockStyle.Top;
+            flpBusqueda.Location = new Point(14, 12);
+            flpBusqueda.Name = "flpBusqueda";
+            flpBusqueda.Padding = new Padding(10, 8, 10, 8);
+            flpBusqueda.Size = new Size(996, 46);
+            flpBusqueda.TabIndex = 0;
+            // 
+            // lblBuscar
+            // 
+            lblBuscar.AutoSize = true;
+            lblBuscar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            lblBuscar.Location = new Point(13, 15);
+            lblBuscar.Margin = new Padding(3, 7, 6, 4);
+            lblBuscar.Name = "lblBuscar";
+            lblBuscar.Size = new Size(230, 15);
+            lblBuscar.TabIndex = 0;
+            lblBuscar.Text = "Buscar por documento, nombre o correo:";
+            // 
+            // txtBuscar
+            // 
+            txtBuscar.Location = new Point(252, 11);
+            txtBuscar.Margin = new Padding(3, 3, 8, 4);
+            txtBuscar.Name = "txtBuscar";
+            txtBuscar.Size = new Size(256, 23);
+            txtBuscar.TabIndex = 1;
+            txtBuscar.KeyDown += txtBuscar_KeyDown;
             // 
             // btnBuscar
             // 
@@ -78,59 +114,113 @@ namespace Hotel.WindowsForms.Views
             btnBuscar.FlatStyle = FlatStyle.Flat;
             btnBuscar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             btnBuscar.ForeColor = Color.White;
-            btnBuscar.Location = new Point(492, 9);
+            btnBuscar.Location = new Point(519, 9);
+            btnBuscar.Margin = new Padding(3, 1, 6, 3);
             btnBuscar.Name = "btnBuscar";
-            btnBuscar.Size = new Size(96, 28);
+            btnBuscar.Size = new Size(92, 28);
             btnBuscar.TabIndex = 2;
             btnBuscar.Text = "Buscar";
             btnBuscar.UseVisualStyleBackColor = false;
             btnBuscar.Click += btnBuscar_Click;
             // 
-            // txtBuscar
+            // btnLimpiarBusqueda
             // 
-            txtBuscar.Location = new Point(220, 12);
-            txtBuscar.Name = "txtBuscar";
-            txtBuscar.Size = new Size(262, 23);
-            txtBuscar.TabIndex = 1;
+            btnLimpiarBusqueda.BackColor = Color.FromArgb(100, 116, 139);
+            btnLimpiarBusqueda.FlatAppearance.BorderSize = 0;
+            btnLimpiarBusqueda.FlatStyle = FlatStyle.Flat;
+            btnLimpiarBusqueda.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnLimpiarBusqueda.ForeColor = Color.White;
+            btnLimpiarBusqueda.Location = new Point(620, 9);
+            btnLimpiarBusqueda.Margin = new Padding(3, 1, 3, 3);
+            btnLimpiarBusqueda.Name = "btnLimpiarBusqueda";
+            btnLimpiarBusqueda.Size = new Size(94, 28);
+            btnLimpiarBusqueda.TabIndex = 3;
+            btnLimpiarBusqueda.Text = "Ver todos";
+            btnLimpiarBusqueda.UseVisualStyleBackColor = false;
+            btnLimpiarBusqueda.Click += btnLimpiarBusqueda_Click;
             // 
-            // lblBuscar
+            // splitPrincipal
             // 
-            lblBuscar.AutoSize = true;
-            lblBuscar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblBuscar.Location = new Point(14, 15);
-            lblBuscar.Name = "lblBuscar";
-            lblBuscar.Size = new Size(197, 17);
-            lblBuscar.TabIndex = 0;
-            lblBuscar.Text = "Buscar por ID, Nombre o Correo:";
+            splitPrincipal.BackColor = Color.FromArgb(245, 242, 236);
+            splitPrincipal.Dock = DockStyle.Fill;
+            splitPrincipal.Location = new Point(14, 58);
+            splitPrincipal.Name = "splitPrincipal";
+            // 
+            // splitPrincipal.Panel1
+            // 
+            splitPrincipal.Panel1.Controls.Add(splitIzquierdo);
+            splitPrincipal.Panel1.Padding = new Padding(0, 8, 4, 0);
+            // 
+            // splitPrincipal.Panel2
+            // 
+            splitPrincipal.Panel2.Controls.Add(pnlFormulario);
+            splitPrincipal.Panel2.Padding = new Padding(4, 8, 0, 0);
+            splitPrincipal.Size = new Size(996, 566);
+            splitPrincipal.SplitterDistance = 600;
+            splitPrincipal.SplitterWidth = 8;
+            splitPrincipal.TabIndex = 1;
+            // 
+            // splitIzquierdo
+            // 
+            splitIzquierdo.BackColor = Color.FromArgb(245, 242, 236);
+            splitIzquierdo.Dock = DockStyle.Fill;
+            splitIzquierdo.Location = new Point(0, 8);
+            splitIzquierdo.Name = "splitIzquierdo";
+            splitIzquierdo.Orientation = Orientation.Horizontal;
+            // 
+            // splitIzquierdo.Panel1
+            // 
+            splitIzquierdo.Panel1.Controls.Add(pnlListadoClientes);
+            // 
+            // splitIzquierdo.Panel2
+            // 
+            splitIzquierdo.Panel2.Controls.Add(pnlHistorial);
+            splitIzquierdo.Size = new Size(596, 558);
+            splitIzquierdo.SplitterDistance = 312;
+            splitIzquierdo.SplitterWidth = 8;
+            splitIzquierdo.TabIndex = 0;
+            // 
+            // pnlListadoClientes
+            // 
+            pnlListadoClientes.BackColor = Color.White;
+            pnlListadoClientes.BorderStyle = BorderStyle.FixedSingle;
+            pnlListadoClientes.Controls.Add(dgvClientes);
+            pnlListadoClientes.Dock = DockStyle.Fill;
+            pnlListadoClientes.Location = new Point(0, 0);
+            pnlListadoClientes.Name = "pnlListadoClientes";
+            pnlListadoClientes.Padding = new Padding(8);
+            pnlListadoClientes.Size = new Size(596, 312);
+            pnlListadoClientes.TabIndex = 0;
             // 
             // dgvClientes
             // 
             dgvClientes.AllowUserToAddRows = false;
             dgvClientes.AllowUserToDeleteRows = false;
-            dgvClientes.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dgvClientes.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dgvClientes.BackgroundColor = Color.White;
             dgvClientes.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgvClientes.Location = new Point(14, 66);
+            dgvClientes.Dock = DockStyle.Fill;
+            dgvClientes.Location = new Point(8, 8);
             dgvClientes.MultiSelect = false;
             dgvClientes.Name = "dgvClientes";
             dgvClientes.ReadOnly = true;
             dgvClientes.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvClientes.Size = new Size(605, 315);
-            dgvClientes.TabIndex = 1;
+            dgvClientes.Size = new Size(578, 294);
+            dgvClientes.TabIndex = 0;
             dgvClientes.CellClick += dgvClientes_CellClick;
             // 
             // pnlHistorial
             // 
-            pnlHistorial.Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             pnlHistorial.BackColor = Color.White;
             pnlHistorial.BorderStyle = BorderStyle.FixedSingle;
             pnlHistorial.Controls.Add(dgvHistorial);
             pnlHistorial.Controls.Add(lblResumenHist);
-            pnlHistorial.Location = new Point(14, 389);
+            pnlHistorial.Dock = DockStyle.Fill;
+            pnlHistorial.Location = new Point(0, 0);
             pnlHistorial.Name = "pnlHistorial";
-            pnlHistorial.Size = new Size(605, 235);
-            pnlHistorial.TabIndex = 2;
+            pnlHistorial.Padding = new Padding(8);
+            pnlHistorial.Size = new Size(596, 238);
+            pnlHistorial.TabIndex = 0;
             // 
             // dgvHistorial
             // 
@@ -140,29 +230,29 @@ namespace Hotel.WindowsForms.Views
             dgvHistorial.BackgroundColor = Color.White;
             dgvHistorial.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             dgvHistorial.Dock = DockStyle.Fill;
-            dgvHistorial.Location = new Point(0, 28);
+            dgvHistorial.Location = new Point(8, 36);
             dgvHistorial.MultiSelect = false;
             dgvHistorial.Name = "dgvHistorial";
             dgvHistorial.ReadOnly = true;
             dgvHistorial.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvHistorial.Size = new Size(603, 205);
+            dgvHistorial.Size = new Size(578, 192);
             dgvHistorial.TabIndex = 1;
             // 
             // lblResumenHist
             // 
             lblResumenHist.Dock = DockStyle.Top;
             lblResumenHist.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
-            lblResumenHist.Location = new Point(0, 0);
+            lblResumenHist.Location = new Point(8, 8);
             lblResumenHist.Name = "lblResumenHist";
-            lblResumenHist.Padding = new Padding(8, 5, 8, 0);
-            lblResumenHist.Size = new Size(603, 28);
+            lblResumenHist.Padding = new Padding(4, 4, 4, 4);
+            lblResumenHist.Size = new Size(578, 28);
             lblResumenHist.TabIndex = 0;
-            lblResumenHist.Text = "Historial de Estadias del Cliente";
+            lblResumenHist.Text = "Historial de estadías del huésped";
             // 
             // pnlFormulario
             // 
-            pnlFormulario.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             pnlFormulario.AutoScroll = true;
+            pnlFormulario.AutoScrollMinSize = new Size(334, 556);
             pnlFormulario.BackColor = Color.White;
             pnlFormulario.BorderStyle = BorderStyle.FixedSingle;
             pnlFormulario.Controls.Add(btnGuardar);
@@ -191,23 +281,26 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(lblNumDoc);
             pnlFormulario.Controls.Add(lblTipoDoc);
             pnlFormulario.Controls.Add(lblTituloForm);
-            pnlFormulario.Location = new Point(630, 66);
+            pnlFormulario.Dock = DockStyle.Fill;
+            pnlFormulario.Location = new Point(4, 8);
             pnlFormulario.Name = "pnlFormulario";
-            pnlFormulario.Size = new Size(380, 558);
-            pnlFormulario.TabIndex = 3;
+            pnlFormulario.Padding = new Padding(12);
+            pnlFormulario.Size = new Size(384, 558);
+            pnlFormulario.TabIndex = 0;
             // 
             // btnGuardar
             // 
+            btnGuardar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             btnGuardar.BackColor = Color.FromArgb(37, 99, 235);
             btnGuardar.FlatAppearance.BorderSize = 0;
             btnGuardar.FlatStyle = FlatStyle.Flat;
             btnGuardar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnGuardar.ForeColor = Color.White;
-            btnGuardar.Location = new Point(138, 504);
+            btnGuardar.Location = new Point(128, 504);
             btnGuardar.Name = "btnGuardar";
-            btnGuardar.Size = new Size(220, 36);
+            btnGuardar.Size = new Size(228, 36);
             btnGuardar.TabIndex = 25;
-            btnGuardar.Text = "Guardar Cliente";
+            btnGuardar.Text = "Guardar cliente";
             btnGuardar.UseVisualStyleBackColor = false;
             btnGuardar.Click += btnGuardar_Click;
             // 
@@ -220,7 +313,7 @@ namespace Hotel.WindowsForms.Views
             btnNuevo.ForeColor = Color.White;
             btnNuevo.Location = new Point(16, 504);
             btnNuevo.Name = "btnNuevo";
-            btnNuevo.Size = new Size(112, 36);
+            btnNuevo.Size = new Size(104, 36);
             btnNuevo.TabIndex = 24;
             btnNuevo.Text = "Nuevo";
             btnNuevo.UseVisualStyleBackColor = false;
@@ -233,91 +326,102 @@ namespace Hotel.WindowsForms.Views
             chkFrecuente.Name = "chkFrecuente";
             chkFrecuente.Size = new Size(192, 19);
             chkFrecuente.TabIndex = 23;
-            chkFrecuente.Text = "Cliente Frecuente (10% desc.)";
+            chkFrecuente.Text = "Cliente frecuente (10% desc.)";
             chkFrecuente.UseVisualStyleBackColor = true;
             // 
             // txtPreferencias
             // 
+            txtPreferencias.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtPreferencias.Location = new Point(138, 428);
             txtPreferencias.Name = "txtPreferencias";
-            txtPreferencias.Size = new Size(220, 23);
+            txtPreferencias.Size = new Size(218, 23);
             txtPreferencias.TabIndex = 22;
             // 
             // dtpFechaNacimiento
             // 
+            dtpFechaNacimiento.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             dtpFechaNacimiento.Checked = false;
             dtpFechaNacimiento.Format = DateTimePickerFormat.Short;
             dtpFechaNacimiento.Location = new Point(138, 392);
             dtpFechaNacimiento.Name = "dtpFechaNacimiento";
             dtpFechaNacimiento.ShowCheckBox = true;
-            dtpFechaNacimiento.Size = new Size(220, 23);
+            dtpFechaNacimiento.Size = new Size(218, 23);
             dtpFechaNacimiento.TabIndex = 21;
             // 
             // txtDireccion
             // 
+            txtDireccion.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtDireccion.Location = new Point(138, 356);
             txtDireccion.Name = "txtDireccion";
-            txtDireccion.Size = new Size(220, 23);
+            txtDireccion.Size = new Size(218, 23);
             txtDireccion.TabIndex = 19;
             // 
             // txtTelEmergencia
             // 
+            txtTelEmergencia.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtTelEmergencia.Location = new Point(138, 320);
             txtTelEmergencia.Name = "txtTelEmergencia";
-            txtTelEmergencia.Size = new Size(220, 23);
+            txtTelEmergencia.Size = new Size(218, 23);
             txtTelEmergencia.TabIndex = 18;
             // 
             // txtTelefono
             // 
+            txtTelefono.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtTelefono.Location = new Point(138, 284);
             txtTelefono.Name = "txtTelefono";
-            txtTelefono.Size = new Size(220, 23);
+            txtTelefono.Size = new Size(218, 23);
             txtTelefono.TabIndex = 17;
             // 
             // txtEmail
             // 
+            txtEmail.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtEmail.Location = new Point(138, 248);
             txtEmail.Name = "txtEmail";
-            txtEmail.Size = new Size(220, 23);
+            txtEmail.Size = new Size(218, 23);
             txtEmail.TabIndex = 16;
             // 
             // txtNacionalidad
             // 
+            txtNacionalidad.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtNacionalidad.Location = new Point(138, 212);
             txtNacionalidad.Name = "txtNacionalidad";
-            txtNacionalidad.Size = new Size(220, 23);
+            txtNacionalidad.Size = new Size(218, 23);
             txtNacionalidad.TabIndex = 15;
             txtNacionalidad.Text = "Costarricense";
             // 
             // txtApellidos
             // 
+            txtApellidos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtApellidos.Location = new Point(138, 176);
             txtApellidos.Name = "txtApellidos";
-            txtApellidos.Size = new Size(220, 23);
+            txtApellidos.Size = new Size(218, 23);
             txtApellidos.TabIndex = 14;
             // 
             // txtNombres
             // 
+            txtNombres.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtNombres.Location = new Point(138, 140);
             txtNombres.Name = "txtNombres";
-            txtNombres.Size = new Size(220, 23);
+            txtNombres.Size = new Size(218, 23);
             txtNombres.TabIndex = 13;
             // 
             // txtDoc
             // 
+            txtDoc.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             txtDoc.Location = new Point(138, 104);
             txtDoc.Name = "txtDoc";
-            txtDoc.Size = new Size(220, 23);
+            txtDoc.Size = new Size(218, 23);
             txtDoc.TabIndex = 12;
             // 
             // cboTipoDoc
             // 
+            cboTipoDoc.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             cboTipoDoc.DropDownStyle = ComboBoxStyle.DropDownList;
             cboTipoDoc.FormattingEnabled = true;
             cboTipoDoc.Items.AddRange(new object[] { "Cedula", "DNI", "Pasaporte" });
             cboTipoDoc.Location = new Point(138, 68);
             cboTipoDoc.Name = "cboTipoDoc";
-            cboTipoDoc.Size = new Size(220, 23);
+            cboTipoDoc.Size = new Size(218, 23);
             cboTipoDoc.TabIndex = 11;
             // 
             // lblPreferencias
@@ -338,7 +442,7 @@ namespace Hotel.WindowsForms.Views
             lblFechaNacimiento.Name = "lblFechaNacimiento";
             lblFechaNacimiento.Size = new Size(74, 15);
             lblFechaNacimiento.TabIndex = 10;
-            lblFechaNacimiento.Text = "Fecha Nac.:";
+            lblFechaNacimiento.Text = "Fecha nac.:";
             // 
             // lblDireccion
             // 
@@ -348,7 +452,7 @@ namespace Hotel.WindowsForms.Views
             lblDireccion.Name = "lblDireccion";
             lblDireccion.Size = new Size(65, 15);
             lblDireccion.TabIndex = 9;
-            lblDireccion.Text = "Direccion:";
+            lblDireccion.Text = "Dirección:";
             // 
             // lblTelEmergencia
             // 
@@ -358,7 +462,7 @@ namespace Hotel.WindowsForms.Views
             lblTelEmergencia.Name = "lblTelEmergencia";
             lblTelEmergencia.Size = new Size(105, 15);
             lblTelEmergencia.TabIndex = 8;
-            lblTelEmergencia.Text = "Tel. Emergencia:";
+            lblTelEmergencia.Text = "Tel. emergencia:";
             // 
             // lblTelefono
             // 
@@ -368,7 +472,7 @@ namespace Hotel.WindowsForms.Views
             lblTelefono.Name = "lblTelefono";
             lblTelefono.Size = new Size(61, 15);
             lblTelefono.TabIndex = 7;
-            lblTelefono.Text = "Telefono:";
+            lblTelefono.Text = "Teléfono:";
             // 
             // lblEmail
             // 
@@ -418,7 +522,7 @@ namespace Hotel.WindowsForms.Views
             lblNumDoc.Name = "lblNumDoc";
             lblNumDoc.Size = new Size(99, 15);
             lblNumDoc.TabIndex = 2;
-            lblNumDoc.Text = "No. Documento:";
+            lblNumDoc.Text = "No. documento:";
             // 
             // lblTipoDoc
             // 
@@ -428,48 +532,61 @@ namespace Hotel.WindowsForms.Views
             lblTipoDoc.Name = "lblTipoDoc";
             lblTipoDoc.Size = new Size(66, 15);
             lblTipoDoc.TabIndex = 1;
-            lblTipoDoc.Text = "Tipo Doc.:";
+            lblTipoDoc.Text = "Tipo doc.:";
             // 
             // lblTituloForm
             // 
             lblTituloForm.AutoSize = true;
-            lblTituloForm.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+            lblTituloForm.Font = new Font("Georgia", 12F);
             lblTituloForm.ForeColor = Color.FromArgb(30, 41, 59);
             lblTituloForm.Location = new Point(16, 18);
             lblTituloForm.Name = "lblTituloForm";
             lblTituloForm.Size = new Size(138, 20);
             lblTituloForm.TabIndex = 0;
-            lblTituloForm.Text = "Datos del Cliente";
+            lblTituloForm.Text = "Datos del cliente";
             // 
             // FrmClientes
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(243, 246, 250);
+            BackColor = Color.FromArgb(245, 242, 236);
             ClientSize = new Size(1024, 638);
-            Controls.Add(pnlFormulario);
-            Controls.Add(pnlHistorial);
-            Controls.Add(dgvClientes);
-            Controls.Add(pnlBusqueda);
+            Controls.Add(splitPrincipal);
+            Controls.Add(flpBusqueda);
             Name = "FrmClientes";
-            Text = "Gestion de Clientes y Huespedes";
+            Padding = new Padding(14, 12, 14, 14);
+            Text = "Gestión de clientes y huéspedes";
             Load += FrmClientes_Load;
-            pnlBusqueda.ResumeLayout(false);
-            pnlBusqueda.PerformLayout();
+            flpBusqueda.ResumeLayout(false);
+            flpBusqueda.PerformLayout();
+            splitPrincipal.Panel1.ResumeLayout(false);
+            splitPrincipal.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).EndInit();
+            splitPrincipal.ResumeLayout(false);
+            splitIzquierdo.Panel1.ResumeLayout(false);
+            splitIzquierdo.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitIzquierdo).EndInit();
+            splitIzquierdo.ResumeLayout(false);
+            pnlListadoClientes.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvClientes).EndInit();
             pnlHistorial.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)dgvHistorial).EndInit();
             pnlFormulario.ResumeLayout(false);
             pnlFormulario.PerformLayout();
             ResumeLayout(false);
+            PerformLayout();
         }
 
         #endregion
 
-        private Panel pnlBusqueda;
+        private FlowLayoutPanel flpBusqueda;
+        private Button btnLimpiarBusqueda;
         private Button btnBuscar;
         private TextBox txtBuscar;
         private Label lblBuscar;
+        private SplitContainer splitPrincipal;
+        private SplitContainer splitIzquierdo;
+        private Panel pnlListadoClientes;
         private DataGridView dgvClientes;
         private Panel pnlHistorial;
         private DataGridView dgvHistorial;

@@ -17,15 +17,37 @@ namespace Hotel.WindowsForms.Views
 
         private void InitializeComponent()
         {
-            lblTitulo = new Label();
-            pnlLeyenda = new Panel();
+            pnlEncabezado = new Panel();
             btnActualizar = new Button();
+            lblTitulo = new Label();
             flpLeyenda = new FlowLayoutPanel();
             lblLegDisponible = new Label();
             lblLegOcupada = new Label();
             lblLegLimpieza = new Label();
             lblLegReservada = new Label();
             lblLegMantenimiento = new Label();
+            lblLegBloqueada = new Label();
+            flpFiltros = new FlowLayoutPanel();
+            lblFiltroTipo = new Label();
+            cboFiltroTipo = new ComboBox();
+            lblFiltroEstado = new Label();
+            cboFiltroEstado = new ComboBox();
+            lblFiltroCapacidad = new Label();
+            numFiltroCapacidad = new NumericUpDown();
+            lblTarifaMin = new Label();
+            numTarifaMin = new NumericUpDown();
+            lblTarifaMax = new Label();
+            numTarifaMax = new NumericUpDown();
+            chkSoloActivas = new CheckBox();
+            lblOrdenarPor = new Label();
+            cboOrdenarPor = new ComboBox();
+            chkFiltrarFechas = new CheckBox();
+            dtpDispInicio = new DateTimePicker();
+            lblDispA = new Label();
+            dtpDispFin = new DateTimePicker();
+            btnAplicarFiltros = new Button();
+            btnLimpiarFiltros = new Button();
+            splitPrincipal = new SplitContainer();
             tabHabitaciones = new TabControl();
             tabMapa = new TabPage();
             flpMapa = new FlowLayoutPanel();
@@ -52,8 +74,16 @@ namespace Hotel.WindowsForms.Views
             lblPiso = new Label();
             lblNumero = new Label();
             lblSeleccion = new Label();
-            pnlLeyenda.SuspendLayout();
+            pnlEncabezado.SuspendLayout();
             flpLeyenda.SuspendLayout();
+            flpFiltros.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)numFiltroCapacidad).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)numTarifaMin).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)numTarifaMax).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).BeginInit();
+            splitPrincipal.Panel1.SuspendLayout();
+            splitPrincipal.Panel2.SuspendLayout();
+            splitPrincipal.SuspendLayout();
             tabHabitaciones.SuspendLayout();
             tabMapa.SuspendLayout();
             tabListado.SuspendLayout();
@@ -62,28 +92,16 @@ namespace Hotel.WindowsForms.Views
             ((System.ComponentModel.ISupportInitialize)numPiso).BeginInit();
             SuspendLayout();
             // 
-            // lblTitulo
+            // pnlEncabezado
             // 
-            lblTitulo.AutoSize = true;
-            lblTitulo.Font = new Font("Georgia", 15F, FontStyle.Bold);
-            lblTitulo.ForeColor = Color.FromArgb(15, 30, 54);
-            lblTitulo.Location = new Point(16, 12);
-            lblTitulo.Name = "lblTitulo";
-            lblTitulo.Size = new Size(348, 24);
-            lblTitulo.TabIndex = 0;
-            lblTitulo.Text = "Mapa y Administracion de Habitaciones";
-            // 
-            // pnlLeyenda
-            // 
-            pnlLeyenda.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            pnlLeyenda.BackColor = Color.White;
-            pnlLeyenda.BorderStyle = BorderStyle.FixedSingle;
-            pnlLeyenda.Controls.Add(btnActualizar);
-            pnlLeyenda.Controls.Add(flpLeyenda);
-            pnlLeyenda.Location = new Point(16, 44);
-            pnlLeyenda.Name = "pnlLeyenda";
-            pnlLeyenda.Size = new Size(1042, 46);
-            pnlLeyenda.TabIndex = 1;
+            pnlEncabezado.BackColor = Color.Transparent;
+            pnlEncabezado.Controls.Add(btnActualizar);
+            pnlEncabezado.Controls.Add(lblTitulo);
+            pnlEncabezado.Dock = DockStyle.Top;
+            pnlEncabezado.Location = new Point(14, 10);
+            pnlEncabezado.Name = "pnlEncabezado";
+            pnlEncabezado.Size = new Size(1046, 40);
+            pnlEncabezado.TabIndex = 0;
             // 
             // btnActualizar
             // 
@@ -93,38 +111,53 @@ namespace Hotel.WindowsForms.Views
             btnActualizar.FlatStyle = FlatStyle.Flat;
             btnActualizar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             btnActualizar.ForeColor = Color.White;
-            btnActualizar.Location = new Point(920, 7);
+            btnActualizar.Location = new Point(934, 4);
             btnActualizar.Name = "btnActualizar";
-            btnActualizar.Size = new Size(110, 30);
+            btnActualizar.Size = new Size(112, 30);
             btnActualizar.TabIndex = 1;
             btnActualizar.Text = "Actualizar";
             btnActualizar.UseVisualStyleBackColor = false;
             btnActualizar.Click += btnActualizar_Click;
             // 
+            // lblTitulo
+            // 
+            lblTitulo.AutoSize = true;
+            lblTitulo.Font = new Font("Georgia", 15.5F);
+            lblTitulo.ForeColor = Color.FromArgb(15, 30, 54);
+            lblTitulo.Location = new Point(0, 6);
+            lblTitulo.Name = "lblTitulo";
+            lblTitulo.Size = new Size(146, 26);
+            lblTitulo.TabIndex = 0;
+            lblTitulo.Text = "Habitaciones";
+            // 
             // flpLeyenda
             // 
-            flpLeyenda.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            flpLeyenda.AutoSize = true;
+            flpLeyenda.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             flpLeyenda.Controls.Add(lblLegDisponible);
             flpLeyenda.Controls.Add(lblLegOcupada);
             flpLeyenda.Controls.Add(lblLegLimpieza);
             flpLeyenda.Controls.Add(lblLegReservada);
             flpLeyenda.Controls.Add(lblLegMantenimiento);
-            flpLeyenda.Location = new Point(6, 6);
+            flpLeyenda.Controls.Add(lblLegBloqueada);
+            flpLeyenda.Dock = DockStyle.Top;
+            flpLeyenda.Location = new Point(14, 50);
             flpLeyenda.Name = "flpLeyenda";
-            flpLeyenda.Size = new Size(904, 34);
-            flpLeyenda.TabIndex = 0;
+            flpLeyenda.Padding = new Padding(8, 6, 8, 6);
+            flpLeyenda.Size = new Size(1046, 39);
+            flpLeyenda.TabIndex = 1;
             // 
             // lblLegDisponible
             // 
             lblLegDisponible.AutoSize = true;
             lblLegDisponible.BackColor = Color.FromArgb(21, 128, 61);
-            lblLegDisponible.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLegDisponible.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
             lblLegDisponible.ForeColor = Color.White;
-            lblLegDisponible.Location = new Point(3, 3);
+            lblLegDisponible.Location = new Point(11, 9);
             lblLegDisponible.Margin = new Padding(3, 3, 6, 3);
             lblLegDisponible.Name = "lblLegDisponible";
             lblLegDisponible.Padding = new Padding(10, 4, 10, 4);
-            lblLegDisponible.Size = new Size(85, 23);
+            lblLegDisponible.Size = new Size(85, 21);
             lblLegDisponible.TabIndex = 0;
             lblLegDisponible.Text = "Disponible";
             // 
@@ -132,13 +165,13 @@ namespace Hotel.WindowsForms.Views
             // 
             lblLegOcupada.AutoSize = true;
             lblLegOcupada.BackColor = Color.FromArgb(185, 28, 28);
-            lblLegOcupada.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLegOcupada.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
             lblLegOcupada.ForeColor = Color.White;
-            lblLegOcupada.Location = new Point(97, 3);
+            lblLegOcupada.Location = new Point(105, 9);
             lblLegOcupada.Margin = new Padding(3, 3, 6, 3);
             lblLegOcupada.Name = "lblLegOcupada";
             lblLegOcupada.Padding = new Padding(10, 4, 10, 4);
-            lblLegOcupada.Size = new Size(74, 23);
+            lblLegOcupada.Size = new Size(74, 21);
             lblLegOcupada.TabIndex = 1;
             lblLegOcupada.Text = "Ocupada";
             // 
@@ -146,27 +179,27 @@ namespace Hotel.WindowsForms.Views
             // 
             lblLegLimpieza.AutoSize = true;
             lblLegLimpieza.BackColor = Color.FromArgb(217, 119, 6);
-            lblLegLimpieza.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLegLimpieza.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
             lblLegLimpieza.ForeColor = Color.White;
-            lblLegLimpieza.Location = new Point(180, 3);
+            lblLegLimpieza.Location = new Point(188, 9);
             lblLegLimpieza.Margin = new Padding(3, 3, 6, 3);
             lblLegLimpieza.Name = "lblLegLimpieza";
             lblLegLimpieza.Padding = new Padding(10, 4, 10, 4);
-            lblLegLimpieza.Size = new Size(87, 23);
+            lblLegLimpieza.Size = new Size(87, 21);
             lblLegLimpieza.TabIndex = 2;
-            lblLegLimpieza.Text = "EnLimpieza";
+            lblLegLimpieza.Text = "En limpieza";
             // 
             // lblLegReservada
             // 
             lblLegReservada.AutoSize = true;
             lblLegReservada.BackColor = Color.FromArgb(29, 78, 216);
-            lblLegReservada.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLegReservada.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
             lblLegReservada.ForeColor = Color.White;
-            lblLegReservada.Location = new Point(276, 3);
+            lblLegReservada.Location = new Point(284, 9);
             lblLegReservada.Margin = new Padding(3, 3, 6, 3);
             lblLegReservada.Name = "lblLegReservada";
             lblLegReservada.Padding = new Padding(10, 4, 10, 4);
-            lblLegReservada.Size = new Size(82, 23);
+            lblLegReservada.Size = new Size(82, 21);
             lblLegReservada.TabIndex = 3;
             lblLegReservada.Text = "Reservada";
             // 
@@ -174,26 +207,305 @@ namespace Hotel.WindowsForms.Views
             // 
             lblLegMantenimiento.AutoSize = true;
             lblLegMantenimiento.BackColor = Color.FromArgb(75, 85, 99);
-            lblLegMantenimiento.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblLegMantenimiento.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
             lblLegMantenimiento.ForeColor = Color.White;
-            lblLegMantenimiento.Location = new Point(367, 3);
+            lblLegMantenimiento.Location = new Point(375, 9);
             lblLegMantenimiento.Margin = new Padding(3, 3, 6, 3);
             lblLegMantenimiento.Name = "lblLegMantenimiento";
             lblLegMantenimiento.Padding = new Padding(10, 4, 10, 4);
-            lblLegMantenimiento.Size = new Size(176, 23);
+            lblLegMantenimiento.Size = new Size(109, 21);
             lblLegMantenimiento.TabIndex = 4;
-            lblLegMantenimiento.Text = "Mantenimiento / Bloqueada";
+            lblLegMantenimiento.Text = "Mantenimiento";
+            // 
+            // lblLegBloqueada
+            // 
+            lblLegBloqueada.AutoSize = true;
+            lblLegBloqueada.BackColor = Color.FromArgb(104, 52, 92);
+            lblLegBloqueada.Font = new Font("Segoe UI", 8.25F, FontStyle.Bold);
+            lblLegBloqueada.ForeColor = Color.White;
+            lblLegBloqueada.Location = new Point(493, 9);
+            lblLegBloqueada.Margin = new Padding(3, 3, 6, 3);
+            lblLegBloqueada.Name = "lblLegBloqueada";
+            lblLegBloqueada.Padding = new Padding(10, 4, 10, 4);
+            lblLegBloqueada.Size = new Size(84, 21);
+            lblLegBloqueada.TabIndex = 5;
+            lblLegBloqueada.Text = "Bloqueada";
+            // 
+            // flpFiltros
+            // 
+            flpFiltros.AutoSize = true;
+            flpFiltros.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            flpFiltros.Controls.Add(lblFiltroTipo);
+            flpFiltros.Controls.Add(cboFiltroTipo);
+            flpFiltros.Controls.Add(lblFiltroEstado);
+            flpFiltros.Controls.Add(cboFiltroEstado);
+            flpFiltros.Controls.Add(lblFiltroCapacidad);
+            flpFiltros.Controls.Add(numFiltroCapacidad);
+            flpFiltros.Controls.Add(lblTarifaMin);
+            flpFiltros.Controls.Add(numTarifaMin);
+            flpFiltros.Controls.Add(lblTarifaMax);
+            flpFiltros.Controls.Add(numTarifaMax);
+            flpFiltros.Controls.Add(chkSoloActivas);
+            flpFiltros.Controls.Add(lblOrdenarPor);
+            flpFiltros.Controls.Add(cboOrdenarPor);
+            flpFiltros.Controls.Add(chkFiltrarFechas);
+            flpFiltros.Controls.Add(dtpDispInicio);
+            flpFiltros.Controls.Add(lblDispA);
+            flpFiltros.Controls.Add(dtpDispFin);
+            flpFiltros.Controls.Add(btnAplicarFiltros);
+            flpFiltros.Controls.Add(btnLimpiarFiltros);
+            flpFiltros.Dock = DockStyle.Top;
+            flpFiltros.Location = new Point(14, 89);
+            flpFiltros.Name = "flpFiltros";
+            flpFiltros.Padding = new Padding(10, 8, 10, 8);
+            flpFiltros.Size = new Size(1046, 78);
+            flpFiltros.TabIndex = 2;
+            // 
+            // lblFiltroTipo
+            // 
+            lblFiltroTipo.AutoSize = true;
+            lblFiltroTipo.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblFiltroTipo.Location = new Point(13, 15);
+            lblFiltroTipo.Margin = new Padding(3, 7, 3, 4);
+            lblFiltroTipo.Name = "lblFiltroTipo";
+            lblFiltroTipo.Size = new Size(34, 15);
+            lblFiltroTipo.TabIndex = 0;
+            lblFiltroTipo.Text = "Tipo:";
+            // 
+            // cboFiltroTipo
+            // 
+            cboFiltroTipo.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboFiltroTipo.FormattingEnabled = true;
+            cboFiltroTipo.Location = new Point(53, 11);
+            cboFiltroTipo.Margin = new Padding(3, 3, 10, 4);
+            cboFiltroTipo.Name = "cboFiltroTipo";
+            cboFiltroTipo.Size = new Size(146, 23);
+            cboFiltroTipo.TabIndex = 1;
+            // 
+            // lblFiltroEstado
+            // 
+            lblFiltroEstado.AutoSize = true;
+            lblFiltroEstado.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblFiltroEstado.Location = new Point(212, 15);
+            lblFiltroEstado.Margin = new Padding(3, 7, 3, 4);
+            lblFiltroEstado.Name = "lblFiltroEstado";
+            lblFiltroEstado.Size = new Size(46, 15);
+            lblFiltroEstado.TabIndex = 2;
+            lblFiltroEstado.Text = "Estado:";
+            // 
+            // cboFiltroEstado
+            // 
+            cboFiltroEstado.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboFiltroEstado.FormattingEnabled = true;
+            cboFiltroEstado.Items.AddRange(new object[] { "Todos", "Disponible", "Ocupada", "Reservada", "EnLimpieza", "EnMantenimiento", "Bloqueada" });
+            cboFiltroEstado.Location = new Point(264, 11);
+            cboFiltroEstado.Margin = new Padding(3, 3, 10, 4);
+            cboFiltroEstado.Name = "cboFiltroEstado";
+            cboFiltroEstado.Size = new Size(130, 23);
+            cboFiltroEstado.TabIndex = 3;
+            // 
+            // lblFiltroCapacidad
+            // 
+            lblFiltroCapacidad.AutoSize = true;
+            lblFiltroCapacidad.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblFiltroCapacidad.Location = new Point(407, 15);
+            lblFiltroCapacidad.Margin = new Padding(3, 7, 3, 4);
+            lblFiltroCapacidad.Name = "lblFiltroCapacidad";
+            lblFiltroCapacidad.Size = new Size(60, 15);
+            lblFiltroCapacidad.TabIndex = 4;
+            lblFiltroCapacidad.Text = "Cap. mín.:";
+            // 
+            // numFiltroCapacidad
+            // 
+            numFiltroCapacidad.Location = new Point(473, 11);
+            numFiltroCapacidad.Margin = new Padding(3, 3, 10, 4);
+            numFiltroCapacidad.Maximum = new decimal(new int[] { 12, 0, 0, 0 });
+            numFiltroCapacidad.Name = "numFiltroCapacidad";
+            numFiltroCapacidad.Size = new Size(56, 23);
+            numFiltroCapacidad.TabIndex = 5;
+            // 
+            // lblTarifaMin
+            // 
+            lblTarifaMin.AutoSize = true;
+            lblTarifaMin.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblTarifaMin.Location = new Point(542, 15);
+            lblTarifaMin.Margin = new Padding(3, 7, 3, 4);
+            lblTarifaMin.Name = "lblTarifaMin";
+            lblTarifaMin.Size = new Size(68, 15);
+            lblTarifaMin.TabIndex = 6;
+            lblTarifaMin.Text = "Tarifa mín.:";
+            // 
+            // numTarifaMin
+            // 
+            numTarifaMin.DecimalPlaces = 2;
+            numTarifaMin.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            numTarifaMin.Location = new Point(616, 11);
+            numTarifaMin.Margin = new Padding(3, 3, 10, 4);
+            numTarifaMin.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            numTarifaMin.Name = "numTarifaMin";
+            numTarifaMin.Size = new Size(82, 23);
+            numTarifaMin.TabIndex = 7;
+            // 
+            // lblTarifaMax
+            // 
+            lblTarifaMax.AutoSize = true;
+            lblTarifaMax.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblTarifaMax.Location = new Point(711, 15);
+            lblTarifaMax.Margin = new Padding(3, 7, 3, 4);
+            lblTarifaMax.Name = "lblTarifaMax";
+            lblTarifaMax.Size = new Size(71, 15);
+            lblTarifaMax.TabIndex = 8;
+            lblTarifaMax.Text = "Tarifa máx.:";
+            // 
+            // numTarifaMax
+            // 
+            numTarifaMax.DecimalPlaces = 2;
+            numTarifaMax.Increment = new decimal(new int[] { 10, 0, 0, 0 });
+            numTarifaMax.Location = new Point(788, 11);
+            numTarifaMax.Margin = new Padding(3, 3, 10, 4);
+            numTarifaMax.Maximum = new decimal(new int[] { 10000, 0, 0, 0 });
+            numTarifaMax.Name = "numTarifaMax";
+            numTarifaMax.Size = new Size(82, 23);
+            numTarifaMax.TabIndex = 9;
+            // 
+            // chkSoloActivas
+            // 
+            chkSoloActivas.AutoSize = true;
+            chkSoloActivas.Location = new Point(883, 13);
+            chkSoloActivas.Margin = new Padding(3, 5, 10, 4);
+            chkSoloActivas.Name = "chkSoloActivas";
+            chkSoloActivas.Size = new Size(88, 19);
+            chkSoloActivas.TabIndex = 10;
+            chkSoloActivas.Text = "Solo activas";
+            chkSoloActivas.UseVisualStyleBackColor = true;
+            // 
+            // lblOrdenarPor
+            // 
+            lblOrdenarPor.AutoSize = true;
+            lblOrdenarPor.Font = new Font("Segoe UI", 8.5F, FontStyle.Bold);
+            lblOrdenarPor.Location = new Point(13, 45);
+            lblOrdenarPor.Margin = new Padding(3, 7, 3, 4);
+            lblOrdenarPor.Name = "lblOrdenarPor";
+            lblOrdenarPor.Size = new Size(55, 15);
+            lblOrdenarPor.TabIndex = 11;
+            lblOrdenarPor.Text = "Ordenar:";
+            // 
+            // cboOrdenarPor
+            // 
+            cboOrdenarPor.DropDownStyle = ComboBoxStyle.DropDownList;
+            cboOrdenarPor.FormattingEnabled = true;
+            cboOrdenarPor.Location = new Point(74, 41);
+            cboOrdenarPor.Margin = new Padding(3, 3, 10, 4);
+            cboOrdenarPor.Name = "cboOrdenarPor";
+            cboOrdenarPor.Size = new Size(118, 23);
+            cboOrdenarPor.TabIndex = 12;
+            // 
+            // chkFiltrarFechas
+            // 
+            chkFiltrarFechas.AutoSize = true;
+            chkFiltrarFechas.Location = new Point(205, 43);
+            chkFiltrarFechas.Margin = new Padding(3, 5, 6, 4);
+            chkFiltrarFechas.Name = "chkFiltrarFechas";
+            chkFiltrarFechas.Size = new Size(134, 19);
+            chkFiltrarFechas.TabIndex = 13;
+            chkFiltrarFechas.Text = "Disponibles en fechas";
+            chkFiltrarFechas.UseVisualStyleBackColor = true;
+            chkFiltrarFechas.CheckedChanged += chkFiltrarFechas_CheckedChanged;
+            // 
+            // dtpDispInicio
+            // 
+            dtpDispInicio.Enabled = false;
+            dtpDispInicio.Format = DateTimePickerFormat.Short;
+            dtpDispInicio.Location = new Point(348, 41);
+            dtpDispInicio.Margin = new Padding(3, 3, 4, 4);
+            dtpDispInicio.Name = "dtpDispInicio";
+            dtpDispInicio.Size = new Size(104, 23);
+            dtpDispInicio.TabIndex = 14;
+            // 
+            // lblDispA
+            // 
+            lblDispA.AutoSize = true;
+            lblDispA.Font = new Font("Segoe UI", 8.5F);
+            lblDispA.Location = new Point(458, 45);
+            lblDispA.Margin = new Padding(2, 7, 2, 4);
+            lblDispA.Name = "lblDispA";
+            lblDispA.Size = new Size(14, 15);
+            lblDispA.TabIndex = 15;
+            lblDispA.Text = "a";
+            // 
+            // dtpDispFin
+            // 
+            dtpDispFin.Enabled = false;
+            dtpDispFin.Format = DateTimePickerFormat.Short;
+            dtpDispFin.Location = new Point(478, 41);
+            dtpDispFin.Margin = new Padding(3, 3, 10, 4);
+            dtpDispFin.Name = "dtpDispFin";
+            dtpDispFin.Size = new Size(104, 23);
+            dtpDispFin.TabIndex = 16;
+            // 
+            // btnAplicarFiltros
+            // 
+            btnAplicarFiltros.BackColor = Color.FromArgb(15, 30, 54);
+            btnAplicarFiltros.FlatAppearance.BorderSize = 0;
+            btnAplicarFiltros.FlatStyle = FlatStyle.Flat;
+            btnAplicarFiltros.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            btnAplicarFiltros.ForeColor = Color.White;
+            btnAplicarFiltros.Location = new Point(595, 39);
+            btnAplicarFiltros.Margin = new Padding(3, 1, 6, 3);
+            btnAplicarFiltros.Name = "btnAplicarFiltros";
+            btnAplicarFiltros.Size = new Size(88, 28);
+            btnAplicarFiltros.TabIndex = 17;
+            btnAplicarFiltros.Text = "Aplicar";
+            btnAplicarFiltros.UseVisualStyleBackColor = false;
+            btnAplicarFiltros.Click += btnAplicarFiltros_Click;
+            // 
+            // btnLimpiarFiltros
+            // 
+            btnLimpiarFiltros.BackColor = Color.FromArgb(100, 116, 139);
+            btnLimpiarFiltros.FlatAppearance.BorderSize = 0;
+            btnLimpiarFiltros.FlatStyle = FlatStyle.Flat;
+            btnLimpiarFiltros.Font = new Font("Segoe UI", 8.75F, FontStyle.Bold);
+            btnLimpiarFiltros.ForeColor = Color.White;
+            btnLimpiarFiltros.Location = new Point(692, 39);
+            btnLimpiarFiltros.Margin = new Padding(3, 1, 3, 3);
+            btnLimpiarFiltros.Name = "btnLimpiarFiltros";
+            btnLimpiarFiltros.Size = new Size(116, 28);
+            btnLimpiarFiltros.TabIndex = 18;
+            btnLimpiarFiltros.Text = "Limpiar filtros";
+            btnLimpiarFiltros.UseVisualStyleBackColor = false;
+            btnLimpiarFiltros.Click += btnLimpiarFiltros_Click;
+            // 
+            // splitPrincipal
+            // 
+            splitPrincipal.BackColor = Color.FromArgb(245, 242, 236);
+            splitPrincipal.Dock = DockStyle.Fill;
+            splitPrincipal.Location = new Point(14, 167);
+            splitPrincipal.Name = "splitPrincipal";
+            // 
+            // splitPrincipal.Panel1
+            // 
+            splitPrincipal.Panel1.Controls.Add(tabHabitaciones);
+            splitPrincipal.Panel1.Padding = new Padding(0, 8, 4, 0);
+            // 
+            // splitPrincipal.Panel2
+            // 
+            splitPrincipal.Panel2.Controls.Add(pnlFormulario);
+            splitPrincipal.Panel2.Padding = new Padding(4, 8, 0, 0);
+            splitPrincipal.Size = new Size(1046, 509);
+            splitPrincipal.SplitterDistance = 652;
+            splitPrincipal.SplitterWidth = 8;
+            splitPrincipal.TabIndex = 3;
             // 
             // tabHabitaciones
             // 
-            tabHabitaciones.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             tabHabitaciones.Controls.Add(tabMapa);
             tabHabitaciones.Controls.Add(tabListado);
-            tabHabitaciones.Location = new Point(16, 98);
+            tabHabitaciones.Dock = DockStyle.Fill;
+            tabHabitaciones.Location = new Point(0, 8);
             tabHabitaciones.Name = "tabHabitaciones";
             tabHabitaciones.SelectedIndex = 0;
-            tabHabitaciones.Size = new Size(646, 578);
-            tabHabitaciones.TabIndex = 2;
+            tabHabitaciones.Size = new Size(648, 501);
+            tabHabitaciones.TabIndex = 0;
             // 
             // tabMapa
             // 
@@ -202,9 +514,9 @@ namespace Hotel.WindowsForms.Views
             tabMapa.Location = new Point(4, 24);
             tabMapa.Name = "tabMapa";
             tabMapa.Padding = new Padding(4);
-            tabMapa.Size = new Size(638, 550);
+            tabMapa.Size = new Size(640, 473);
             tabMapa.TabIndex = 0;
-            tabMapa.Text = "Mapa Visual por Colores";
+            tabMapa.Text = "Mapa visual";
             // 
             // flpMapa
             // 
@@ -213,7 +525,7 @@ namespace Hotel.WindowsForms.Views
             flpMapa.Location = new Point(4, 4);
             flpMapa.Name = "flpMapa";
             flpMapa.Padding = new Padding(8);
-            flpMapa.Size = new Size(630, 542);
+            flpMapa.Size = new Size(632, 465);
             flpMapa.TabIndex = 0;
             // 
             // tabListado
@@ -222,9 +534,9 @@ namespace Hotel.WindowsForms.Views
             tabListado.Location = new Point(4, 24);
             tabListado.Name = "tabListado";
             tabListado.Padding = new Padding(4);
-            tabListado.Size = new Size(638, 550);
+            tabListado.Size = new Size(640, 473);
             tabListado.TabIndex = 1;
-            tabListado.Text = "Listado Detallado";
+            tabListado.Text = "Listado detallado";
             tabListado.UseVisualStyleBackColor = true;
             // 
             // dgvHabitaciones
@@ -240,14 +552,14 @@ namespace Hotel.WindowsForms.Views
             dgvHabitaciones.Name = "dgvHabitaciones";
             dgvHabitaciones.ReadOnly = true;
             dgvHabitaciones.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            dgvHabitaciones.Size = new Size(630, 542);
+            dgvHabitaciones.Size = new Size(632, 465);
             dgvHabitaciones.TabIndex = 0;
             dgvHabitaciones.CellClick += dgvHabitaciones_CellClick;
             // 
             // pnlFormulario
             // 
-            pnlFormulario.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Right;
             pnlFormulario.AutoScroll = true;
+            pnlFormulario.AutoScrollMinSize = new Size(336, 488);
             pnlFormulario.BackColor = Color.White;
             pnlFormulario.BorderStyle = BorderStyle.FixedSingle;
             pnlFormulario.Controls.Add(btnDesactivar);
@@ -270,11 +582,12 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Controls.Add(lblPiso);
             pnlFormulario.Controls.Add(lblNumero);
             pnlFormulario.Controls.Add(lblSeleccion);
-            pnlFormulario.Location = new Point(674, 98);
+            pnlFormulario.Dock = DockStyle.Fill;
+            pnlFormulario.Location = new Point(4, 8);
             pnlFormulario.Name = "pnlFormulario";
             pnlFormulario.Padding = new Padding(12);
-            pnlFormulario.Size = new Size(384, 578);
-            pnlFormulario.TabIndex = 3;
+            pnlFormulario.Size = new Size(382, 501);
+            pnlFormulario.TabIndex = 0;
             // 
             // btnDesactivar
             // 
@@ -283,9 +596,9 @@ namespace Hotel.WindowsForms.Views
             btnDesactivar.FlatStyle = FlatStyle.Flat;
             btnDesactivar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnDesactivar.ForeColor = Color.White;
-            btnDesactivar.Location = new Point(196, 434);
+            btnDesactivar.Location = new Point(178, 434);
             btnDesactivar.Name = "btnDesactivar";
-            btnDesactivar.Size = new Size(166, 36);
+            btnDesactivar.Size = new Size(156, 36);
             btnDesactivar.TabIndex = 19;
             btnDesactivar.Text = "Desactivar";
             btnDesactivar.UseVisualStyleBackColor = false;
@@ -298,11 +611,11 @@ namespace Hotel.WindowsForms.Views
             btnEstadoRapido.FlatStyle = FlatStyle.Flat;
             btnEstadoRapido.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnEstadoRapido.ForeColor = Color.White;
-            btnEstadoRapido.Location = new Point(18, 434);
+            btnEstadoRapido.Location = new Point(16, 434);
             btnEstadoRapido.Name = "btnEstadoRapido";
-            btnEstadoRapido.Size = new Size(168, 36);
+            btnEstadoRapido.Size = new Size(154, 36);
             btnEstadoRapido.TabIndex = 18;
-            btnEstadoRapido.Text = "Cambiar Estado";
+            btnEstadoRapido.Text = "Cambiar estado";
             btnEstadoRapido.UseVisualStyleBackColor = false;
             btnEstadoRapido.Click += btnEstadoRapido_Click;
             // 
@@ -313,9 +626,9 @@ namespace Hotel.WindowsForms.Views
             btnGuardar.FlatStyle = FlatStyle.Flat;
             btnGuardar.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnGuardar.ForeColor = Color.White;
-            btnGuardar.Location = new Point(196, 386);
+            btnGuardar.Location = new Point(178, 386);
             btnGuardar.Name = "btnGuardar";
-            btnGuardar.Size = new Size(166, 36);
+            btnGuardar.Size = new Size(156, 36);
             btnGuardar.TabIndex = 17;
             btnGuardar.Text = "Guardar";
             btnGuardar.UseVisualStyleBackColor = false;
@@ -328,9 +641,9 @@ namespace Hotel.WindowsForms.Views
             btnNuevo.FlatStyle = FlatStyle.Flat;
             btnNuevo.Font = new Font("Segoe UI", 9.5F, FontStyle.Bold);
             btnNuevo.ForeColor = Color.White;
-            btnNuevo.Location = new Point(18, 386);
+            btnNuevo.Location = new Point(16, 386);
             btnNuevo.Name = "btnNuevo";
-            btnNuevo.Size = new Size(168, 36);
+            btnNuevo.Size = new Size(154, 36);
             btnNuevo.TabIndex = 16;
             btnNuevo.Text = "Nueva / Limpiar";
             btnNuevo.UseVisualStyleBackColor = false;
@@ -338,7 +651,8 @@ namespace Hotel.WindowsForms.Views
             // 
             // txtAmenidades
             // 
-            txtAmenidades.Location = new Point(120, 304);
+            txtAmenidades.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtAmenidades.Location = new Point(112, 304);
             txtAmenidades.Multiline = true;
             txtAmenidades.Name = "txtAmenidades";
             txtAmenidades.Size = new Size(242, 62);
@@ -349,17 +663,17 @@ namespace Hotel.WindowsForms.Views
             chkActiva.AutoSize = true;
             chkActiva.Checked = true;
             chkActiva.CheckState = CheckState.Checked;
-            chkActiva.Location = new Point(226, 266);
+            chkActiva.Location = new Point(204, 266);
             chkActiva.Name = "chkActiva";
-            chkActiva.Size = new Size(121, 19);
+            chkActiva.Size = new Size(124, 19);
             chkActiva.TabIndex = 14;
-            chkActiva.Text = "Habitacion Activa";
+            chkActiva.Text = "Habitación activa";
             chkActiva.UseVisualStyleBackColor = true;
             // 
             // chkFrigobar
             // 
             chkFrigobar.AutoSize = true;
-            chkFrigobar.Location = new Point(120, 266);
+            chkFrigobar.Location = new Point(112, 266);
             chkFrigobar.Name = "chkFrigobar";
             chkFrigobar.Size = new Size(71, 19);
             chkFrigobar.TabIndex = 13;
@@ -371,7 +685,7 @@ namespace Hotel.WindowsForms.Views
             chkWifi6.AutoSize = true;
             chkWifi6.Checked = true;
             chkWifi6.CheckState = CheckState.Checked;
-            chkWifi6.Location = new Point(18, 266);
+            chkWifi6.Location = new Point(16, 266);
             chkWifi6.Name = "chkWifi6";
             chkWifi6.Size = new Size(62, 19);
             chkWifi6.TabIndex = 12;
@@ -381,17 +695,17 @@ namespace Hotel.WindowsForms.Views
             // chkVistaMar
             // 
             chkVistaMar.AutoSize = true;
-            chkVistaMar.Location = new Point(120, 236);
+            chkVistaMar.Location = new Point(112, 236);
             chkVistaMar.Name = "chkVistaMar";
             chkVistaMar.Size = new Size(92, 19);
             chkVistaMar.TabIndex = 11;
-            chkVistaMar.Text = "Vista al Mar";
+            chkVistaMar.Text = "Vista al mar";
             chkVistaMar.UseVisualStyleBackColor = true;
             // 
             // chkJacuzzi
             // 
             chkJacuzzi.AutoSize = true;
-            chkJacuzzi.Location = new Point(18, 236);
+            chkJacuzzi.Location = new Point(16, 236);
             chkJacuzzi.Name = "chkJacuzzi";
             chkJacuzzi.Size = new Size(64, 19);
             chkJacuzzi.TabIndex = 10;
@@ -400,26 +714,29 @@ namespace Hotel.WindowsForms.Views
             // 
             // cboEstado
             // 
+            cboEstado.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             cboEstado.DropDownStyle = ComboBoxStyle.DropDownList;
             cboEstado.FormattingEnabled = true;
             cboEstado.Items.AddRange(new object[] { "Disponible", "Reservada", "Ocupada", "EnLimpieza", "EnMantenimiento", "Bloqueada" });
-            cboEstado.Location = new Point(120, 190);
+            cboEstado.Location = new Point(112, 190);
             cboEstado.Name = "cboEstado";
             cboEstado.Size = new Size(242, 23);
             cboEstado.TabIndex = 9;
             // 
             // cboTipo
             // 
+            cboTipo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             cboTipo.DropDownStyle = ComboBoxStyle.DropDownList;
             cboTipo.FormattingEnabled = true;
-            cboTipo.Location = new Point(120, 148);
+            cboTipo.Location = new Point(112, 148);
             cboTipo.Name = "cboTipo";
             cboTipo.Size = new Size(242, 23);
             cboTipo.TabIndex = 8;
             // 
             // numPiso
             // 
-            numPiso.Location = new Point(120, 108);
+            numPiso.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            numPiso.Location = new Point(112, 108);
             numPiso.Maximum = new decimal(new int[] { 50, 0, 0, 0 });
             numPiso.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numPiso.Name = "numPiso";
@@ -429,7 +746,8 @@ namespace Hotel.WindowsForms.Views
             // 
             // txtNumero
             // 
-            txtNumero.Location = new Point(120, 68);
+            txtNumero.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            txtNumero.Location = new Point(112, 68);
             txtNumero.Name = "txtNumero";
             txtNumero.Size = new Size(242, 23);
             txtNumero.TabIndex = 6;
@@ -482,36 +800,47 @@ namespace Hotel.WindowsForms.Views
             lblNumero.Name = "lblNumero";
             lblNumero.Size = new Size(61, 17);
             lblNumero.TabIndex = 1;
-            lblNumero.Text = "Numero:";
+            lblNumero.Text = "Número:";
             // 
             // lblSeleccion
             // 
             lblSeleccion.AutoSize = true;
-            lblSeleccion.Font = new Font("Georgia", 11.5F, FontStyle.Bold);
+            lblSeleccion.Font = new Font("Georgia", 11.5F);
             lblSeleccion.ForeColor = Color.FromArgb(15, 30, 54);
             lblSeleccion.Location = new Point(18, 20);
             lblSeleccion.Name = "lblSeleccion";
             lblSeleccion.Size = new Size(148, 19);
             lblSeleccion.TabIndex = 0;
-            lblSeleccion.Text = "Nueva Habitacion";
+            lblSeleccion.Text = "Nueva habitación";
             // 
             // FrmHabitaciones
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(247, 245, 240);
+            BackColor = Color.FromArgb(245, 242, 236);
             ClientSize = new Size(1074, 690);
-            Controls.Add(pnlFormulario);
-            Controls.Add(tabHabitaciones);
-            Controls.Add(pnlLeyenda);
-            Controls.Add(lblTitulo);
+            Controls.Add(splitPrincipal);
+            Controls.Add(flpFiltros);
+            Controls.Add(flpLeyenda);
+            Controls.Add(pnlEncabezado);
             Name = "FrmHabitaciones";
-            Text = "Mapa y Administracion de Habitaciones";
+            Padding = new Padding(14, 10, 14, 14);
+            Text = "Mapa y administración de habitaciones";
             FormClosed += FrmHabitaciones_FormClosed;
             Load += FrmHabitaciones_Load;
-            pnlLeyenda.ResumeLayout(false);
+            pnlEncabezado.ResumeLayout(false);
+            pnlEncabezado.PerformLayout();
             flpLeyenda.ResumeLayout(false);
             flpLeyenda.PerformLayout();
+            flpFiltros.ResumeLayout(false);
+            flpFiltros.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)numFiltroCapacidad).EndInit();
+            ((System.ComponentModel.ISupportInitialize)numTarifaMin).EndInit();
+            ((System.ComponentModel.ISupportInitialize)numTarifaMax).EndInit();
+            splitPrincipal.Panel1.ResumeLayout(false);
+            splitPrincipal.Panel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)splitPrincipal).EndInit();
+            splitPrincipal.ResumeLayout(false);
             tabHabitaciones.ResumeLayout(false);
             tabMapa.ResumeLayout(false);
             tabListado.ResumeLayout(false);
@@ -525,8 +854,8 @@ namespace Hotel.WindowsForms.Views
 
         #endregion
 
+        private Panel pnlEncabezado;
         private Label lblTitulo;
-        private Panel pnlLeyenda;
         private Button btnActualizar;
         private FlowLayoutPanel flpLeyenda;
         private Label lblLegDisponible;
@@ -534,6 +863,28 @@ namespace Hotel.WindowsForms.Views
         private Label lblLegLimpieza;
         private Label lblLegReservada;
         private Label lblLegMantenimiento;
+        private Label lblLegBloqueada;
+        private FlowLayoutPanel flpFiltros;
+        private Label lblFiltroTipo;
+        private ComboBox cboFiltroTipo;
+        private Label lblFiltroEstado;
+        private ComboBox cboFiltroEstado;
+        private Label lblFiltroCapacidad;
+        private NumericUpDown numFiltroCapacidad;
+        private Label lblTarifaMin;
+        private NumericUpDown numTarifaMin;
+        private Label lblTarifaMax;
+        private NumericUpDown numTarifaMax;
+        private CheckBox chkSoloActivas;
+        private Label lblOrdenarPor;
+        private ComboBox cboOrdenarPor;
+        private CheckBox chkFiltrarFechas;
+        private DateTimePicker dtpDispInicio;
+        private Label lblDispA;
+        private DateTimePicker dtpDispFin;
+        private Button btnAplicarFiltros;
+        private Button btnLimpiarFiltros;
+        private SplitContainer splitPrincipal;
         private TabControl tabHabitaciones;
         private TabPage tabMapa;
         private FlowLayoutPanel flpMapa;
