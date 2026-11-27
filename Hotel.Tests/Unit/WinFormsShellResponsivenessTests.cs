@@ -3436,6 +3436,225 @@ namespace Hotel.Tests.Unit
             });
         }
 
+        [Fact]
+        public void Task7_FrmPrincipal_AsistenteSoporteToggleRedimensionaNavegaYAislaEventosPorRol()
+        {
+            EjecutarEnSta(() =>
+            {
+                var roles = new (string Rol, int? ClienteId, string Nombre, ModuloDestinoAsistente ModuloPermitido, ModuloDestinoAsistente ModuloProhibido)[]
+                {
+                    ("Administrador", null, "Carlos Dirección General", ModuloDestinoAsistente.Reportes, ModuloDestinoAsistente.ExplorarSuites),
+                    ("Recepcionista", null, "Laura Recepción", ModuloDestinoAsistente.Habitaciones, ModuloDestinoAsistente.Usuarios),
+                    ("Cliente", 5, "Ana Solís", ModuloDestinoAsistente.MisReservas, ModuloDestinoAsistente.Usuarios)
+                };
+
+                foreach (var caso in roles)
+                {
+                    var app = new HotelAppContext("http://localhost:5295");
+                    app.IniciarSesion(new LoginResponseModel
+                    {
+                        UsuarioId = caso.ClienteId ?? 1,
+                        Username = caso.Rol.ToLowerInvariant(),
+                        NombreCompleto = caso.Nombre,
+                        Rol = caso.Rol,
+                        ClienteId = caso.ClienteId,
+                        Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                    });
+
+                    using var frm = new FrmPrincipal(app);
+                    frm.WindowState = FormWindowState.Normal;
+                    frm.CreateControl();
+                    _ = frm.Handle;
+
+                    Assert.Equal(1, ContarSuscriptoresEvento(app.Realtime, "EventoOperativoRegistrado"));
+
+                    var pnlSuperior = EncontrarControl<Panel>(frm, "pnlSuperior");
+                    var lblTituloApp = EncontrarControl<Label>(frm, "lblTituloApp");
+                    var btnAsistente = EncontrarControl<Button>(frm, "btnAsistente");
+                    var btnCerrarSesion = EncontrarControl<Button>(frm, "btnCerrarSesion");
+                    var pnlContenedor = EncontrarControl<Panel>(frm, "pnlContenedor");
+                    var panelAsistente = EncontrarControl<PanelAsistenteSoporte>(frm, "panelAsistenteSoporte");
+
+                    Assert.Same(pnlSuperior, btnAsistente.Parent);
+                    Assert.Equal(DockStyle.Right, panelAsistente.Dock);
+                    Assert.False(TieneEstadoVisiblePropio(panelAsistente));
+                    Assert.Equal("Asistente", btnAsistente.Text);
+
+                    // Eventos en vivo mientras está colapsado: aislamiento estricto por rol
+                    panelAsistente.RegistrarEventoEnVivo(new EventoOperativoModel
+                    {
+                        Id = $"ev-otro-{caso.Rol}",
+                        Evento = "ReservacionesActualizadas",
+                        Modulo = "Reservaciones",
+                        Accion = "CheckIn",
+                        ClienteId = 99,
+                        Resumen = "Check-in completado para Juan Otros en 202",
+                        FechaUtc = DateTime.UtcNow
+                    });
+                    panelAsistente.RegistrarEventoEnVivo(new EventoOperativoModel
+                    {
+                        Id = $"ev-global-{caso.Rol}",
+                        Evento = "HabitacionesActualizadas",
+                        Modulo = "Habitaciones",
+                        Accion = "Limpieza",
+                        ClienteId = null,
+                        Resumen = "Habitación 105 marcada en limpieza",
+                        FechaUtc = DateTime.UtcNow
+                    });
+
+                    if (caso.Rol == "Cliente")
+                    {
+                        Assert.Equal(0, panelAsistente.EventosSinLeer);
+                        Assert.Equal("Asistente", btnAsistente.Text);
+
+                        panelAsistente.RegistrarEventoEnVivo(new EventoOperativoModel
+                        {
+                            Id = "ev-propio-5",
+                            Evento = "RestauranteActualizado",
+                            Modulo = "Restaurante",
+                            Accion = "EnCamino",
+                            ClienteId = 5,
+                            Resumen = "Tu pedido #71 va en camino a la habitación 301",
+                            FechaUtc = DateTime.UtcNow
+                        });
+
+                        Assert.Equal(1, panelAsistente.EventosSinLeer);
+                        Assert.Contains("(1)", btnAsistente.Text);
+                    }
+                    else
+                    {
+                        Assert.Equal(2, panelAsistente.EventosSinLeer);
+                        Assert.Contains("(2)", btnAsistente.Text);
+                    }
+
+                    // Abrir drawer mediante el botón de la barra superior -> resetea no leídos
+                    var onClick = typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(onClick);
+                    onClick!.Invoke(btnAsistente, new object[] { EventArgs.Empty });
+                    Assert.True(TieneEstadoVisiblePropio(panelAsistente));
+                    Assert.Equal(0, panelAsistente.EventosSinLeer);
+                    Assert.Equal("Asistente", btnAsistente.Text);
+
+                    // Verificar respuesta en 960x620, 1280x720 y 1920x1080 sin solapamientos
+                    int minDrawer = frm.LogicalToDeviceUnits(300);
+                    int maxDrawer = frm.LogicalToDeviceUnits(410);
+                    foreach (var tamano in new[] { new Size(960, 620), new Size(1280, 720), new Size(1920, 1080) })
+                    {
+                        var ex = Record.Exception(() =>
+                        {
+                            frm.Size = tamano;
+                            frm.PerformLayout();
+                            using var bmp = new Bitmap(Math.Max(1, panelAsistente.Width), Math.Max(1, panelAsistente.Height));
+                            panelAsistente.DrawToBitmap(bmp, new Rectangle(Point.Empty, panelAsistente.Size));
+                        });
+
+                        Assert.Null(ex);
+                        Assert.True(btnAsistente.Right <= btnCerrarSesion.Left,
+                            $"[{caso.Rol} {tamano}] btnAsistente.Right ({btnAsistente.Right}) > btnCerrarSesion.Left ({btnCerrarSesion.Left})");
+                        Assert.True(lblTituloApp.Right <= btnAsistente.Left,
+                            $"[{caso.Rol} {tamano}] lblTituloApp.Right ({lblTituloApp.Right}) > btnAsistente.Left ({btnAsistente.Left})");
+                        Assert.InRange(panelAsistente.Width, minDrawer, maxDrawer);
+                        Assert.True(pnlContenedor.Width >= frm.LogicalToDeviceUnits(420),
+                            $"[{caso.Rol} {tamano}] pnlContenedor.Width ({pnlContenedor.Width}) aplastado por el drawer");
+                    }
+
+                    // Verificar doble defensa de navegación por rol
+                    var campoFormActivo = typeof(FrmPrincipal).GetField("_formularioActivo", BindingFlags.Instance | BindingFlags.NonPublic);
+                    var metodoNav = typeof(FrmPrincipal).GetMethod("NavegarDesdeAsistente", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(campoFormActivo);
+                    Assert.NotNull(metodoNav);
+
+                    metodoNav!.Invoke(frm, new object[] { caso.ModuloProhibido });
+                    Assert.Null(campoFormActivo!.GetValue(frm));
+
+                    metodoNav.Invoke(frm, new object[] { caso.ModuloPermitido });
+                    var formAbierto = campoFormActivo.GetValue(frm) as Form;
+                    Assert.NotNull(formAbierto);
+
+                    // Verificar desuscripción de SignalR al cerrar y disponer
+                    var onClosed = typeof(Form).GetMethod("OnFormClosed", BindingFlags.Instance | BindingFlags.NonPublic);
+                    Assert.NotNull(onClosed);
+                    onClosed!.Invoke(frm, new object[] { new FormClosedEventArgs(CloseReason.UserClosing) });
+                    Assert.Equal(0, ContarSuscriptoresEvento(app.Realtime, "EventoOperativoRegistrado"));
+
+                    frm.Dispose();
+                    Assert.Equal(0, ContarSuscriptoresEvento(app.Realtime, "EventoOperativoRegistrado"));
+                }
+            });
+        }
+
+        [Fact]
+        public void Task7_PanelAsistenteSoporte_LimiteDeBurbujasDisposeYAccionNavega()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                app.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Carlos Admin",
+                    Rol = "Administrador",
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+
+                using var host = new Form { Size = new Size(420, 680) };
+                var panel = new PanelAsistenteSoporte(app) { Dock = DockStyle.Fill, Visible = true };
+                host.Controls.Add(panel);
+                host.CreateControl();
+                _ = host.Handle;
+                host.PerformLayout();
+
+                ModuloDestinoAsistente? destinoInvocado = null;
+                panel.NavegacionSolicitada += m => destinoInvocado = m;
+
+                var flpMensajes = EncontrarControl<FlowLayoutPanel>(panel, "flpMensajes");
+
+                // 1. Pregunta de seguridad -> burbuja de rechazo sin excepciones
+                panel.EnviarPregunta("¿Cuánto gana el jefe?");
+                Assert.Equal(2, flpMensajes.Controls.Count);
+                var primerControl = flpMensajes.Controls[0];
+
+                // 2. Pregunta autorizada con acciones -> botón de acción dispara NavegacionSolicitada
+                panel.EnviarPregunta("usuarios del sistema");
+                var filaRespuesta = flpMensajes.Controls[flpMensajes.Controls.Count - 1];
+                var btnAccion = filaRespuesta.Controls.OfType<Control>()
+                    .SelectMany(c => c.Controls.OfType<Control>())
+                    .SelectMany(c => c.Controls.OfType<Button>())
+                    .FirstOrDefault();
+                Assert.NotNull(btnAccion);
+                var onClick = typeof(Control).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic);
+                onClick!.Invoke(btnAccion, new object[] { EventArgs.Empty });
+                Assert.Equal(ModuloDestinoAsistente.Usuarios, destinoInvocado);
+
+                // 3. Evento en vivo mientras el drawer está abierto -> no suma no leídos, agrega pill
+                int antesVivo = flpMensajes.Controls.Count;
+                panel.RegistrarEventoEnVivo(new EventoOperativoModel
+                {
+                    Id = "ev-abierto-1",
+                    Evento = "HabitacionesActualizadas",
+                    Modulo = "Habitaciones",
+                    Accion = "Disponible",
+                    Resumen = "Habitación 102 lista y disponible",
+                    FechaUtc = DateTime.UtcNow
+                });
+                Assert.Equal(0, panel.EventosSinLeer);
+                Assert.Equal(antesVivo + 1, flpMensajes.Controls.Count);
+
+                // 4. Superar tope de 40 mensajes -> poda y hace Dispose del mensaje más antiguo
+                for (int i = 0; i < 22; i++)
+                {
+                    panel.EnviarPregunta($"Consulta operativa #{i}");
+                }
+
+                Assert.Equal(40, flpMensajes.Controls.Count);
+                Assert.True(primerControl.IsDisposed);
+
+                using var bmp = new Bitmap(Math.Max(1, panel.Width), Math.Max(1, panel.Height));
+                panel.DrawToBitmap(bmp, new Rectangle(Point.Empty, panel.Size));
+            });
+        }
+
         private static T? EncontrarAncestro<T>(Control control) where T : Control
         {
             Control? actual = control.Parent;

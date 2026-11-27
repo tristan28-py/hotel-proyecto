@@ -20,6 +20,7 @@ namespace Hotel.WindowsForms.Views
             pnlSuperior = new Panel();
             lblEstadoRealtime = new Label();
             lblUsuarioRol = new Label();
+            btnAsistente = new Button();
             btnCerrarSesion = new Button();
             lblTituloApp = new Label();
             btnMenuToggle = new Button();
@@ -85,6 +86,7 @@ namespace Hotel.WindowsForms.Views
             pnlSuperior.BackColor = Color.White;
             pnlSuperior.Controls.Add(lblEstadoRealtime);
             pnlSuperior.Controls.Add(lblUsuarioRol);
+            pnlSuperior.Controls.Add(btnAsistente);
             pnlSuperior.Controls.Add(btnCerrarSesion);
             pnlSuperior.Controls.Add(lblTituloApp);
             pnlSuperior.Controls.Add(btnMenuToggle);
@@ -123,6 +125,22 @@ namespace Hotel.WindowsForms.Views
             lblUsuarioRol.Text = "Usuario";
             lblUsuarioRol.TextAlign = ContentAlignment.MiddleCenter;
             // 
+            // btnAsistente
+            // 
+            btnAsistente.BackColor = Color.White;
+            btnAsistente.FlatAppearance.BorderColor = Color.FromArgb(212, 204, 192);
+            btnAsistente.FlatAppearance.BorderSize = 1;
+            btnAsistente.FlatStyle = FlatStyle.Flat;
+            btnAsistente.Font = new Font("Segoe UI", 8.75F);
+            btnAsistente.ForeColor = Color.FromArgb(35, 33, 30);
+            btnAsistente.Location = new Point(1098, 13);
+            btnAsistente.Name = "btnAsistente";
+            btnAsistente.Size = new Size(106, 32);
+            btnAsistente.TabIndex = 4;
+            btnAsistente.Text = "Asistente";
+            btnAsistente.UseVisualStyleBackColor = false;
+            btnAsistente.Click += btnAsistente_Click;
+            // 
             // btnCerrarSesion
             // 
             btnCerrarSesion.BackColor = Color.White;
@@ -134,7 +152,7 @@ namespace Hotel.WindowsForms.Views
             btnCerrarSesion.Location = new Point(1214, 13);
             btnCerrarSesion.Name = "btnCerrarSesion";
             btnCerrarSesion.Size = new Size(92, 32);
-            btnCerrarSesion.TabIndex = 4;
+            btnCerrarSesion.TabIndex = 5;
             btnCerrarSesion.Text = "Salir";
             btnCerrarSesion.UseVisualStyleBackColor = false;
             btnCerrarSesion.Click += btnCerrarSesion_Click;
@@ -852,6 +870,7 @@ namespace Hotel.WindowsForms.Views
         private Panel pnlSuperior;
         private Label lblEstadoRealtime;
         private Label lblUsuarioRol;
+        private Button btnAsistente;
         private Button btnCerrarSesion;
         private Label lblTituloApp;
         private Button btnMenuToggle;

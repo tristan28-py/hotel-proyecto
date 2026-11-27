@@ -3,6 +3,7 @@ using System.Globalization;
 using Hotel.WindowsForms.Controllers;
 using Hotel.WindowsForms.Helpers;
 using Hotel.WindowsForms.Models;
+using Hotel.WindowsForms.Services;
 
 namespace Hotel.WindowsForms.Views
 {
@@ -37,6 +38,9 @@ namespace Hotel.WindowsForms.Views
         private Panel? _pnlSuiteDestacada;
 
         private Dictionary<Button, IconKind> _iconosNav = new();
+        private readonly HashSet<Button> _botonesNavPermitidos = new();
+        private readonly PanelAsistenteSoporte _panelAsistente;
+        private bool _asistenteAbierto;
 
         public FrmPrincipal()
         {
@@ -46,6 +50,19 @@ namespace Hotel.WindowsForms.Views
             AplicarEsteticaEditorial();
             ConstruirWorkspaceInferior();
 
+            _panelAsistente = new PanelAsistenteSoporte
+            {
+                Dock = DockStyle.Right,
+                Visible = false,
+                Width = LogicalToDeviceUnits(340)
+            };
+            _panelAsistente.CerrarSolicitado += () => AlternarPanelAsistente(false);
+            _panelAsistente.NavegacionSolicitada += NavegarDesdeAsistente;
+            _panelAsistente.EventosSinLeerCambiados += ActualizarBadgeAsistente;
+            Controls.Add(_panelAsistente);
+            Controls.SetChildIndex(_panelAsistente, 1);
+
+            Resize += (_, _) => AjustarPanelAsistente();
             pnlSuperior.Resize += (_, _) => AjustarBarraSuperior();
             pnlDashboard.Resize += (_, _) => AjustarLayoutDashboard();
             flpAccesos.SizeChanged += (_, _) => AjustarLayoutDashboard();
@@ -67,6 +84,7 @@ namespace Hotel.WindowsForms.Views
             _app = app;
             _reportesCtrl = new ReportesMvcController(app.Api);
             _resCtrl = new ReservacionesMvcController(app.Api);
+            _panelAsistente.ConfigurarContexto(app);
 
             ConfigurarPorRol();
             AjustarBarraSuperior();
@@ -77,6 +95,7 @@ namespace Hotel.WindowsForms.Views
             _app.Realtime.ReservacionesActualizadas += OnDashboardRealtime;
             _app.Realtime.HabitacionesActualizadas += OnDashboardRealtime;
             _app.Realtime.RestauranteActualizado += OnDashboardRealtime;
+            _app.Realtime.EventoOperativoRegistrado += OnEventoOperativoRealtime;
         }
 
         private string RolActual => _app?.SesionActual?.Rol ?? "Administrador";
@@ -108,6 +127,10 @@ namespace Hotel.WindowsForms.Views
             lblUsuarioRol.AutoEllipsis = true;
             lblEstadoRealtime.AutoSize = false;
             lblEstadoRealtime.AutoEllipsis = true;
+
+            UiTheme.EstilizarBotonSecundario(btnAsistente, IconKind.MessageCircle);
+            btnAsistente.Text = "Asistente";
+            btnAsistente.Size = new Size(LogicalToDeviceUnits(108), LogicalToDeviceUnits(32));
 
             UiTheme.EstilizarBotonPeligro(btnCerrarSesion, IconKind.LogOut);
             btnCerrarSesion.Size = new Size(92, 32);
@@ -352,12 +375,19 @@ namespace Hotel.WindowsForms.Views
             int salirX = Math.Max(tituloX, ancho - rightPad - salirW);
             btnCerrarSesion.Location = new Point(salirX, y);
 
+            int asistenteNatural = TextRenderer.MeasureText(btnAsistente.Text, btnAsistente.Font).Width
+                + LogicalToDeviceUnits(38);
+            int asistenteW = Math.Clamp(asistenteNatural, LogicalToDeviceUnits(104), LogicalToDeviceUnits(146));
+            int asistenteX = Math.Max(tituloX, salirX - gap - asistenteW);
+            asistenteW = Math.Max(0, Math.Min(asistenteW, salirX - gap - asistenteX));
+            btnAsistente.SetBounds(asistenteX, y, asistenteW, controlHeight);
+
             int estadoNatural = TextRenderer.MeasureText(lblEstadoRealtime.Text, lblEstadoRealtime.Font).Width
                 + lblEstadoRealtime.Padding.Horizontal + 8;
             int estadoW = Math.Clamp(estadoNatural, 104, 150);
 
             const int minTituloW = 130;
-            int espacioParaUsuario = salirX - gap - (tituloX + minTituloW + gap + estadoW + gap);
+            int espacioParaUsuario = asistenteX - gap - (tituloX + minTituloW + gap + estadoW + gap);
             int usuarioNatural = TextRenderer.MeasureText(lblUsuarioRol.Text, lblUsuarioRol.Font).Width
                 + lblUsuarioRol.Padding.Horizontal + 8;
 
@@ -369,12 +399,12 @@ namespace Hotel.WindowsForms.Views
             }
             else
             {
-                int maxUsuarioFallback = Math.Max(60, salirX - gap - tituloX - gap - estadoW - gap);
+                int maxUsuarioFallback = Math.Max(60, asistenteX - gap - tituloX - gap - estadoW - gap);
                 usuarioW = Math.Max(60, Math.Min(usuarioNatural, maxUsuarioFallback));
             }
 
-            int usuarioX = Math.Max(tituloX, salirX - gap - usuarioW);
-            usuarioW = Math.Max(0, Math.Min(usuarioW, salirX - gap - usuarioX));
+            int usuarioX = Math.Max(tituloX, asistenteX - gap - usuarioW);
+            usuarioW = Math.Max(0, Math.Min(usuarioW, asistenteX - gap - usuarioX));
             lblUsuarioRol.SetBounds(usuarioX, y, usuarioW, controlHeight);
 
             int estadoMaxW = Math.Max(0, usuarioX - gap - tituloX);
@@ -750,18 +780,21 @@ namespace Hotel.WindowsForms.Views
             bool esRecep = sesion.Rol == "Recepcionista";
             bool esCliente = sesion.Rol == "Cliente";
 
-            btnExplorarSuites.Visible = esCliente;
-            btnMisReservas.Visible = esCliente;
+            ConfigurarVisibilidadNav(btnInicio, esAdmin || esRecep || esCliente);
+            ConfigurarVisibilidadNav(btnExplorarSuites, esCliente);
+            ConfigurarVisibilidadNav(btnMisReservas, esCliente);
 
-            btnHabitaciones.Visible = esAdmin || esRecep;
-            btnTiposHabitacion.Visible = esAdmin;
-            btnNuevaReserva.Visible = esAdmin || esRecep;
-            btnCheckInOut.Visible = esAdmin || esRecep;
-            btnClientes.Visible = esAdmin || esRecep;
-            btnRestaurante.Visible = true;
-            btnPlatillos.Visible = esAdmin;
-            btnReportes.Visible = esAdmin;
-            btnUsuarios.Visible = esAdmin;
+            ConfigurarVisibilidadNav(btnHabitaciones, esAdmin || esRecep);
+            ConfigurarVisibilidadNav(btnTiposHabitacion, esAdmin);
+            ConfigurarVisibilidadNav(btnNuevaReserva, esAdmin || esRecep);
+            ConfigurarVisibilidadNav(btnCheckInOut, esAdmin || esRecep);
+            ConfigurarVisibilidadNav(btnClientes, esAdmin || esRecep);
+            ConfigurarVisibilidadNav(btnRestaurante, esAdmin || esRecep || esCliente);
+            ConfigurarVisibilidadNav(btnPlatillos, esAdmin);
+            ConfigurarVisibilidadNav(btnReportes, esAdmin);
+            ConfigurarVisibilidadNav(btnUsuarios, esAdmin);
+
+            _panelAsistente.ActualizarPerfilSesion();
 
             string primerNombre = sesion.NombreCompleto.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? sesion.NombreCompleto;
             string fechaHoy = FechaEditorialHoy();
@@ -822,6 +855,7 @@ namespace Hotel.WindowsForms.Views
             _app.Realtime.ReservacionesActualizadas -= OnDashboardRealtime;
             _app.Realtime.HabitacionesActualizadas -= OnDashboardRealtime;
             _app.Realtime.RestauranteActualizado -= OnDashboardRealtime;
+            _app.Realtime.EventoOperativoRegistrado -= OnEventoOperativoRealtime;
         }
 
         private void CerrarFormularioActivo()
@@ -904,9 +938,37 @@ namespace Hotel.WindowsForms.Views
             catch (InvalidOperationException) { }
         }
 
-        private void btnMenuToggle_Click(object? sender, EventArgs e)
+        private void OnEventoOperativoRealtime(EventoOperativoModel evento)
         {
-            _menuExpandido = !_menuExpandido;
+            if (_cerrando || IsDisposed || !IsHandleCreated || evento == null) return;
+            try
+            {
+                BeginInvoke(() =>
+                {
+                    if (_cerrando || IsDisposed || _panelAsistente.IsDisposed) return;
+                    _panelAsistente.RegistrarEventoEnVivo(evento);
+                });
+            }
+            catch (ObjectDisposedException) { }
+            catch (InvalidOperationException) { }
+        }
+
+        private void ConfigurarVisibilidadNav(Button btn, bool permitido)
+        {
+            btn.Visible = permitido;
+            if (permitido)
+                _botonesNavPermitidos.Add(btn);
+            else
+                _botonesNavPermitidos.Remove(btn);
+        }
+
+        private bool EsBotonNavDisponible(Button btn) =>
+            _botonesNavPermitidos.Contains(btn) && (!Visible || btn.Visible);
+
+        private void EstablecerMenuLateralExpandido(bool expandido)
+        {
+            if (_menuExpandido == expandido) return;
+            _menuExpandido = expandido;
             pnlMenuLateral.Width = _menuExpandido ? 236 : 56;
             foreach (var btn in _iconosNav.Keys)
             {
@@ -914,6 +976,140 @@ namespace Hotel.WindowsForms.Views
                 btn.Invalidate();
             }
             AjustarLayoutDashboard();
+        }
+
+        private void btnMenuToggle_Click(object? sender, EventArgs e)
+        {
+            EstablecerMenuLateralExpandido(!_menuExpandido);
+            AjustarPanelAsistente();
+        }
+
+        private void btnAsistente_Click(object? sender, EventArgs e)
+        {
+            AlternarPanelAsistente(!_asistenteAbierto);
+        }
+
+        private void AlternarPanelAsistente(bool abrir)
+        {
+            if (_cerrando || IsDisposed || _panelAsistente.IsDisposed) return;
+
+            _asistenteAbierto = abrir;
+
+            if (abrir && ClientSize.Width < LogicalToDeviceUnits(1180) && _menuExpandido)
+            {
+                EstablecerMenuLateralExpandido(false);
+            }
+
+            _panelAsistente.Visible = abrir;
+
+            if (abrir)
+            {
+                _panelAsistente.MarcarComoLeido();
+                AjustarPanelAsistente();
+                _ = InicializarAsistenteSeguroAsync();
+            }
+            else
+            {
+                AjustarLayoutDashboard();
+            }
+        }
+
+        private async Task InicializarAsistenteSeguroAsync()
+        {
+            if (_cerrando || IsDisposed || _panelAsistente.IsDisposed) return;
+            try
+            {
+                await _panelAsistente.InicializarAsync();
+            }
+            catch
+            {
+                // El asistente degrada limpiamente sin afectar el shell principal
+            }
+        }
+
+        private void AjustarPanelAsistente()
+        {
+            if (_cerrando || IsDisposed || _panelAsistente.IsDisposed) return;
+
+            int anchoCliente = ClientSize.Width;
+            if (anchoCliente <= 0) return;
+
+            if (_asistenteAbierto && anchoCliente < LogicalToDeviceUnits(1180) && _menuExpandido)
+            {
+                EstablecerMenuLateralExpandido(false);
+            }
+
+            int minDrawer = LogicalToDeviceUnits(300);
+            int maxDrawer = LogicalToDeviceUnits(410);
+            int minContenedor = LogicalToDeviceUnits(420);
+            int anchoMenu = pnlMenuLateral.Width;
+
+            int deseado = Math.Clamp((int)(anchoCliente * 0.27), minDrawer, maxDrawer);
+            int maxDisponible = Math.Max(minDrawer, anchoCliente - anchoMenu - minContenedor);
+            int anchoFinal = Math.Clamp(Math.Min(deseado, maxDisponible), minDrawer, maxDrawer);
+
+            if (_panelAsistente.Width != anchoFinal)
+            {
+                _panelAsistente.Width = anchoFinal;
+            }
+
+            if (_asistenteAbierto)
+            {
+                AjustarLayoutDashboard();
+            }
+        }
+
+        private void ActualizarBadgeAsistente(int sinLeer)
+        {
+            if (_cerrando || IsDisposed || btnAsistente.IsDisposed) return;
+            btnAsistente.Text = sinLeer > 0 ? $"Asistente ({sinLeer})" : "Asistente";
+            AjustarBarraSuperior();
+            btnAsistente.Invalidate();
+        }
+
+        private void NavegarDesdeAsistente(ModuloDestinoAsistente modulo)
+        {
+            if (_cerrando || IsDisposed) return;
+
+            switch (modulo)
+            {
+                case ModuloDestinoAsistente.Dashboard:
+                    if (EsBotonNavDisponible(btnInicio)) btnInicio_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.ExplorarSuites:
+                    if (EsBotonNavDisponible(btnExplorarSuites)) btnExplorarSuites_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.MisReservas:
+                    if (EsBotonNavDisponible(btnMisReservas)) btnMisReservas_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.Habitaciones:
+                    if (EsBotonNavDisponible(btnHabitaciones)) btnHabitaciones_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.TiposHabitacion:
+                    if (EsBotonNavDisponible(btnTiposHabitacion)) btnTiposHabitacion_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.NuevaReserva:
+                    if (EsBotonNavDisponible(btnNuevaReserva)) btnNuevaReserva_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.CheckInOut:
+                    if (EsBotonNavDisponible(btnCheckInOut)) btnCheckInOut_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.Clientes:
+                    if (EsBotonNavDisponible(btnClientes)) btnClientes_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.Restaurante:
+                    if (EsBotonNavDisponible(btnRestaurante)) btnRestaurante_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.Platillos:
+                    if (EsBotonNavDisponible(btnPlatillos)) btnPlatillos_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.Reportes:
+                    if (EsBotonNavDisponible(btnReportes)) btnReportes_Click(this, EventArgs.Empty);
+                    break;
+                case ModuloDestinoAsistente.Usuarios:
+                    if (EsBotonNavDisponible(btnUsuarios)) btnUsuarios_Click(this, EventArgs.Empty);
+                    break;
+            }
         }
 
         private void btnCerrarSesion_Click(object? sender, EventArgs e) => Close();
@@ -1046,6 +1242,8 @@ namespace Hotel.WindowsForms.Views
                 await _app.Realtime.ConectarAsync(_app.Api.BaseUrl, _app.SesionActual?.Token);
                 if (_cerrando || IsDisposed) return;
                 await CargarDashboardAsync();
+                if (_cerrando || IsDisposed) return;
+                await InicializarAsistenteSeguroAsync();
             }
             else
             {
