@@ -212,7 +212,7 @@ namespace Hotel.WindowsForms.Views
             numPrecio.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numPrecio.DecimalPlaces = 2;
             numPrecio.Location = new Point(140, 262);
-            numPrecio.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            numPrecio.Maximum = new decimal(new int[] { 10000000, 0, 0, 0 });
             numPrecio.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
             numPrecio.Name = "numPrecio";
             numPrecio.Size = new Size(206, 23);

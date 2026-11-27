@@ -17,7 +17,7 @@ namespace Hotel.LogicaNegocio.Implementaciones
         private const int MaxNochesReserva = 365;
         private const int MaxAniosAnticipacion = 2;
         private const int MaxDiasMatriz = 62;
-        private const decimal MaxAjusteCheckOutAbsoluto = 100_000m;
+        private const decimal MaxAjusteCheckOutAbsoluto = 10_000_000m;
         private const string MensajeEfectivoSoloRecepcion =
             "Los pagos en efectivo solo pueden ser registrados presencialmente en recepción.";
 

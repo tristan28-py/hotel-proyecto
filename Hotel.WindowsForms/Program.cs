@@ -10,9 +10,13 @@ namespace Hotel.WindowsForms
         [STAThread]
         static void Main()
         {
-            // Mantener fechas en español y moneda uniforme en dólares ($) en toda la aplicación
-            var cultura = (CultureInfo)new CultureInfo("es-MX").Clone();
-            cultura.NumberFormat.CurrencySymbol = "$";
+            // Configurar cultura de Costa Rica con formato uniforme en colones (₡)
+            var cultura = (CultureInfo)new CultureInfo("es-CR").Clone();
+            cultura.NumberFormat.CurrencySymbol = "₡";
+            cultura.NumberFormat.CurrencyDecimalSeparator = ".";
+            cultura.NumberFormat.CurrencyGroupSeparator = ",";
+            cultura.NumberFormat.CurrencyPositivePattern = 0;
+            cultura.NumberFormat.CurrencyNegativePattern = 1;
             CultureInfo.DefaultThreadCurrentCulture = cultura;
             CultureInfo.DefaultThreadCurrentUICulture = cultura;
 

@@ -13,7 +13,7 @@ namespace Hotel.LogicaNegocio.Implementaciones
 {
     public class PagoLN : IPagoLN
     {
-        private const decimal MontoMaximoPago = 1_000_000m;
+        private const decimal MontoMaximoPago = 50_000_000m;
         private const string MensajeEfectivoSoloRecepcion =
             "Los pagos en efectivo solo pueden ser registrados presencialmente en recepción.";
 

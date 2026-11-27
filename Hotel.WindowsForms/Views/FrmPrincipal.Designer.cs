@@ -737,7 +737,7 @@ namespace Hotel.WindowsForms.Views
             lblKpiIngresos.Padding = new Padding(16, 4, 16, 8);
             lblKpiIngresos.Size = new Size(257, 106);
             lblKpiIngresos.TabIndex = 2;
-            lblKpiIngresos.Text = "$0.00";
+            lblKpiIngresos.Text = "₡0.00";
             // 
             // lblTitIngresos
             // 

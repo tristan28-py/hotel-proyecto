@@ -262,11 +262,11 @@ GO
 
 INSERT INTO dbo.TiposHabitacion (Nombre, Descripcion, CapacidadAdultos, CapacidadNinos, PrecioBasePorNoche)
 VALUES
-    (N'Simple',            N'Habitación individual confortable con cama queen y escritorio de trabajo.', 1, 1, 85.00),
-    (N'Doble Estándar',    N'Habitación amplia con dos camas matrimoniales ideal para parejas o amigos.', 2, 2, 130.00),
-    (N'Suite Ejecutiva',   N'Suite con sala de estar privada, vista panorámica y amenidades ejecutivas.', 2, 2, 210.00),
-    (N'Suite Presidencial',N'Suite de lujo en piso superior con jacuzzi, terraza y servicio VIP.', 4, 2, 390.00),
-    (N'Familiar',          N'Habitación interconectada diseñada para grupos familiares.', 4, 3, 240.00);
+    (N'Simple',            N'Habitación individual confortable con cama queen y escritorio de trabajo.', 1, 1, 45000.00),
+    (N'Doble Estándar',    N'Habitación amplia con dos camas matrimoniales ideal para parejas o amigos.', 2, 2, 68000.00),
+    (N'Suite Ejecutiva',   N'Suite con sala de estar privada, vista panorámica y amenidades ejecutivas.', 2, 2, 110000.00),
+    (N'Suite Presidencial',N'Suite de lujo en piso superior con jacuzzi, terraza y servicio VIP.', 4, 2, 195000.00),
+    (N'Familiar',          N'Habitación interconectada diseñada para grupos familiares.', 4, 3, 125000.00);
 GO
 
 INSERT INTO dbo.Habitaciones (Numero, Piso, TipoHabitacionId, EstadoOperativo, TieneJacuzzi, TieneVistaMar, TieneWifi6, TieneFrigobar, AmenidadesAdicionales, Activa)
@@ -294,7 +294,7 @@ VALUES
     (N'DNI',       N'31987456',    N'Mateo',          N'Fernández Cruz', N'Mexicana',      N'mateo.fernandez@correo.com', N'+52 55-4433-2211', N'+52 55-0011-2233', N'Ciudad de México',        '1991-02-14', N'Cerca del ascensor', 0);
 GO
 
--- Reservaciones iniciales usando fechas relativas a hoy para que siempre haya datos vigentes en demo
+-- Reservaciones iniciales con fechas relativas al día actual para contar con datos activos al iniciar
 DECLARE @Hoy DATE = CAST(GETUTCDATE() AS DATE);
 
 INSERT INTO dbo.Reservaciones (
@@ -305,32 +305,32 @@ INSERT INTO dbo.Reservaciones (
 )
 VALUES
     (N'RES-2026-0001', 1, 2, DATEADD(DAY, -1, @Hoy), DATEADD(DAY, 2, @Hoy), '14:00:00',
-     N'EnCurso', 1, 255.00, 0.00, 0.00, 25.50, 36.72, 0.00, 266.22, 79.87,
+     N'EnCurso', 1, 135000.00, 0.00, 0.00, 13500.00, 15795.00, 0.00, 137295.00, 41188.50,
      DATEADD(HOUR, -20, SYSUTCDATETIME()), NULL, N'Titular únicamente', N'LLAVE-102A', N'Huésped frecuente en estadía activa.'),
 
     (N'RES-2026-0002', 2, 6, DATEADD(DAY, -2, @Hoy), DATEADD(DAY, 1, @Hoy), '15:00:00',
-     N'EnCurso', 2, 630.00, 63.00, 0.00, 63.00, 100.80, 0.00, 730.80, 219.24,
+     N'EnCurso', 2, 330000.00, 33000.00, 0.00, 33000.00, 42900.00, 0.00, 372900.00, 111870.00,
      DATEADD(HOUR, -42, SYSUTCDATETIME()), NULL, N'Laura Mendoza', N'LLAVE-202A, LLAVE-202B', N'Solicitó vista al mar y desayuno temprano.'),
 
     (N'RES-2026-0003', 3, 5, @Hoy, DATEADD(DAY, 3, @Hoy), '16:00:00',
-     N'Confirmada', 2, 390.00, 0.00, 0.00, 0.00, 62.40, 0.00, 452.40, 135.72,
+     N'Confirmada', 2, 204000.00, 0.00, 0.00, 0.00, 26520.00, 0.00, 230520.00, 69156.00,
      NULL, NULL, N'Sarah Anderson', NULL, N'Anticipo del 30% cancelado vía tarjeta.'),
 
     (N'RES-2026-0004', 4, 12, DATEADD(DAY, 3, @Hoy), DATEADD(DAY, 6, @Hoy), '15:00:00',
-     N'PendientePago', 3, 1170.00, 117.00, 0.00, 0.00, 205.92, 0.00, 1492.92, 447.88,
+     N'PendientePago', 3, 585000.00, 58500.00, 0.00, 0.00, 83655.00, 0.00, 727155.00, 218146.50,
      NULL, NULL, N'Familia Ramírez', NULL, N'Pendiente de pago de seña para confirmar.'),
 
     (N'RES-2026-0005', 5, 4, DATEADD(DAY, -5, @Hoy), DATEADD(DAY, -1, @Hoy), '14:00:00',
-     N'Completada', 2, 520.00, 52.00, 0.00, 0.00, 91.52, 0.00, 663.52, 199.06,
+     N'Completada', 2, 272000.00, 27200.00, 0.00, 0.00, 38896.00, 0.00, 338096.00, 101428.80,
      DATEADD(DAY, -5, SYSUTCDATETIME()), DATEADD(DAY, -1, SYSUTCDATETIME()), N'Ana Cruz', N'Devueltas', N'Check-out completado sin novedades.');
 GO
 
 INSERT INTO dbo.Pagos (ReservacionId, Monto, MetodoPago, ReferenciaTransaccion, TipoComprobante, NumeroComprobante, Notas)
 VALUES
-    (1, 150.00, N'TarjetaCredito',      N'VISA-884120', N'Recibo',  N'REC-0001', N'Abono inicial check-in'),
-    (2, 300.00, N'TransferenciaBancaria', N'TRF-992011', N'Recibo',  N'REC-0002', N'Anticipo de reserva confirmado'),
-    (3, 140.00, N'TarjetaDebito',       N'DEB-552190', N'Recibo',  N'REC-0003', N'Seña mínima requerida'),
-    (5, 663.52, N'TarjetaCredito',      N'MC-774100',  N'Factura', N'FAC-0001', N'Liquidación total check-out');
+    (1, 75000.00,  N'TarjetaCredito',        N'VISA-884120', N'Recibo',  N'REC-0001', N'Abono inicial check-in'),
+    (2, 150000.00, N'TransferenciaBancaria', N'TRF-992011',  N'Recibo',  N'REC-0002', N'Anticipo de reserva confirmado'),
+    (3, 70000.00,  N'TarjetaDebito',         N'DEB-552190',  N'Recibo',  N'REC-0003', N'Seña mínima requerida'),
+    (5, 338096.00, N'TarjetaCredito',        N'MC-774100',   N'Factura', N'FAC-0001', N'Liquidación total check-out');
 GO
 
 INSERT INTO dbo.CategoriasPlatillo (Nombre, Descripcion, Activo)
@@ -345,34 +345,34 @@ GO
 
 INSERT INTO dbo.Platillos (CategoriaId, Nombre, Descripcion, Precio, TiempoPreparacionMinutos, Disponible, Activo, ImagenUrl)
 VALUES
-    (1, N'Ceviche de Corvina Caribeño', N'Corvina fresca marinada en limón mandarino con aguacate y chips de plátano.', 14.50, 12, 1, 1, NULL),
-    (1, N'Bruschettas Caprese',         N'Pan artesanal tostado con tomate cherry, mozzarella fresca y reducción balsámica.', 11.00, 10, 1, 1, NULL),
-    (2, N'Salmón a la Parrilla',        N'Filete de salmón sellado con salsa de maracuyá y vegetales salteados.', 28.00, 22, 1, 1, NULL),
-    (2, N'Lomo Fino en Salsa de Vino',  N'Medallón de res 250g con reducción de vino tinto y puré trufado.', 34.00, 25, 1, 1, NULL),
-    (2, N'Risotto de Hongos Silvestres',N'Arroz arborio cremoso con mezcla de setas y queso parmesano añejo.', 22.50, 20, 1, 1, NULL),
-    (3, N'Papas Rústicas al Romero',    N'Papas horneadas con aceite de oliva, ajo confitado y romero.', 6.50, 12, 1, 1, NULL),
-    (3, N'Ensalada César Clásica',      N'Lechuga romana, aderezo de la casa, crutones y lascas de parmesano.', 8.50, 8, 1, 1, NULL),
-    (4, N'Volcán de Chocolate 70%',     N'Bizcocho tibio relleno de ganache oscuro con helado de vainilla.', 10.50, 15, 1, 1, NULL),
-    (4, N'Cheesecake de Maracuyá',      N'Base crocante de galleta con crema suave y coulis tropical.', 9.50, 5, 1, 1, NULL),
-    (5, N'Limonada con Hierbabuena',    N'Refrescante mezcla natural recién preparada.', 4.75, 5, 1, 1, NULL),
-    (5, N'Espresso Doble Gourmet',      N'Café de altura 100% arábica recién molido.', 4.00, 4, 1, 1, NULL),
-    (6, N'Copa Cabernet Sauvignon',     N'Reserva especial del valle con notas a frutos rojos y roble.', 13.00, 3, 1, 1, NULL);
+    (1, N'Ceviche de Corvina Caribeño', N'Corvina fresca marinada en limón mandarino con aguacate y chips de plátano.', 6500.00, 12, 1, 1, NULL),
+    (1, N'Bruschettas Caprese',         N'Pan artesanal tostado con tomate cherry, mozzarella fresca y reducción balsámica.', 5200.00, 10, 1, 1, NULL),
+    (2, N'Salmón a la Parrilla',        N'Filete de salmón sellado con salsa de maracuyá y vegetales salteados.', 13500.00, 22, 1, 1, NULL),
+    (2, N'Lomo Fino en Salsa de Vino',  N'Medallón de res 250g con reducción de vino tinto y puré trufado.', 16500.00, 25, 1, 1, NULL),
+    (2, N'Risotto de Hongos Silvestres',N'Arroz arborio cremoso con mezcla de setas y queso parmesano añejo.', 11200.00, 20, 1, 1, NULL),
+    (3, N'Papas Rústicas al Romero',    N'Papas horneadas con aceite de oliva, ajo confitado y romero.', 3200.00, 12, 1, 1, NULL),
+    (3, N'Ensalada César Clásica',      N'Lechuga romana, aderezo de la casa, crutones y lascas de parmesano.', 4500.00, 8, 1, 1, NULL),
+    (4, N'Volcán de Chocolate 70%',     N'Bizcocho tibio relleno de ganache oscuro con helado de vainilla.', 4800.00, 15, 1, 1, NULL),
+    (4, N'Cheesecake de Maracuyá',      N'Base crocante de galleta con crema suave y coulis tropical.', 4400.00, 5, 1, 1, NULL),
+    (5, N'Limonada con Hierbabuena',    N'Refrescante mezcla natural recién preparada.', 2400.00, 5, 1, 1, NULL),
+    (5, N'Espresso Doble Gourmet',      N'Café de altura 100% arábica recién molido.', 2100.00, 4, 1, 1, NULL),
+    (6, N'Copa Cabernet Sauvignon',     N'Reserva especial del valle con notas a frutos rojos y roble.', 6200.00, 3, 1, 1, NULL);
 GO
 
 INSERT INTO dbo.PedidosRestaurante (ReservacionId, FechaPedido, FechaHoraDeseada, EstadoPedido, Subtotal, RecargoServicio, Total, EsRoomService, NumeroMesa, InstruccionesEspeciales)
 VALUES
-    (1, DATEADD(HOUR, -3, SYSUTCDATETIME()), DATEADD(HOUR, -2, SYSUTCDATETIME()), N'Entregado', 34.25, 3.43, 37.68, 1, NULL, N'Sin cebolla en el ceviche, por favor.'),
-    (2, DATEADD(MINUTE, -25, SYSUTCDATETIME()), SYSUTCDATETIME(), N'EnCocina', 44.50, 0.00, 44.50, 0, N'M-04', N'Término medio para el lomo.');
+    (1, DATEADD(HOUR, -3, SYSUTCDATETIME()), DATEADD(HOUR, -2, SYSUTCDATETIME()), N'Entregado', 16200.00, 1620.00, 17820.00, 1, NULL, N'Sin cebolla en el ceviche, por favor.'),
+    (2, DATEADD(MINUTE, -25, SYSUTCDATETIME()), SYSUTCDATETIME(), N'EnCocina', 21300.00, 0.00, 21300.00, 0, N'M-04', N'Término medio para el lomo.');
 GO
 
 INSERT INTO dbo.DetallePedidos (PedidoId, PlatilloId, Cantidad, PrecioUnitario, Subtotal)
 VALUES
-    (1, 1, 1, 14.50, 14.50),
-    (1, 2, 1, 11.00, 11.00),
-    (1, 10, 1, 4.75, 4.75),
-    (1, 11, 1, 4.00, 4.00),
-    (2, 4, 1, 34.00, 34.00),
-    (2, 8, 1, 10.50, 10.50);
+    (1, 1, 1, 6500.00, 6500.00),
+    (1, 2, 1, 5200.00, 5200.00),
+    (1, 10, 1, 2400.00, 2400.00),
+    (1, 11, 1, 2100.00, 2100.00),
+    (2, 4, 1, 16500.00, 16500.00),
+    (2, 8, 1, 4800.00, 4800.00);
 GO
 
 INSERT INTO dbo.Usuarios (Username, PasswordHash, NombreCompleto, Rol, ClienteId, Activo)

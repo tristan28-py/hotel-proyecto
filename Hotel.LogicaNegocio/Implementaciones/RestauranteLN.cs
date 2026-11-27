@@ -15,7 +15,7 @@ namespace Hotel.LogicaNegocio.Implementaciones
     public class RestauranteLN : IRestauranteLN
     {
         private const decimal PorcentajeRecargoRoomService = 0.10m;
-        private const decimal PrecioMaximoPlatillo = 100_000m;
+        private const decimal PrecioMaximoPlatillo = 500_000m;
         private const int TiempoPreparacionMinimo = 1;
         private const int TiempoPreparacionMaximo = 480;
         private const int CantidadMinimaItem = 1;

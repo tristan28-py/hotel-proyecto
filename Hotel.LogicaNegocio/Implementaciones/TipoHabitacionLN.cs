@@ -13,7 +13,7 @@ namespace Hotel.LogicaNegocio.Implementaciones
     {
         private const int MaxCapacidadAdultos = 20;
         private const int MaxCapacidadNinos = 20;
-        private const decimal MaxPrecioBasePorNoche = 100_000m;
+        private const decimal MaxPrecioBasePorNoche = 10_000_000m;
 
         private readonly IUnidadTrabajoEF _uow;
         private readonly IMapper _mapper;

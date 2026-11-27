@@ -735,11 +735,11 @@ namespace Hotel.Tests
             Assert.False(coTotalNegativo.Success);
             Assert.Equal(400, coTotalNegativo.StatusCode);
 
-            // 2b. AjustesCheckOut fuera del límite permitido (±100_000m) -> 400
+            // 2b. AjustesCheckOut fuera del límite permitido (±10_000_000m) -> 400
             var coAjusteFueraLimitePos = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
             {
                 ReservacionId = reservaId,
-                AjustesCheckOut = 100_000.01m
+                AjustesCheckOut = 10_000_000.01m
             });
             Assert.False(coAjusteFueraLimitePos.Success);
             Assert.Equal(400, coAjusteFueraLimitePos.StatusCode);
@@ -747,7 +747,7 @@ namespace Hotel.Tests
             var coAjusteFueraLimiteNeg = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
             {
                 ReservacionId = reservaId,
-                AjustesCheckOut = -100_000.01m
+                AjustesCheckOut = -10_000_000.01m
             });
             Assert.False(coAjusteFueraLimiteNeg.Success);
             Assert.Equal(400, coAjusteFueraLimiteNeg.StatusCode);
@@ -793,7 +793,7 @@ namespace Hotel.Tests
             var coUnCentavo = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
             {
                 ReservacionId = reservaId,
-                MontoPagoFinal = 151.99m,
+                MontoPagoFinal = 145.99m,
                 MetodoPagoFinal = MetodoPagoConst.Efectivo
             });
             Assert.False(coUnCentavo.Success);
@@ -807,7 +807,7 @@ namespace Hotel.Tests
             var coOk = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
             {
                 ReservacionId = reservaId,
-                MontoPagoFinal = 152.00m,
+                MontoPagoFinal = 146.00m,
                 MetodoPagoFinal = MetodoPagoConst.TarjetaCredito,
                 ReferenciaPagoFinal = "AUTH-CO-01",
                 TipoComprobante = TipoComprobanteConst.Factura,
@@ -1107,7 +1107,7 @@ namespace Hotel.Tests
                 var coConflicto = await lnStale.RegistrarCheckOutAsync(new CheckOutRequestDTO
                 {
                     ReservacionId = reservaId,
-                    MontoPagoFinal = 132.00m,
+                    MontoPagoFinal = 126.00m,
                     MetodoPagoFinal = MetodoPagoConst.Efectivo,
                     RowVersion = staleRowVersion
                 });
@@ -1280,7 +1280,7 @@ namespace Hotel.Tests
                 FechaFin = hoy.AddDays(2),
                 CantidadHuespedes = 1,
                 ConfirmarConAnticipo = true,
-                MontoAnticipoPagado = 348.00m,
+                MontoAnticipoPagado = 339.00m,
                 MetodoPagoAnticipo = MetodoPagoConst.Efectivo
             });
             Assert.True(crearHoy.Success, crearHoy.Error);
@@ -1428,7 +1428,7 @@ namespace Hotel.Tests
             await fixture.Context.SaveChangesAsync();
             fixture.Context.ChangeTracker.Clear();
 
-            // Total esperado: 232.00 + 40.00 - 100.00 = 172.00
+            // Total esperado: 226.00 + 40.00 - 100.00 = 166.00
             // 1. Fallo en THabitacion.ModificarAsync a mitad de transacción -> revierte reserva Y pago final
             await using (var uowBase = fixture.CrearUnidadTrabajoAdicional())
             {
@@ -1438,7 +1438,7 @@ namespace Hotel.Tests
                 var coFallo = await lnFalloHab.RegistrarCheckOutAsync(new CheckOutRequestDTO
                 {
                     ReservacionId = reservaId,
-                    MontoPagoFinal = 172.00m,
+                    MontoPagoFinal = 166.00m,
                     MetodoPagoFinal = MetodoPagoConst.Efectivo
                 });
 
@@ -1459,16 +1459,16 @@ namespace Hotel.Tests
                 Assert.Equal(EstadoHabitacion.Ocupada, habTrasFallo.EstadoOperativo);
             }
 
-            // 2. Check-out real con saldo exacto 172.00 (excluye pedido cancelado de 99.00) -> 200
+            // 2. Check-out real con saldo exacto 166.00 (excluye pedido cancelado de 99.00) -> 200
             var coOk = await ln.RegistrarCheckOutAsync(new CheckOutRequestDTO
             {
                 ReservacionId = reservaId,
-                MontoPagoFinal = 172.00m,
+                MontoPagoFinal = 166.00m,
                 MetodoPagoFinal = MetodoPagoConst.Efectivo
             });
             Assert.True(coOk.Success, coOk.Error);
             Assert.Equal(40.00m, coOk.Data!.TotalRestaurante);
-            Assert.Equal(272.00m, coOk.Data.TotalGeneral);
+            Assert.Equal(266.00m, coOk.Data.TotalGeneral);
             Assert.Equal(0m, coOk.Data.SaldoPendiente);
 
             // Cancelar en estado Completada debe rechazarse con 400

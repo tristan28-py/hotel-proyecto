@@ -130,7 +130,7 @@ namespace Hotel.WindowsForms.Helpers
                     EstablecerTextoSeguro(wsMensual.Cell(i + 2, 2), r.MesNombre);
                     wsMensual.Cell(i + 2, 3).Value = r.CantidadReservaciones;
                     wsMensual.Cell(i + 2, 4).Value = r.TotalFacturado;
-                    wsMensual.Cell(i + 2, 4).Style.NumberFormat.Format = "$#,##0.00";
+                    wsMensual.Cell(i + 2, 4).Style.NumberFormat.Format = "₡#,##0.00";
                 }
                 wsMensual.Columns().AdjustToContents();
             }
@@ -142,13 +142,13 @@ namespace Hotel.WindowsForms.Helpers
                 wsIng.Cell(1, 2).Value = $"{ingresos.FechaInicio:yyyy-MM-dd} al {ingresos.FechaFin:yyyy-MM-dd}";
                 wsIng.Cell(2, 1).Value = "Total Pagos Recibidos";
                 wsIng.Cell(2, 2).Value = ingresos.TotalPagosRecibidos;
-                wsIng.Cell(2, 2).Style.NumberFormat.Format = "$#,##0.00";
+                wsIng.Cell(2, 2).Style.NumberFormat.Format = "₡#,##0.00";
                 wsIng.Cell(3, 1).Value = "Total Hospedaje Proyectado";
                 wsIng.Cell(3, 2).Value = ingresos.TotalHospedajeProyectado;
-                wsIng.Cell(3, 2).Style.NumberFormat.Format = "$#,##0.00";
+                wsIng.Cell(3, 2).Style.NumberFormat.Format = "₡#,##0.00";
                 wsIng.Cell(4, 1).Value = "Total Consumos Restaurante";
                 wsIng.Cell(4, 2).Value = ingresos.TotalConsumosRestaurante;
-                wsIng.Cell(4, 2).Style.NumberFormat.Format = "$#,##0.00";
+                wsIng.Cell(4, 2).Style.NumberFormat.Format = "₡#,##0.00";
                 wsIng.Cell(5, 1).Value = "Cantidad de Transacciones";
                 wsIng.Cell(5, 2).Value = ingresos.CantidadTransacciones;
                 wsIng.Range(1, 1, 5, 1).Style.Font.Bold = true;
@@ -170,7 +170,7 @@ namespace Hotel.WindowsForms.Helpers
                     EstablecerTextoSeguro(wsIng.Cell(i + 8, 3), FormatearMetodoPago(p.MetodoPago));
                     EstablecerTextoSeguro(wsIng.Cell(i + 8, 4), comprobante);
                     wsIng.Cell(i + 8, 5).Value = p.Monto;
-                    wsIng.Cell(i + 8, 5).Style.NumberFormat.Format = "$#,##0.00";
+                    wsIng.Cell(i + 8, 5).Style.NumberFormat.Format = "₡#,##0.00";
                 }
                 wsIng.Columns().AdjustToContents();
             }
@@ -191,7 +191,7 @@ namespace Hotel.WindowsForms.Helpers
                     EstablecerTextoSeguro(wsPlat.Cell(i + 2, 2), p.Categoria);
                     wsPlat.Cell(i + 2, 3).Value = p.CantidadTotalSolicitada;
                     wsPlat.Cell(i + 2, 4).Value = p.MontoTotalGenerado;
-                    wsPlat.Cell(i + 2, 4).Style.NumberFormat.Format = "$#,##0.00";
+                    wsPlat.Cell(i + 2, 4).Style.NumberFormat.Format = "₡#,##0.00";
                 }
                 wsPlat.Columns().AdjustToContents();
             }
@@ -224,11 +224,11 @@ namespace Hotel.WindowsForms.Helpers
                     EstablecerTextoSeguro(wsRes.Cell(i + 2, 7), UiTheme.EtiquetaEstadoLegible(r.Estado));
                     wsRes.Cell(i + 2, 8).Value = r.CantidadHuespedes;
                     wsRes.Cell(i + 2, 9).Value = r.CostoTotal;
-                    wsRes.Cell(i + 2, 9).Style.NumberFormat.Format = "$#,##0.00";
+                    wsRes.Cell(i + 2, 9).Style.NumberFormat.Format = "₡#,##0.00";
                     wsRes.Cell(i + 2, 10).Value = r.TotalPagado;
-                    wsRes.Cell(i + 2, 10).Style.NumberFormat.Format = "$#,##0.00";
+                    wsRes.Cell(i + 2, 10).Style.NumberFormat.Format = "₡#,##0.00";
                     wsRes.Cell(i + 2, 11).Value = r.SaldoPendiente;
-                    wsRes.Cell(i + 2, 11).Style.NumberFormat.Format = "$#,##0.00";
+                    wsRes.Cell(i + 2, 11).Style.NumberFormat.Format = "₡#,##0.00";
                 }
                 wsRes.Columns().AdjustToContents();
             }
@@ -261,11 +261,11 @@ namespace Hotel.WindowsForms.Helpers
                     EstablecerTextoSeguro(wsPed.Cell(i + 2, 7), FormatearServicioPedido(p));
                     EstablecerTextoSeguro(wsPed.Cell(i + 2, 8), UiTheme.EtiquetaEstadoLegible(p.EstadoPedido));
                     wsPed.Cell(i + 2, 9).Value = p.Subtotal;
-                    wsPed.Cell(i + 2, 9).Style.NumberFormat.Format = "$#,##0.00";
+                    wsPed.Cell(i + 2, 9).Style.NumberFormat.Format = "₡#,##0.00";
                     wsPed.Cell(i + 2, 10).Value = p.RecargoServicio;
-                    wsPed.Cell(i + 2, 10).Style.NumberFormat.Format = "$#,##0.00";
+                    wsPed.Cell(i + 2, 10).Style.NumberFormat.Format = "₡#,##0.00";
                     wsPed.Cell(i + 2, 11).Value = p.Total;
-                    wsPed.Cell(i + 2, 11).Style.NumberFormat.Format = "$#,##0.00";
+                    wsPed.Cell(i + 2, 11).Style.NumberFormat.Format = "₡#,##0.00";
                 }
                 wsPed.Columns().AdjustToContents();
             }
@@ -306,7 +306,7 @@ namespace Hotel.WindowsForms.Helpers
                 {
                     page.Size(PageSizes.Letter);
                     page.Margin(30);
-                    page.DefaultTextStyle(x => x.FontSize(9.5f));
+                    page.DefaultTextStyle(x => x.FontFamily("Segoe UI").FontSize(9.5f));
 
                     page.Header().Column(col =>
                     {
@@ -658,7 +658,7 @@ namespace Hotel.WindowsForms.Helpers
                 {
                     page.Size(PageSizes.Letter);
                     page.Margin(35);
-                    page.DefaultTextStyle(x => x.FontSize(10));
+                    page.DefaultTextStyle(x => x.FontFamily("Segoe UI").FontSize(10));
 
                     page.Header().Column(col =>
                     {
@@ -750,7 +750,7 @@ namespace Hotel.WindowsForms.Helpers
                 {
                     page.Size(PageSizes.Letter);
                     page.Margin(35);
-                    page.DefaultTextStyle(x => x.FontSize(10));
+                    page.DefaultTextStyle(x => x.FontFamily("Segoe UI").FontSize(10));
 
                     page.Header().Column(col =>
                     {

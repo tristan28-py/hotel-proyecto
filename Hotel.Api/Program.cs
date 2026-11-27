@@ -20,6 +20,15 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
+var culturaCr = (CultureInfo)new CultureInfo("es-CR").Clone();
+culturaCr.NumberFormat.CurrencySymbol = "₡";
+culturaCr.NumberFormat.CurrencyDecimalSeparator = ".";
+culturaCr.NumberFormat.CurrencyGroupSeparator = ",";
+culturaCr.NumberFormat.CurrencyPositivePattern = 0;
+culturaCr.NumberFormat.CurrencyNegativePattern = 1;
+CultureInfo.DefaultThreadCurrentCulture = culturaCr;
+CultureInfo.DefaultThreadCurrentUICulture = culturaCr;
+
 var builder = WebApplication.CreateBuilder(args);
 
 var jsonWebOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);

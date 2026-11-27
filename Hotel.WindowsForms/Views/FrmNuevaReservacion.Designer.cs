@@ -485,7 +485,7 @@ namespace Hotel.WindowsForms.Views
             // 
             numAnticipo.DecimalPlaces = 2;
             numAnticipo.Location = new Point(132, 56);
-            numAnticipo.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            numAnticipo.Maximum = new decimal(new int[] { 50000000, 0, 0, 0 });
             numAnticipo.Name = "numAnticipo";
             numAnticipo.Size = new Size(220, 24);
             numAnticipo.TabIndex = 4;

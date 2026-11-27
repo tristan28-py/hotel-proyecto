@@ -339,7 +339,7 @@ namespace Hotel.Tests.Unit
 
                 var wsMensual = wb.Worksheet("Ocupación Mensual");
                 Assert.Equal("Año", wsMensual.Cell(1, 1).GetString());
-                Assert.Equal("$#,##0.00", wsMensual.Cell(2, 4).Style.NumberFormat.Format);
+                Assert.Equal("₡#,##0.00", wsMensual.Cell(2, 4).Style.NumberFormat.Format);
                 Assert.Equal(3, wsMensual.RowsUsed().Count()); // encabezado + 2 meses
 
                 var wsIngresos = wb.Worksheet("Ingresos y Pagos");
@@ -348,25 +348,25 @@ namespace Hotel.Tests.Unit
                 Assert.Equal(2, wsIngresos.Cell(5, 2).GetValue<int>());
                 Assert.Equal("Método", wsIngresos.Cell(7, 3).GetString());
                 Assert.Equal("Tarjeta de crédito", wsIngresos.Cell(8, 3).GetString());
-                Assert.Equal("$#,##0.00", wsIngresos.Cell(8, 5).Style.NumberFormat.Format);
+                Assert.Equal("₡#,##0.00", wsIngresos.Cell(8, 5).Style.NumberFormat.Format);
                 Assert.True(wsIngresos.RowsUsed().Count() >= 8);
 
                 var wsPlatillos = wb.Worksheet("Platillos Top");
                 Assert.Equal("Categoría", wsPlatillos.Cell(1, 2).GetString());
-                Assert.Equal("$#,##0.00", wsPlatillos.Cell(2, 4).Style.NumberFormat.Format);
+                Assert.Equal("₡#,##0.00", wsPlatillos.Cell(2, 4).Style.NumberFormat.Format);
                 Assert.Equal(3, wsPlatillos.RowsUsed().Count());
 
                 var wsReservas = wb.Worksheet("Reservaciones");
                 Assert.Equal("Código", wsReservas.Cell(1, 1).GetString());
                 Assert.Equal("Huésped", wsReservas.Cell(1, 2).GetString());
                 Assert.Equal("Habitación", wsReservas.Cell(1, 3).GetString());
-                Assert.Equal("$#,##0.00", wsReservas.Cell(2, 9).Style.NumberFormat.Format);
+                Assert.Equal("₡#,##0.00", wsReservas.Cell(2, 9).Style.NumberFormat.Format);
                 Assert.Equal(3, wsReservas.RowsUsed().Count());
 
                 var wsPedidos = wb.Worksheet("Pedidos Restaurante");
                 Assert.Equal("Habitación", wsPedidos.Cell(1, 5).GetString());
                 Assert.Equal("Huésped", wsPedidos.Cell(1, 6).GetString());
-                Assert.Equal("$#,##0.00", wsPedidos.Cell(2, 11).Style.NumberFormat.Format);
+                Assert.Equal("₡#,##0.00", wsPedidos.Cell(2, 11).Style.NumberFormat.Format);
                 Assert.Equal(3, wsPedidos.RowsUsed().Count());
             }
             finally

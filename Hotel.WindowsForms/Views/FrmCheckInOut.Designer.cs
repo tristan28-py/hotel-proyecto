@@ -510,8 +510,8 @@ namespace Hotel.WindowsForms.Views
             // 
             numAjustes.DecimalPlaces = 2;
             numAjustes.Location = new Point(126, 20);
-            numAjustes.Maximum = new decimal(new int[] { 50000, 0, 0, 0 });
-            numAjustes.Minimum = new decimal(new int[] { 5000, 0, 0, -2147483648 });
+            numAjustes.Maximum = new decimal(new int[] { 10000000, 0, 0, 0 });
+            numAjustes.Minimum = new decimal(new int[] { 10000000, 0, 0, -2147483648 });
             numAjustes.Name = "numAjustes";
             numAjustes.Size = new Size(220, 23);
             numAjustes.TabIndex = 3;
@@ -596,7 +596,7 @@ namespace Hotel.WindowsForms.Views
             // 
             numPago.DecimalPlaces = 2;
             numPago.Location = new Point(126, 20);
-            numPago.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            numPago.Maximum = new decimal(new int[] { 50000000, 0, 0, 0 });
             numPago.Name = "numPago";
             numPago.Size = new Size(220, 23);
             numPago.TabIndex = 3;

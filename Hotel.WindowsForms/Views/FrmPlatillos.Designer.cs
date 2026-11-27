@@ -291,7 +291,7 @@ namespace Hotel.WindowsForms.Views
             numPrecio.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             numPrecio.DecimalPlaces = 2;
             numPrecio.Location = new Point(136, 204);
-            numPrecio.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            numPrecio.Maximum = new decimal(new int[] { 500000, 0, 0, 0 });
             numPrecio.Minimum = new decimal(new int[] { 1, 0, 0, 131072 });
             numPrecio.Name = "numPrecio";
             numPrecio.Size = new Size(216, 23);
@@ -356,7 +356,7 @@ namespace Hotel.WindowsForms.Views
             lblPrecio.Name = "lblPrecio";
             lblPrecio.Size = new Size(63, 15);
             lblPrecio.TabIndex = 4;
-            lblPrecio.Text = "Precio ($):";
+            lblPrecio.Text = "Precio (₡):";
             // 
             // lblDescripcion
             // 

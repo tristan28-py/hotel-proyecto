@@ -47,7 +47,7 @@ namespace Hotel.WindowsForms.Views
             InitializeComponent();
             _fotoHero = ImagenPlatilloHelper.ObtenerFotoHero();
             _fotoSuiteDestacada = ImagenPlatilloHelper.ObtenerFotoSuite("Suite Presidencial", "303", true, true);
-            AplicarEsteticaEditorial();
+            AplicarEstilosVisuales();
             ConstruirWorkspaceInferior();
 
             _panelAsistente = new PanelAsistenteSoporte
@@ -100,7 +100,7 @@ namespace Hotel.WindowsForms.Views
 
         private string RolActual => _app?.SesionActual?.Rol ?? "Administrador";
 
-        private void AplicarEsteticaEditorial()
+        private void AplicarEstilosVisuales()
         {
             UiTheme.HabilitarDoubleBuffer(this);
             UiTheme.HabilitarDoubleBuffer(pnlDashboard);
@@ -762,7 +762,7 @@ namespace Hotel.WindowsForms.Views
             _ => "Buenas noches"
         };
 
-        private static string FechaEditorialHoy()
+        private static string FormatearFechaHoy()
         {
             var cultura = new CultureInfo("es-ES");
             string texto = DateTime.Now.ToString("dddd, d 'de' MMMM 'de' yyyy", cultura);
@@ -797,7 +797,7 @@ namespace Hotel.WindowsForms.Views
             _panelAsistente.ActualizarPerfilSesion();
 
             string primerNombre = sesion.NombreCompleto.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? sesion.NombreCompleto;
-            string fechaHoy = FechaEditorialHoy();
+            string fechaHoy = FormatearFechaHoy();
 
             if (esCliente)
             {

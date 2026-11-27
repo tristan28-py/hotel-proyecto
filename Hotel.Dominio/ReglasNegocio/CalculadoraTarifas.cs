@@ -21,8 +21,8 @@ namespace Hotel.Dominio.ReglasNegocio
     public static class CalculadoraTarifas
     {
         public const decimal PorcentajeAnticipoDefault = 0.30m;
-        public const decimal PorcentajeIvaDefault = 0.16m;
-        public const decimal RecargoPorPersonaExtraNoche = 25.00m;
+        public const decimal PorcentajeIvaDefault = 0.13m;
+        public const decimal RecargoPorPersonaExtraNoche = 12500.00m;
         public const decimal DescuentoClienteFrecuentePct = 0.10m;
 
         public static ResultadoCalculoTarifa Calcular(

@@ -15,10 +15,8 @@ namespace Hotel.WindowsForms.Views
         private readonly int _baseAltoLogin;
         private readonly int _baseAnchoRegistro;
         private readonly int _baseAltoRegistro;
-        private readonly int _baseBtnDemoAlto;
         private bool _ajustandoLayout;
         private bool _autenticando;
-        private int _marcaSeparatorY;
         private int _apiCheckVersion;
 
         public FrmLogin()
@@ -28,7 +26,6 @@ namespace Hotel.WindowsForms.Views
             _baseAltoLogin = pnlLoginContenedor.Height;
             _baseAnchoRegistro = pnlRegistroContenedor.Width;
             _baseAltoRegistro = pnlRegistroContenedor.Height;
-            _baseBtnDemoAlto = btnDemoAdmin.Height;
 
             cboRegTipoDoc.SelectedIndex = 0;
             _fotoHero = ImagenPlatilloHelper.ObtenerFotoHero();
@@ -53,10 +50,6 @@ namespace Hotel.WindowsForms.Views
 
             ConfigurarInputsModernos(tabLogin);
             ConfigurarInputsModernos(tabRegistro);
-
-            EstilizarBotonSobreFoto(btnDemoAdmin, destacado: true);
-            EstilizarBotonSobreFoto(btnDemoRecep, destacado: false);
-            EstilizarBotonSobreFoto(btnDemoCliente, destacado: false);
 
             Resize += (_, _) => AjustarLayoutResponsive();
             pnlMarca.Resize += (_, _) =>
@@ -161,39 +154,17 @@ namespace Hotel.WindowsForms.Views
 
             int padX = Math.Clamp(w / 14, LogicalToDeviceUnits(24), LogicalToDeviceUnits(34));
             int contentW = Math.Max(LogicalToDeviceUnits(220), w - padX * 2);
-
-            int btnH = Math.Max(_baseBtnDemoAlto, LogicalToDeviceUnits(32));
-            int bottomMargin = Math.Clamp(h / 24, LogicalToDeviceUnits(20), LogicalToDeviceUnits(32));
-            int btnY = Math.Max(LogicalToDeviceUnits(220), h - bottomMargin - btnH);
-            int lblDemoH = Math.Max(LogicalToDeviceUnits(15), lblAccesosDemo.GetPreferredSize(new Size(contentW, 0)).Height);
-            int lblDemoY = Math.Max(LogicalToDeviceUnits(195), btnY - lblDemoH - LogicalToDeviceUnits(8));
-            int lineY = Math.Max(LogicalToDeviceUnits(180), lblDemoY - LogicalToDeviceUnits(14));
-            _marcaSeparatorY = lineY;
-
-            // Distribución horizontal de botones demo sin recorte lateral
-            int gap = w >= LogicalToDeviceUnits(420) ? LogicalToDeviceUnits(10) : LogicalToDeviceUnits(8);
-            int anchoBotones = contentW - gap * 2;
-            int baseW = anchoBotones / 3;
-            int adminW = baseW + LogicalToDeviceUnits(8);
-            int recepW = baseW - LogicalToDeviceUnits(2);
-            int clienteW = Math.Max(LogicalToDeviceUnits(70), anchoBotones - adminW - recepW);
+            int bottomMargin = Math.Clamp(h / 18, LogicalToDeviceUnits(28), LogicalToDeviceUnits(48));
 
             pnlMarca.SuspendLayout();
             try
             {
-                lblAccesosDemo.MaximumSize = new Size(contentW, 0);
-                lblAccesosDemo.Location = new Point(padX, lblDemoY);
-
-                btnDemoAdmin.SetBounds(padX, btnY, adminW, btnH);
-                btnDemoRecep.SetBounds(btnDemoAdmin.Right + gap, btnY, recepW, btnH);
-                btnDemoCliente.SetBounds(btnDemoRecep.Right + gap, btnY, clienteW, btnH);
-
                 lblDescripcionMarca.MaximumSize = new Size(contentW, 0);
                 lblSubtituloMarca.MaximumSize = new Size(contentW, 0);
                 lblNombreHotel.MaximumSize = new Size(contentW, 0);
 
                 int descH = lblDescripcionMarca.GetPreferredSize(new Size(contentW, 0)).Height;
-                int descY = Math.Max(LogicalToDeviceUnits(120), lineY - LogicalToDeviceUnits(18) - descH);
+                int descY = Math.Max(LogicalToDeviceUnits(120), h - bottomMargin - descH);
                 int lineaY = Math.Max(LogicalToDeviceUnits(104), descY - LogicalToDeviceUnits(14));
 
                 int subH = lblSubtituloMarca.GetPreferredSize(new Size(contentW, 0)).Height;
@@ -320,36 +291,6 @@ namespace Hotel.WindowsForms.Views
             }
         }
 
-        private static void EstilizarBotonSobreFoto(Button btn, bool destacado)
-        {
-            btn.FlatStyle = FlatStyle.Flat;
-            btn.FlatAppearance.BorderSize = 0;
-            btn.Cursor = Cursors.Hand;
-            btn.UseVisualStyleBackColor = false;
-            UiTheme.HabilitarDoubleBuffer(btn);
-
-            bool hovered = false;
-            btn.MouseEnter += (_, _) => { hovered = true; btn.Invalidate(); };
-            btn.MouseLeave += (_, _) => { hovered = false; btn.Invalidate(); };
-            btn.Paint += (_, e) =>
-            {
-                var g = e.Graphics;
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
-
-                g.Clear(Color.FromArgb(20, 31, 27));
-                var rect = new RectangleF(0.5f, 0.5f, Math.Max(1f, btn.Width - 2f), Math.Max(1f, btn.Height - 2f));
-                using var path = UiTheme.CrearRutaRedondeada(rect, 6f);
-                using var bg = new SolidBrush(hovered ? Color.FromArgb(46, 72, 62) : Color.FromArgb(30, 48, 41));
-                g.FillPath(bg, path);
-                using var pen = new Pen(destacado ? Color.FromArgb(208, 174, 128) : Color.FromArgb(120, 145, 136), 1f);
-                g.DrawPath(pen, path);
-
-                TextRenderer.DrawText(g, btn.Text, btn.Font, btn.ClientRectangle, Color.FromArgb(247, 244, 238),
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            };
-        }
-
         private void PnlMarca_Paint(object? sender, PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -386,15 +327,6 @@ namespace Hotel.WindowsForms.Views
                 grad.WrapMode = WrapMode.TileFlipXY;
                 g.FillRectangle(grad, rect);
             }
-
-            int padX = Math.Clamp(rect.Width / 14, LogicalToDeviceUnits(24), LogicalToDeviceUnits(34));
-            int minLineY = LogicalToDeviceUnits(180);
-            int lineY = _marcaSeparatorY > 0
-                ? Math.Clamp(_marcaSeparatorY, minLineY, Math.Max(minLineY, rect.Height - LogicalToDeviceUnits(72)))
-                : Math.Max(minLineY, rect.Height - LogicalToDeviceUnits(104));
-
-            using var pen = new Pen(Color.FromArgb(65, 245, 242, 236), 1f);
-            g.DrawLine(pen, padX, lineY, rect.Width - padX, lineY);
         }
 
         private void EstablecerEstadoApi(string mensaje, Color color)
@@ -482,33 +414,6 @@ namespace Hotel.WindowsForms.Views
             AcceptButton = btnIngresar;
             EstablecerAutenticando(false);
             EstablecerEstadoApi("Sesión cerrada. Verificando disponibilidad del servidor...", UiTheme.TextoSuave);
-        }
-
-        private void btnDemoAdmin_Click(object? sender, EventArgs e)
-        {
-            _apiCheckVersion++;
-            tabAuth.SelectedIndex = 0;
-            txtUsuario.Text = "admin";
-            txtPassword.Text = "admin123";
-            EstablecerEstadoApi("Credenciales de Administrador cargadas.", UiTheme.TextoSuave);
-        }
-
-        private void btnDemoRecep_Click(object? sender, EventArgs e)
-        {
-            _apiCheckVersion++;
-            tabAuth.SelectedIndex = 0;
-            txtUsuario.Text = "recepcion";
-            txtPassword.Text = "recep123";
-            EstablecerEstadoApi("Credenciales de Recepción cargadas.", UiTheme.TextoSuave);
-        }
-
-        private void btnDemoCliente_Click(object? sender, EventArgs e)
-        {
-            _apiCheckVersion++;
-            tabAuth.SelectedIndex = 0;
-            txtUsuario.Text = "cliente";
-            txtPassword.Text = "cliente123";
-            EstablecerEstadoApi("Credenciales de Huésped cargadas.", UiTheme.TextoSuave);
         }
 
         private bool IntentarActualizarUrlApi()

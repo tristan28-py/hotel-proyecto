@@ -343,7 +343,7 @@ namespace Hotel.WindowsForms.Views
             numTarifaMin.Increment = new decimal(new int[] { 10, 0, 0, 0 });
             numTarifaMin.Location = new Point(616, 11);
             numTarifaMin.Margin = new Padding(3, 3, 10, 4);
-            numTarifaMin.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            numTarifaMin.Maximum = new decimal(new int[] { 10000000, 0, 0, 0 });
             numTarifaMin.Name = "numTarifaMin";
             numTarifaMin.Size = new Size(92, 23);
             numTarifaMin.TabIndex = 7;
@@ -365,7 +365,7 @@ namespace Hotel.WindowsForms.Views
             numTarifaMax.Increment = new decimal(new int[] { 10, 0, 0, 0 });
             numTarifaMax.Location = new Point(788, 11);
             numTarifaMax.Margin = new Padding(3, 3, 10, 4);
-            numTarifaMax.Maximum = new decimal(new int[] { 100000, 0, 0, 0 });
+            numTarifaMax.Maximum = new decimal(new int[] { 10000000, 0, 0, 0 });
             numTarifaMax.Name = "numTarifaMax";
             numTarifaMax.Size = new Size(92, 23);
             numTarifaMax.TabIndex = 9;

@@ -6,7 +6,7 @@ namespace Hotel.WindowsForms.Helpers
 {
     public static class UiTheme
     {
-        // Paleta editorial inspirada en hotelería boutique costera (Aman, Rosewood, Nayara Costa Rica) y Mews PMS
+        // Paleta de colores base del sistema hotelero
         public static readonly Color FondoPrincipal = Color.FromArgb(245, 242, 236);   // #F5F2EC Arena suave
         public static readonly Color SuperficieLino = Color.FromArgb(239, 236, 229);   // #EFECE5 Lino / encabezados
         public static readonly Color SidebarFondo = Color.FromArgb(26, 44, 38);        // #1A2C26 Ciprés profundo

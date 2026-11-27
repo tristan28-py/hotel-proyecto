@@ -125,7 +125,7 @@ namespace Hotel.Tests
                 Nombre = "Tipo Mega Precio",
                 CapacidadAdultos = 1,
                 CapacidadNinos = 0,
-                PrecioBasePorNoche = 100_000.01m
+                PrecioBasePorNoche = 10_000_000.01m
             });
             Assert.False(resPrecioExcesivo.Success);
             Assert.Equal(400, resPrecioExcesivo.StatusCode);

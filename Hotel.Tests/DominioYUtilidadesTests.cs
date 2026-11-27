@@ -137,7 +137,7 @@ namespace Hotel.Tests
         {
             var opciones = new OpcionesHotel();
             Assert.Equal("Central America Standard Time", opciones.TimeZoneId);
-            Assert.Equal(0.16m, opciones.PorcentajeIva);
+            Assert.Equal(0.13m, opciones.PorcentajeIva);
             Assert.Equal(new TimeOnly(6, 0), opciones.HoraAperturaRestaurante);
             Assert.Equal(new TimeOnly(23, 0), opciones.HoraCierreRestaurante);
             Assert.Equal(15, opciones.MinutosLimiteModificacionPedido);

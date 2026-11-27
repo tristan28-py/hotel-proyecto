@@ -40,13 +40,15 @@ namespace Hotel.Tests.Unit
                 var pnlLoginContenedor = EncontrarControl<Panel>(frm, "pnlLoginContenedor");
                 var pnlRegistroContenedor = EncontrarControl<Panel>(frm, "pnlRegistroContenedor");
                 var lblNombreHotel = EncontrarControl<Label>(frm, "lblNombreHotel");
-                var btnDemoAdmin = EncontrarControl<Button>(frm, "btnDemoAdmin");
-                var btnDemoCliente = EncontrarControl<Button>(frm, "btnDemoCliente");
+                var lblDescripcionMarca = EncontrarControl<Label>(frm, "lblDescripcionMarca");
 
                 Assert.True(tabLogin.AutoScroll);
                 Assert.True(tabRegistro.AutoScroll);
                 Assert.Same(tabLogin, pnlLoginContenedor.Parent);
                 Assert.Same(tabRegistro, pnlRegistroContenedor.Parent);
+                Assert.Empty(frm.Controls.Find("btnDemoAdmin", true));
+                Assert.Empty(frm.Controls.Find("btnDemoRecep", true));
+                Assert.Empty(frm.Controls.Find("btnDemoCliente", true));
 
                 var tamanos = new[]
                 {
@@ -73,12 +75,12 @@ namespace Hotel.Tests.Unit
                     Assert.InRange(pnlMarca.Width, frm.LogicalToDeviceUnits(340), frm.LogicalToDeviceUnits(560));
                     Assert.True(tabAuth.Width > 300, $"tabAuth.Width={tabAuth.Width} en {tamano}");
                     Assert.True(tabAuth.Height > 300, $"tabAuth.Height={tabAuth.Height} en {tamano}");
-                    Assert.True(lblNombreHotel.Bottom < btnDemoAdmin.Top,
-                        $"lblNombreHotel ({lblNombreHotel.Bottom}) colisionó con btnDemoAdmin ({btnDemoAdmin.Top}) en {tamano}");
-                    Assert.True(btnDemoAdmin.Bottom <= pnlMarca.ClientSize.Height,
-                        $"btnDemoAdmin ({btnDemoAdmin.Bottom}) excedió pnlMarca ({pnlMarca.ClientSize.Height}) en {tamano}");
-                    Assert.True(btnDemoCliente.Right <= pnlMarca.ClientSize.Width,
-                        $"btnDemoCliente ({btnDemoCliente.Right}) excedió ancho de pnlMarca ({pnlMarca.ClientSize.Width}) en {tamano}");
+                    Assert.True(lblNombreHotel.Bottom < lblDescripcionMarca.Top,
+                        $"lblNombreHotel ({lblNombreHotel.Bottom}) colisionó con lblDescripcionMarca ({lblDescripcionMarca.Top}) en {tamano}");
+                    Assert.True(lblDescripcionMarca.Bottom <= pnlMarca.ClientSize.Height,
+                        $"lblDescripcionMarca ({lblDescripcionMarca.Bottom}) excedió pnlMarca ({pnlMarca.ClientSize.Height}) en {tamano}");
+                    Assert.True(lblDescripcionMarca.Right <= pnlMarca.ClientSize.Width,
+                        $"lblDescripcionMarca ({lblDescripcionMarca.Right}) excedió ancho de pnlMarca ({pnlMarca.ClientSize.Width}) en {tamano}");
                     Assert.True(pnlLoginContenedor.Width <= maxContenedorEsperado,
                         $"pnlLoginContenedor.Width={pnlLoginContenedor.Width} excedió {maxContenedorEsperado} en {tamano}");
                     Assert.True(pnlRegistroContenedor.Width <= maxContenedorEsperado,
@@ -566,8 +568,8 @@ namespace Hotel.Tests.Unit
 
                     Assert.Equal(100m, numPiso.Maximum);
                     Assert.Equal(40m, numFiltroCapacidad.Maximum);
-                    Assert.Equal(100000m, numTarifaMin.Maximum);
-                    Assert.Equal(100000m, numTarifaMax.Maximum);
+                    Assert.Equal(10000000m, numTarifaMin.Maximum);
+                    Assert.Equal(10000000m, numTarifaMax.Maximum);
 
                     Control[] filtros =
                     {
@@ -644,7 +646,7 @@ namespace Hotel.Tests.Unit
                             $"FrmTipoHabitacion splitPrincipal debe mantener ambos paneles > 0 en {tamano}");
                     }
 
-                    Assert.Equal(100000m, EncontrarControl<NumericUpDown>(frmTipos, "numPrecio").Maximum);
+                    Assert.Equal(10000000m, EncontrarControl<NumericUpDown>(frmTipos, "numPrecio").Maximum);
                     Assert.Equal(20m, EncontrarControl<NumericUpDown>(frmTipos, "numAdultos").Maximum);
                     Assert.Equal(20m, EncontrarControl<NumericUpDown>(frmTipos, "numNinos").Maximum);
 
@@ -891,7 +893,7 @@ namespace Hotel.Tests.Unit
                             Descripcion = "Capacidad extrema de prueba",
                             CapacidadAdultos = 25,
                             CapacidadNinos = -2,
-                            PrecioBasePorNoche = 250000m
+                            PrecioBasePorNoche = 25000000m
                         }
                     };
 

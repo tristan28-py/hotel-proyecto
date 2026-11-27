@@ -299,7 +299,7 @@ namespace Hotel.WindowsForms.Views
             lblTotalPedido.Name = "lblTotalPedido";
             lblTotalPedido.Size = new Size(424, 20);
             lblTotalPedido.TabIndex = 10;
-            lblTotalPedido.Text = "Subtotal: $0.00 | Recargo: $0.00 | Total: $0.00";
+            lblTotalPedido.Text = "Subtotal: ₡0.00 | Recargo: ₡0.00 | Total: ₡0.00";
             // 
             // dgvCarrito
             // 

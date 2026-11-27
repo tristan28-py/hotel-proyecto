@@ -88,11 +88,11 @@ namespace Hotel.Tests
             Assert.False(resSubCentavo.Success);
             Assert.Equal(400, resSubCentavo.StatusCode);
 
-            // Monto excesivo (> 1,000,000) -> 400
+            // Monto excesivo (> 50,000,000) -> 400
             var resExcesivo = await pagoLn.RegistrarPagoAsync(new ETPago
             {
                 ReservacionId = reserva.Id,
-                Monto = 1_000_000.01m,
+                Monto = 50_000_000.01m,
                 MetodoPago = MetodoPagoConst.Efectivo,
                 TipoComprobante = TipoComprobanteConst.Recibo
             });
