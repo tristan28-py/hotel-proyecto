@@ -1,3 +1,4 @@
+using System.Globalization;
 using ClosedXML.Excel;
 using Hotel.WindowsForms.Models;
 using QuestPDF.Fluent;
@@ -24,8 +25,8 @@ namespace Hotel.WindowsForms.Helpers
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
 
-            var listaMensual = (mensual ?? new List<ResumenMensualOcupacionModel>()).Where(m => m != null).ToList();
-            var listaPlatillos = (platillosTop ?? new List<PlatilloMasSolicitadoModel>()).Where(p => p != null).ToList();
+            var listaMensual = mensual?.Where(m => m != null).ToList();
+            var listaPlatillos = platillosTop?.Where(p => p != null).ToList();
             var listaReservas = reservaciones?.Where(r => r != null).ToList();
             var listaPedidos = pedidos?.Where(p => p != null).ToList();
 
@@ -71,7 +72,7 @@ namespace Hotel.WindowsForms.Helpers
                 for (int i = 0; i < dias.Count; i++)
                 {
                     var d = dias[i];
-                    wsPer.Cell(i + 13, 1).Value = d.Fecha.ToString("yyyy-MM-dd");
+                    wsPer.Cell(i + 13, 1).Value = d.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                     wsPer.Cell(i + 13, 2).Value = d.Ocupadas;
                     wsPer.Cell(i + 13, 3).Value = d.Reservadas;
                     wsPer.Cell(i + 13, 4).Value = d.Disponibles;
@@ -98,10 +99,10 @@ namespace Hotel.WindowsForms.Helpers
                 for (int i = 0; i < habs.Count; i++)
                 {
                     var h = habs[i];
-                    wsHab.Cell(i + 2, 1).Value = h.Numero;
+                    EstablecerTextoSeguro(wsHab.Cell(i + 2, 1), h.Numero);
                     wsHab.Cell(i + 2, 2).Value = h.Piso;
-                    wsHab.Cell(i + 2, 3).Value = h.TipoHabitacion;
-                    wsHab.Cell(i + 2, 4).Value = UiTheme.EtiquetaEstadoLegible(h.EstadoOperativoActual);
+                    EstablecerTextoSeguro(wsHab.Cell(i + 2, 3), h.TipoHabitacion);
+                    EstablecerTextoSeguro(wsHab.Cell(i + 2, 4), UiTheme.EtiquetaEstadoLegible(h.EstadoOperativoActual));
                     wsHab.Cell(i + 2, 5).Value = h.Activa ? "Sí" : "No";
                     wsHab.Cell(i + 2, 6).Value = h.NochesOcupadas;
                     wsHab.Cell(i + 2, 7).Value = h.NochesReservadas;
@@ -113,23 +114,26 @@ namespace Hotel.WindowsForms.Helpers
                 wsHab.Columns().AdjustToContents();
             }
 
-            var wsMensual = wb.Worksheets.Add("Ocupación Mensual");
-            wsMensual.Cell(1, 1).Value = "Año";
-            wsMensual.Cell(1, 2).Value = "Mes";
-            wsMensual.Cell(1, 3).Value = "Reservaciones";
-            wsMensual.Cell(1, 4).Value = "Total Facturado";
-            wsMensual.Row(1).Style.Font.Bold = true;
-
-            for (int i = 0; i < listaMensual.Count; i++)
+            if (listaMensual != null)
             {
-                var r = listaMensual[i];
-                wsMensual.Cell(i + 2, 1).Value = r.Anio;
-                wsMensual.Cell(i + 2, 2).Value = r.MesNombre;
-                wsMensual.Cell(i + 2, 3).Value = r.CantidadReservaciones;
-                wsMensual.Cell(i + 2, 4).Value = r.TotalFacturado;
-                wsMensual.Cell(i + 2, 4).Style.NumberFormat.Format = "$#,##0.00";
+                var wsMensual = wb.Worksheets.Add("Ocupación Mensual");
+                wsMensual.Cell(1, 1).Value = "Año";
+                wsMensual.Cell(1, 2).Value = "Mes";
+                wsMensual.Cell(1, 3).Value = "Reservaciones";
+                wsMensual.Cell(1, 4).Value = "Total Facturado";
+                wsMensual.Row(1).Style.Font.Bold = true;
+
+                for (int i = 0; i < listaMensual.Count; i++)
+                {
+                    var r = listaMensual[i];
+                    wsMensual.Cell(i + 2, 1).Value = r.Anio;
+                    EstablecerTextoSeguro(wsMensual.Cell(i + 2, 2), r.MesNombre);
+                    wsMensual.Cell(i + 2, 3).Value = r.CantidadReservaciones;
+                    wsMensual.Cell(i + 2, 4).Value = r.TotalFacturado;
+                    wsMensual.Cell(i + 2, 4).Style.NumberFormat.Format = "$#,##0.00";
+                }
+                wsMensual.Columns().AdjustToContents();
             }
-            wsMensual.Columns().AdjustToContents();
 
             if (ingresos != null)
             {
@@ -145,46 +149,52 @@ namespace Hotel.WindowsForms.Helpers
                 wsIng.Cell(4, 1).Value = "Total Consumos Restaurante";
                 wsIng.Cell(4, 2).Value = ingresos.TotalConsumosRestaurante;
                 wsIng.Cell(4, 2).Style.NumberFormat.Format = "$#,##0.00";
-                wsIng.Range(1, 1, 4, 1).Style.Font.Bold = true;
+                wsIng.Cell(5, 1).Value = "Cantidad de Transacciones";
+                wsIng.Cell(5, 2).Value = ingresos.CantidadTransacciones;
+                wsIng.Range(1, 1, 5, 1).Style.Font.Bold = true;
 
-                wsIng.Cell(6, 1).Value = "Fecha Pago";
-                wsIng.Cell(6, 2).Value = "Reserva";
-                wsIng.Cell(6, 3).Value = "Método";
-                wsIng.Cell(6, 4).Value = "Comprobante";
-                wsIng.Cell(6, 5).Value = "Monto";
-                wsIng.Row(6).Style.Font.Bold = true;
+                wsIng.Cell(7, 1).Value = "Fecha Pago";
+                wsIng.Cell(7, 2).Value = "Reserva";
+                wsIng.Cell(7, 3).Value = "Método";
+                wsIng.Cell(7, 4).Value = "Comprobante";
+                wsIng.Cell(7, 5).Value = "Monto";
+                wsIng.Row(7).Style.Font.Bold = true;
 
                 var pagos = (ingresos.DetallePagos ?? new List<PagoModel>()).Where(p => p != null).ToList();
                 for (int i = 0; i < pagos.Count; i++)
                 {
                     var p = pagos[i];
-                    wsIng.Cell(i + 7, 1).Value = FormatearFechaExcelLocal(p.FechaPago);
-                    wsIng.Cell(i + 7, 2).Value = string.IsNullOrWhiteSpace(p.CodigoReservacion) ? "-" : p.CodigoReservacion;
-                    wsIng.Cell(i + 7, 3).Value = FormatearMetodoPago(p.MetodoPago);
-                    wsIng.Cell(i + 7, 4).Value = $"{p.TipoComprobante} {p.NumeroComprobante}".Trim();
-                    wsIng.Cell(i + 7, 5).Value = p.Monto;
-                    wsIng.Cell(i + 7, 5).Style.NumberFormat.Format = "$#,##0.00";
+                    string comprobante = FormatearComprobantePago(p);
+                    wsIng.Cell(i + 8, 1).Value = FormatearFechaExcelLocal(p.FechaPago);
+                    EstablecerTextoSeguro(wsIng.Cell(i + 8, 2), string.IsNullOrWhiteSpace(p.CodigoReservacion) ? "-" : p.CodigoReservacion);
+                    EstablecerTextoSeguro(wsIng.Cell(i + 8, 3), FormatearMetodoPago(p.MetodoPago));
+                    EstablecerTextoSeguro(wsIng.Cell(i + 8, 4), comprobante);
+                    wsIng.Cell(i + 8, 5).Value = p.Monto;
+                    wsIng.Cell(i + 8, 5).Style.NumberFormat.Format = "$#,##0.00";
                 }
                 wsIng.Columns().AdjustToContents();
             }
 
-            var wsPlat = wb.Worksheets.Add("Platillos Top");
-            wsPlat.Cell(1, 1).Value = "Platillo";
-            wsPlat.Cell(1, 2).Value = "Categoría";
-            wsPlat.Cell(1, 3).Value = "Cantidad";
-            wsPlat.Cell(1, 4).Value = "Monto Generado";
-            wsPlat.Row(1).Style.Font.Bold = true;
-
-            for (int i = 0; i < listaPlatillos.Count; i++)
+            if (listaPlatillos != null)
             {
-                var p = listaPlatillos[i];
-                wsPlat.Cell(i + 2, 1).Value = p.Nombre;
-                wsPlat.Cell(i + 2, 2).Value = p.Categoria;
-                wsPlat.Cell(i + 2, 3).Value = p.CantidadTotalSolicitada;
-                wsPlat.Cell(i + 2, 4).Value = p.MontoTotalGenerado;
-                wsPlat.Cell(i + 2, 4).Style.NumberFormat.Format = "$#,##0.00";
+                var wsPlat = wb.Worksheets.Add("Platillos Top");
+                wsPlat.Cell(1, 1).Value = "Platillo";
+                wsPlat.Cell(1, 2).Value = "Categoría";
+                wsPlat.Cell(1, 3).Value = "Cantidad";
+                wsPlat.Cell(1, 4).Value = "Monto Generado";
+                wsPlat.Row(1).Style.Font.Bold = true;
+
+                for (int i = 0; i < listaPlatillos.Count; i++)
+                {
+                    var p = listaPlatillos[i];
+                    EstablecerTextoSeguro(wsPlat.Cell(i + 2, 1), p.Nombre);
+                    EstablecerTextoSeguro(wsPlat.Cell(i + 2, 2), p.Categoria);
+                    wsPlat.Cell(i + 2, 3).Value = p.CantidadTotalSolicitada;
+                    wsPlat.Cell(i + 2, 4).Value = p.MontoTotalGenerado;
+                    wsPlat.Cell(i + 2, 4).Style.NumberFormat.Format = "$#,##0.00";
+                }
+                wsPlat.Columns().AdjustToContents();
             }
-            wsPlat.Columns().AdjustToContents();
 
             if (listaReservas != null)
             {
@@ -205,13 +215,13 @@ namespace Hotel.WindowsForms.Helpers
                 for (int i = 0; i < listaReservas.Count; i++)
                 {
                     var r = listaReservas[i];
-                    wsRes.Cell(i + 2, 1).Value = r.Codigo;
-                    wsRes.Cell(i + 2, 2).Value = string.IsNullOrWhiteSpace(r.ClienteNombreCompleto) ? "-" : r.ClienteNombreCompleto;
-                    wsRes.Cell(i + 2, 3).Value = string.IsNullOrWhiteSpace(r.HabitacionNumero) ? "-" : r.HabitacionNumero;
-                    wsRes.Cell(i + 2, 4).Value = string.IsNullOrWhiteSpace(r.TipoHabitacionNombre) ? "-" : r.TipoHabitacionNombre;
-                    wsRes.Cell(i + 2, 5).Value = r.FechaInicio.ToString("yyyy-MM-dd");
-                    wsRes.Cell(i + 2, 6).Value = r.FechaFin.ToString("yyyy-MM-dd");
-                    wsRes.Cell(i + 2, 7).Value = UiTheme.EtiquetaEstadoLegible(r.Estado);
+                    EstablecerTextoSeguro(wsRes.Cell(i + 2, 1), string.IsNullOrWhiteSpace(r.Codigo) ? "-" : r.Codigo);
+                    EstablecerTextoSeguro(wsRes.Cell(i + 2, 2), string.IsNullOrWhiteSpace(r.ClienteNombreCompleto) ? "-" : r.ClienteNombreCompleto);
+                    EstablecerTextoSeguro(wsRes.Cell(i + 2, 3), string.IsNullOrWhiteSpace(r.HabitacionNumero) ? "-" : r.HabitacionNumero);
+                    EstablecerTextoSeguro(wsRes.Cell(i + 2, 4), string.IsNullOrWhiteSpace(r.TipoHabitacionNombre) ? "-" : r.TipoHabitacionNombre);
+                    wsRes.Cell(i + 2, 5).Value = r.FechaInicio.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    wsRes.Cell(i + 2, 6).Value = r.FechaFin.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    EstablecerTextoSeguro(wsRes.Cell(i + 2, 7), UiTheme.EtiquetaEstadoLegible(r.Estado));
                     wsRes.Cell(i + 2, 8).Value = r.CantidadHuespedes;
                     wsRes.Cell(i + 2, 9).Value = r.CostoTotal;
                     wsRes.Cell(i + 2, 9).Style.NumberFormat.Format = "$#,##0.00";
@@ -245,11 +255,11 @@ namespace Hotel.WindowsForms.Helpers
                     wsPed.Cell(i + 2, 1).Value = p.Id;
                     wsPed.Cell(i + 2, 2).Value = FormatearFechaExcelLocal(p.FechaPedido);
                     wsPed.Cell(i + 2, 3).Value = FormatearFechaExcelLocal(p.FechaHoraDeseada);
-                    wsPed.Cell(i + 2, 4).Value = string.IsNullOrWhiteSpace(p.CodigoReservacion) ? $"#{p.ReservacionId}" : p.CodigoReservacion;
-                    wsPed.Cell(i + 2, 5).Value = string.IsNullOrWhiteSpace(p.HabitacionNumero) ? "-" : p.HabitacionNumero;
-                    wsPed.Cell(i + 2, 6).Value = string.IsNullOrWhiteSpace(p.ClienteNombre) ? "-" : p.ClienteNombre;
-                    wsPed.Cell(i + 2, 7).Value = FormatearServicioPedido(p);
-                    wsPed.Cell(i + 2, 8).Value = UiTheme.EtiquetaEstadoLegible(p.EstadoPedido);
+                    EstablecerTextoSeguro(wsPed.Cell(i + 2, 4), string.IsNullOrWhiteSpace(p.CodigoReservacion) ? $"#{p.ReservacionId}" : p.CodigoReservacion);
+                    EstablecerTextoSeguro(wsPed.Cell(i + 2, 5), string.IsNullOrWhiteSpace(p.HabitacionNumero) ? "-" : p.HabitacionNumero);
+                    EstablecerTextoSeguro(wsPed.Cell(i + 2, 6), string.IsNullOrWhiteSpace(p.ClienteNombre) ? "-" : p.ClienteNombre);
+                    EstablecerTextoSeguro(wsPed.Cell(i + 2, 7), FormatearServicioPedido(p));
+                    EstablecerTextoSeguro(wsPed.Cell(i + 2, 8), UiTheme.EtiquetaEstadoLegible(p.EstadoPedido));
                     wsPed.Cell(i + 2, 9).Value = p.Subtotal;
                     wsPed.Cell(i + 2, 9).Style.NumberFormat.Format = "$#,##0.00";
                     wsPed.Cell(i + 2, 10).Value = p.RecargoServicio;
@@ -258,6 +268,15 @@ namespace Hotel.WindowsForms.Helpers
                     wsPed.Cell(i + 2, 11).Style.NumberFormat.Format = "$#,##0.00";
                 }
                 wsPed.Columns().AdjustToContents();
+            }
+
+            if (wb.Worksheets.Count == 0)
+            {
+                var wsResumen = wb.Worksheets.Add("Resumen");
+                wsResumen.Cell(1, 1).Value = "Estado";
+                wsResumen.Cell(1, 2).Value = "No hay datos disponibles para exportar.";
+                wsResumen.Cell(1, 1).Style.Font.Bold = true;
+                wsResumen.Columns().AdjustToContents();
             }
 
             wb.SaveAs(rutaArchivo);
@@ -274,10 +293,12 @@ namespace Hotel.WindowsForms.Helpers
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(rutaArchivo);
 
-            var listaMensual = (mensual ?? new List<ResumenMensualOcupacionModel>()).Where(m => m != null).ToList();
-            var listaPlatillos = (platillosTop ?? new List<PlatilloMasSolicitadoModel>()).Where(p => p != null).ToList();
+            var listaMensual = mensual?.Where(m => m != null).ToList();
+            var listaPlatillos = platillosTop?.Where(p => p != null).ToList();
             var listaReservas = reservaciones?.Where(r => r != null).ToList();
             var listaPedidos = pedidos?.Where(p => p != null).ToList();
+            bool hayAlgunaSeccion = ocupacionPeriodo != null || ingresos != null || listaMensual != null ||
+                listaPlatillos != null || listaReservas != null || listaPedidos != null;
 
             Document.Create(container =>
             {
@@ -301,6 +322,11 @@ namespace Hotel.WindowsForms.Helpers
                     page.Content().PaddingVertical(12).Column(col =>
                     {
                         col.Spacing(12);
+
+                        if (!hayAlgunaSeccion)
+                        {
+                            col.Item().Text("No hay datos disponibles para exportar.").FontColor("#6D675E");
+                        }
 
                         if (ocupacionPeriodo != null)
                         {
@@ -332,19 +358,19 @@ namespace Hotel.WindowsForms.Helpers
                                     });
                                     table.Header(h =>
                                     {
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Fecha").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Ocupadas").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Reservadas").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Disponibles").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Fuera serv.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Fecha").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Ocupadas").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Reservadas").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Disponibles").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Fuera serv.").Bold().FontSize(8.5f);
                                     });
                                     foreach (var d in dias)
                                     {
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(d.Fecha.ToString("dd/MM/yyyy")).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(d.Ocupadas.ToString()).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(d.Reservadas.ToString()).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(d.Disponibles.ToString()).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(d.FueraDeServicio.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(d.Fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(d.Ocupadas.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(d.Reservadas.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(d.Disponibles.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(d.FueraDeServicio.ToString()).FontSize(8.5f);
                                     }
                                 });
                             }
@@ -369,23 +395,23 @@ namespace Hotel.WindowsForms.Helpers
                                     });
                                     table.Header(h =>
                                     {
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Hab.").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Tipo").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Estado").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Ocup.").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Res.").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Disp.").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("% Ocup.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Hab.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Tipo").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Estado").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Ocup.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Res.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Disp.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("% Ocup.").Bold().FontSize(8.5f);
                                     });
                                     foreach (var hab in habs)
                                     {
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text($"{hab.Numero} (P{hab.Piso})").FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(hab.TipoHabitacion).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(UiTheme.EtiquetaEstadoLegible(hab.EstadoOperativoActual)).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(hab.NochesOcupadas.ToString()).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(hab.NochesReservadas.ToString()).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(hab.NochesDisponibles.ToString()).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text($"{hab.PorcentajeOcupacion:0.0}%").FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text($"{hab.Numero} (P{hab.Piso})").FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(hab.TipoHabitacion).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(UiTheme.EtiquetaEstadoLegible(hab.EstadoOperativoActual)).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(hab.NochesOcupadas.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(hab.NochesReservadas.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(hab.NochesDisponibles.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text($"{hab.PorcentajeOcupacion:0.0}%").FontSize(8.5f);
                                     }
                                 });
                             }
@@ -418,88 +444,94 @@ namespace Hotel.WindowsForms.Helpers
                                     });
                                     table.Header(h =>
                                     {
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Fecha").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Reserva").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Método").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Comprobante").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Monto").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Fecha").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Reserva").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Método").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Comprobante").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Monto").Bold().FontSize(8.5f);
                                     });
                                     foreach (var p in pagos)
                                     {
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(FormatearFechaLocal(p.FechaPago)).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(string.IsNullOrWhiteSpace(p.CodigoReservacion) ? "-" : p.CodigoReservacion).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(FormatearMetodoPago(p.MetodoPago)).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text($"{p.TipoComprobante} {p.NumeroComprobante}".Trim()).FontSize(8.5f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(p.Monto.ToString("C2")).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(FormatearFechaLocal(p.FechaPago)).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(string.IsNullOrWhiteSpace(p.CodigoReservacion) ? "-" : p.CodigoReservacion).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(FormatearMetodoPago(p.MetodoPago)).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(FormatearComprobantePago(p)).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(p.Monto.ToString("C2")).FontSize(8.5f);
                                     }
                                 });
                             }
                         }
 
-                        col.Item().Text("Ocupación Mensual").FontSize(12).Bold().FontColor("#1F352E");
-                        if (listaMensual.Count == 0)
+                        if (listaMensual != null)
                         {
-                            col.Item().Text("Sin registros para el período seleccionado.").FontColor("#6D675E");
-                        }
-                        else
-                        {
-                            col.Item().Table(table =>
+                            col.Item().Text("Ocupación Mensual").FontSize(12).Bold().FontColor("#1F352E");
+                            if (listaMensual.Count == 0)
                             {
-                                table.ColumnsDefinition(c =>
+                                col.Item().Text("Sin registros para el período seleccionado.").FontColor("#6D675E");
+                            }
+                            else
+                            {
+                                col.Item().Table(table =>
                                 {
-                                    c.RelativeColumn();
-                                    c.RelativeColumn(2);
-                                    c.RelativeColumn();
-                                    c.RelativeColumn();
+                                    table.ColumnsDefinition(c =>
+                                    {
+                                        c.RelativeColumn();
+                                        c.RelativeColumn(2);
+                                        c.RelativeColumn();
+                                        c.RelativeColumn();
+                                    });
+                                    table.Header(h =>
+                                    {
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Año").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Mes").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Reservas").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Facturado").Bold().FontSize(8.5f);
+                                    });
+                                    foreach (var m in listaMensual)
+                                    {
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(m.Anio.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(m.MesNombre ?? string.Empty).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(m.CantidadReservaciones.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(m.TotalFacturado.ToString("C2")).FontSize(8.5f);
+                                    }
                                 });
-                                table.Header(h =>
-                                {
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Año").Bold().FontSize(8.5f);
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Mes").Bold().FontSize(8.5f);
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Reservas").Bold().FontSize(8.5f);
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Facturado").Bold().FontSize(8.5f);
-                                });
-                                foreach (var m in listaMensual)
-                                {
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(m.Anio.ToString()).FontSize(8.5f);
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(m.MesNombre).FontSize(8.5f);
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(m.CantidadReservaciones.ToString()).FontSize(8.5f);
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(m.TotalFacturado.ToString("C2")).FontSize(8.5f);
-                                }
-                            });
+                            }
                         }
 
-                        col.Item().Text("Platillos Más Solicitados").FontSize(12).Bold().FontColor("#1F352E");
-                        if (listaPlatillos.Count == 0)
+                        if (listaPlatillos != null)
                         {
-                            col.Item().Text("Sin registros para el período seleccionado.").FontColor("#6D675E");
-                        }
-                        else
-                        {
-                            col.Item().Table(table =>
+                            col.Item().Text("Platillos Más Solicitados").FontSize(12).Bold().FontColor("#1F352E");
+                            if (listaPlatillos.Count == 0)
                             {
-                                table.ColumnsDefinition(c =>
+                                col.Item().Text("Sin registros para el período seleccionado.").FontColor("#6D675E");
+                            }
+                            else
+                            {
+                                col.Item().Table(table =>
                                 {
-                                    c.RelativeColumn(2);
-                                    c.RelativeColumn();
-                                    c.RelativeColumn();
-                                    c.RelativeColumn();
+                                    table.ColumnsDefinition(c =>
+                                    {
+                                        c.RelativeColumn(2);
+                                        c.RelativeColumn();
+                                        c.RelativeColumn();
+                                        c.RelativeColumn();
+                                    });
+                                    table.Header(h =>
+                                    {
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Platillo").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Categoría").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Cantidad").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Total").Bold().FontSize(8.5f);
+                                    });
+                                    foreach (var p in listaPlatillos)
+                                    {
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(p.Nombre).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(p.Categoria).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(p.CantidadTotalSolicitada.ToString()).FontSize(8.5f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(p.MontoTotalGenerado.ToString("C2")).FontSize(8.5f);
+                                    }
                                 });
-                                table.Header(h =>
-                                {
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Platillo").Bold().FontSize(8.5f);
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Categoría").Bold().FontSize(8.5f);
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Cantidad").Bold().FontSize(8.5f);
-                                    h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Total").Bold().FontSize(8.5f);
-                                });
-                                foreach (var p in listaPlatillos)
-                                {
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(p.Nombre).FontSize(8.5f);
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(p.Categoria).FontSize(8.5f);
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(p.CantidadTotalSolicitada.ToString()).FontSize(8.5f);
-                                    table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(p.MontoTotalGenerado.ToString("C2")).FontSize(8.5f);
-                                }
-                            });
+                            }
                         }
 
                         if (listaReservas != null)
@@ -529,23 +561,23 @@ namespace Hotel.WindowsForms.Helpers
                                     });
                                     table.Header(h =>
                                     {
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Código").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Huésped").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Hab.").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Estadía").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Estado").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Total").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Saldo").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Código").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Huésped").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Hab.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Estadía").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Estado").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Total").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Saldo").Bold().FontSize(8.5f);
                                     });
                                     foreach (var r in listaReservas)
                                     {
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(r.Codigo).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(string.IsNullOrWhiteSpace(r.ClienteNombreCompleto) ? "-" : r.ClienteNombreCompleto).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(string.IsNullOrWhiteSpace(r.HabitacionNumero) ? "-" : r.HabitacionNumero).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text($"{r.FechaInicio:dd/MM} - {r.FechaFin:dd/MM/yy}").FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(UiTheme.EtiquetaEstadoLegible(r.Estado)).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(r.CostoTotal.ToString("C2")).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(r.SaldoPendiente.ToString("C2")).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(r.Codigo).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(string.IsNullOrWhiteSpace(r.ClienteNombreCompleto) ? "-" : r.ClienteNombreCompleto).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(string.IsNullOrWhiteSpace(r.HabitacionNumero) ? "-" : r.HabitacionNumero).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text($"{r.FechaInicio:dd/MM} - {r.FechaFin:dd/MM/yy}").FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(UiTheme.EtiquetaEstadoLegible(r.Estado)).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(r.CostoTotal.ToString("C2")).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(r.SaldoPendiente.ToString("C2")).FontSize(8.2f);
                                     }
                                 });
                             }
@@ -576,12 +608,12 @@ namespace Hotel.WindowsForms.Helpers
                                     });
                                     table.Header(h =>
                                     {
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("ID").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Fecha").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Reserva / Hab.").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Servicio").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).Text("Estado").Bold().FontSize(8.5f);
-                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).AlignRight().Text("Total").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("ID").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Fecha").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Reserva / Hab.").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Servicio").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).Text("Estado").Bold().FontSize(8.5f);
+                                        h.Cell().BorderBottom(1).BorderColor("#D4CCC0").PaddingBottom(3).PaddingRight(4).AlignRight().Text("Total").Bold().FontSize(8.5f);
                                     });
                                     foreach (var p in listaPedidos)
                                     {
@@ -591,12 +623,12 @@ namespace Hotel.WindowsForms.Helpers
                                         if (!string.IsNullOrWhiteSpace(p.HabitacionNumero))
                                             resHab += $" · Hab. {p.HabitacionNumero}";
 
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text($"#{p.Id}").FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(FormatearFechaLocal(p.FechaPedido)).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(resHab).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(FormatearServicioPedido(p)).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).Text(UiTheme.EtiquetaEstadoLegible(p.EstadoPedido)).FontSize(8.2f);
-                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).AlignRight().Text(p.Total.ToString("C2")).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text($"#{p.Id}").FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(FormatearFechaLocal(p.FechaPedido)).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(resHab).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(FormatearServicioPedido(p)).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).Text(UiTheme.EtiquetaEstadoLegible(p.EstadoPedido)).FontSize(8.2f);
+                                        table.Cell().BorderBottom(0.5f).BorderColor("#E4DFD6").PaddingVertical(3).PaddingRight(4).AlignRight().Text(p.Total.ToString("C2")).FontSize(8.2f);
                                     }
                                 });
                             }
@@ -844,6 +876,23 @@ namespace Hotel.WindowsForms.Helpers
             return items;
         }
 
+        private static void EstablecerTextoSeguro(IXLCell cell, string? valor)
+        {
+            string texto = valor ?? string.Empty;
+            cell.Value = texto;
+            if (texto.Length > 0 &&
+                (texto[0] is '=' or '+' or '@' or '\t' or '\r' || (texto[0] == '-' && texto.Length > 1)))
+            {
+                cell.Style.IncludeQuotePrefix = true;
+            }
+        }
+
+        internal static string FormatearComprobantePago(PagoModel pago)
+        {
+            string comp = $"{pago.TipoComprobante} {pago.NumeroComprobante}".Trim();
+            return string.IsNullOrWhiteSpace(comp) ? "-" : comp;
+        }
+
         internal static string FormatearServicioPedido(PedidoRestauranteModel pedido) =>
             pedido.EsRoomService
                 ? "Room Service"
@@ -861,10 +910,14 @@ namespace Hotel.WindowsForms.Helpers
             var otro => otro
         };
 
-        private static string FormatearFechaLocal(DateTime fecha) =>
-            fecha == DateTime.MinValue ? "-" : fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+        internal static string FormatearFechaLocal(DateTime fecha) =>
+            fecha == DateTime.MinValue
+                ? "-"
+                : fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
 
         private static string FormatearFechaExcelLocal(DateTime fecha) =>
-            fecha == DateTime.MinValue ? "-" : fecha.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+            fecha == DateTime.MinValue
+                ? "-"
+                : fecha.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
     }
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using Hotel.WindowsForms.Controllers;
@@ -11,23 +12,32 @@ namespace Hotel.WindowsForms.Views
         private readonly ReportesMvcController? _reportesCtrl;
         private readonly ReservacionesMvcController? _resCtrl;
         private readonly RestauranteMvcController? _restCtrl;
+        private readonly ToolTip _toolTip;
 
         private ReporteOcupacionPeriodoModel? _ocupacionPeriodo;
-        private List<ResumenMensualOcupacionModel> _mensual = new();
+        private List<ResumenMensualOcupacionModel>? _mensual;
         private ReporteIngresosModel? _ingresos;
-        private List<PlatilloMasSolicitadoModel> _platillosTop = new();
-        private List<ReservacionModel> _reservaciones = new();
-        private List<PedidoRestauranteModel> _pedidos = new();
+        private List<PlatilloMasSolicitadoModel>? _platillosTop;
+        private List<ReservacionModel>? _reservaciones;
+        private List<PedidoRestauranteModel>? _pedidos;
+        private readonly List<string> _seccionesFallidasUltimaCarga = new();
+        private int? _anioCargado;
 
         private int _versionCarga;
         private bool _ajustandoLayout;
 
-        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal Action<string, string, MessageBoxIcon>? NotificarUsuarioOverride { get; set; }
+
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal Func<string, string, DialogResult>? ConfirmarUsuarioOverride { get; set; }
 
         public FrmReportesOcupacion()
         {
             InitializeComponent();
+
+            components ??= new Container();
+            _toolTip = new ToolTip(components);
 
             dtpInicio.Value = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
             dtpFin.Value = DateTime.Today;
@@ -59,6 +69,9 @@ namespace Hotel.WindowsForms.Views
             EstilizarBarraResumen(lblResumenIngresos);
             EstilizarBarraResumen(lblResumenReservasRep);
             EstilizarBarraResumen(lblResumenPedidosRep);
+
+            btnExcel.Enabled = false;
+            btnPdf.Enabled = false;
 
             splitPrincipal.BackColor = UiTheme.FondoPrincipal;
             splitOcupacionPeriodo.BackColor = UiTheme.FondoPrincipal;
@@ -152,11 +165,18 @@ namespace Hotel.WindowsForms.Views
             dgvPedidosRep.CellFormatting += DgvPedidosRep_CellFormatting;
         }
 
-        private static void EstilizarBarraResumen(Label lbl)
+        private void EstilizarBarraResumen(Label lbl)
         {
             lbl.BackColor = UiTheme.SuperficieLino;
             lbl.ForeColor = UiTheme.TextoOscuro;
             lbl.AutoEllipsis = true;
+            _toolTip.SetToolTip(lbl, lbl.Text);
+        }
+
+        private void ActualizarResumen(Label lbl, string texto)
+        {
+            lbl.Text = texto;
+            _toolTip.SetToolTip(lbl, texto);
         }
 
         private void DgvIngresos_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
@@ -168,9 +188,7 @@ namespace Hotel.WindowsForms.Views
 
             if (prop == "FechaPago")
             {
-                e.Value = pago.FechaPago == DateTime.MinValue
-                    ? "-"
-                    : pago.FechaPago.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+                e.Value = ExportadorReportes.FormatearFechaLocal(pago.FechaPago);
                 e.FormattingApplied = true;
             }
             else if (prop == "MetodoPago")
@@ -185,8 +203,7 @@ namespace Hotel.WindowsForms.Views
             }
             else if (prop == "NumeroComprobante")
             {
-                string comp = $"{pago.TipoComprobante} {pago.NumeroComprobante}".Trim();
-                e.Value = string.IsNullOrWhiteSpace(comp) ? "-" : comp;
+                e.Value = ExportadorReportes.FormatearComprobantePago(pago);
                 e.FormattingApplied = true;
             }
         }
@@ -200,16 +217,12 @@ namespace Hotel.WindowsForms.Views
 
             if (prop == "FechaPedido")
             {
-                e.Value = ped.FechaPedido == DateTime.MinValue
-                    ? "-"
-                    : ped.FechaPedido.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+                e.Value = ExportadorReportes.FormatearFechaLocal(ped.FechaPedido);
                 e.FormattingApplied = true;
             }
             else if (prop == "FechaHoraDeseada")
             {
-                e.Value = ped.FechaHoraDeseada == DateTime.MinValue
-                    ? "-"
-                    : ped.FechaHoraDeseada.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+                e.Value = ExportadorReportes.FormatearFechaLocal(ped.FechaHoraDeseada);
                 e.FormattingApplied = true;
             }
             else if (prop == "EsRoomService")
@@ -252,8 +265,9 @@ namespace Hotel.WindowsForms.Views
                 }
 
                 int cantTabs = Math.Max(1, tabReportes.TabPages.Count);
-                int anchoDispTabs = Math.Max(LogicalToDeviceUnits(480), tabReportes.ClientSize.Width - LogicalToDeviceUnits(12));
-                int anchoTab = Math.Clamp(anchoDispTabs / cantTabs, LogicalToDeviceUnits(108), LogicalToDeviceUnits(164));
+                int anchoDispTabs = Math.Max(LogicalToDeviceUnits(240), tabReportes.ClientSize.Width - LogicalToDeviceUnits(12));
+                int minAnchoTab = Math.Min(LogicalToDeviceUnits(108), Math.Max(40, anchoDispTabs / cantTabs));
+                int anchoTab = Math.Clamp(anchoDispTabs / cantTabs, minAnchoTab, LogicalToDeviceUnits(164));
                 int altoTab = LogicalToDeviceUnits(38);
                 var nuevoItemSize = new Size(anchoTab, altoTab);
                 if (tabReportes.ItemSize != nuevoItemSize)
@@ -311,57 +325,105 @@ namespace Hotel.WindowsForms.Views
 
         private void btnExcel_Click(object? sender, EventArgs e)
         {
+            if (!ConfirmarExportacionDisponible("Excel"))
+                return;
+
             using var sfd = new SaveFileDialog
             {
                 Filter = "Excel (*.xlsx)|*.xlsx",
                 FileName = $"ReporteHotel_{DateTime.Now:yyyyMMdd}.xlsx"
             };
-            if (sfd.ShowDialog() != DialogResult.OK)
+            if (sfd.ShowDialog(this) != DialogResult.OK)
                 return;
 
-            try
-            {
-                ExportadorReportes.ExportarExcel(
-                    sfd.FileName,
-                    _mensual,
-                    _ingresos,
-                    _platillosTop,
-                    _ocupacionPeriodo,
-                    _reservaciones,
-                    _pedidos);
-                NotificarUsuario("Reporte exportado a Excel correctamente.", "Exportación", MessageBoxIcon.Information);
-            }
-            catch (Exception ex)
-            {
-                NotificarUsuario($"No se pudo exportar el archivo Excel: {ex.Message}", "Error de exportación", MessageBoxIcon.Error);
-            }
+            EjecutarExportacionArchivo(sfd.FileName, esPdf: false);
         }
 
         private void btnPdf_Click(object? sender, EventArgs e)
         {
+            if (!ConfirmarExportacionDisponible("PDF"))
+                return;
+
             using var sfd = new SaveFileDialog
             {
                 Filter = "PDF (*.pdf)|*.pdf",
                 FileName = $"ReporteHotel_{DateTime.Now:yyyyMMdd}.pdf"
             };
-            if (sfd.ShowDialog() != DialogResult.OK)
+            if (sfd.ShowDialog(this) != DialogResult.OK)
                 return;
 
+            EjecutarExportacionArchivo(sfd.FileName, esPdf: true);
+        }
+
+        internal bool ConfirmarExportacionDisponible(string formato)
+        {
+            if (!TieneAlgunReporteCargado())
+            {
+                NotificarUsuario(
+                    "No hay reportes cargados disponibles para exportar. Genere los reportes primero.",
+                    "Exportación",
+                    MessageBoxIcon.Warning);
+                return false;
+            }
+
+            if (_seccionesFallidasUltimaCarga.Count > 0)
+            {
+                string mensaje =
+                    $"Los siguientes reportes fallaron al cargar y se omitirán del archivo {formato}:\n\n• " +
+                    string.Join("\n• ", _seccionesFallidasUltimaCarga) +
+                    "\n\n¿Desea exportar los reportes cargados de todos modos?";
+                if (ConfirmarUsuario(mensaje, "Exportación parcial") != DialogResult.Yes)
+                    return false;
+            }
+
+            return true;
+        }
+
+        internal bool EjecutarExportacionArchivo(string rutaArchivo, bool esPdf)
+        {
+            UseWaitCursor = true;
             try
             {
-                ExportadorReportes.ExportarPdf(
-                    sfd.FileName,
-                    _mensual,
-                    _ingresos,
-                    _platillosTop,
-                    _ocupacionPeriodo,
-                    _reservaciones,
-                    _pedidos);
-                NotificarUsuario("Reporte exportado a PDF correctamente.", "Exportación", MessageBoxIcon.Information);
+                if (esPdf)
+                {
+                    ExportadorReportes.ExportarPdf(
+                        rutaArchivo,
+                        _mensual,
+                        _ingresos,
+                        _platillosTop,
+                        _ocupacionPeriodo,
+                        _reservaciones,
+                        _pedidos);
+                }
+                else
+                {
+                    ExportadorReportes.ExportarExcel(
+                        rutaArchivo,
+                        _mensual,
+                        _ingresos,
+                        _platillosTop,
+                        _ocupacionPeriodo,
+                        _reservaciones,
+                        _pedidos);
+                }
+
+                string formato = esPdf ? "PDF" : "Excel";
+                string aviso = _seccionesFallidasUltimaCarga.Count > 0
+                    ? $"Reporte exportado a {formato} correctamente (se omitieron {_seccionesFallidasUltimaCarga.Count} sección(es) que no pudieron cargarse)."
+                    : $"Reporte exportado a {formato} correctamente.";
+                NotificarUsuario(aviso, "Exportación", MessageBoxIcon.Information);
+                return true;
             }
             catch (Exception ex)
             {
-                NotificarUsuario($"No se pudo exportar el archivo PDF: {ex.Message}", "Error de exportación", MessageBoxIcon.Error);
+                string formato = esPdf ? "PDF" : "Excel";
+                NotificarUsuario($"No se pudo exportar el archivo {formato}: {ex.Message}", "Error de exportación", MessageBoxIcon.Error);
+                return false;
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    UseWaitCursor = false;
             }
         }
 
@@ -401,22 +463,25 @@ namespace Hotel.WindowsForms.Views
                     return;
 
                 var errores = new List<string>();
+                _seccionesFallidasUltimaCarga.Clear();
 
                 var resPeriodo = await tPeriodo;
                 if (resPeriodo.Success && resPeriodo.Data != null)
                 {
                     _ocupacionPeriodo = resPeriodo.Data;
-                    lblResumenOcupacionPeriodo.Text =
-                        $"Ocupación: {_ocupacionPeriodo.PorcentajeOcupacionPeriodo:0.0}% | Compromiso: {_ocupacionPeriodo.PorcentajeCompromisoPeriodo:0.0}% | Noches ocupadas: {_ocupacionPeriodo.NochesOcupadas} · Reservadas: {_ocupacionPeriodo.NochesReservadas} · Libres: {_ocupacionPeriodo.NochesLibres} · Fuera de servicio: {_ocupacionPeriodo.NochesFueraDeServicio} | Habitaciones activas: {_ocupacionPeriodo.HabitacionesActivas}";
+                    ActualizarResumen(
+                        lblResumenOcupacionPeriodo,
+                        $"Ocupación: {_ocupacionPeriodo.PorcentajeOcupacionPeriodo:0.0}% | Compromiso: {_ocupacionPeriodo.PorcentajeCompromisoPeriodo:0.0}% | Noches ocupadas: {_ocupacionPeriodo.NochesOcupadas} · Reservadas: {_ocupacionPeriodo.NochesReservadas} · Libres: {_ocupacionPeriodo.NochesLibres} · Fuera de servicio: {_ocupacionPeriodo.NochesFueraDeServicio} | Habitaciones activas: {_ocupacionPeriodo.HabitacionesActivas}");
                     dgvOcupacionDia.DataSource = _ocupacionPeriodo.ResumenPorDia;
                     dgvOcupacionHab.DataSource = _ocupacionPeriodo.DetallePorHabitacion;
                 }
                 else
                 {
                     _ocupacionPeriodo = null;
-                    lblResumenOcupacionPeriodo.Text = "No se pudo cargar la ocupación del período.";
+                    ActualizarResumen(lblResumenOcupacionPeriodo, "No se pudo cargar la ocupación del período.");
                     dgvOcupacionDia.DataSource = new List<OcupacionDiaResumenModel>();
                     dgvOcupacionHab.DataSource = new List<OcupacionHabitacionResumenModel>();
+                    _seccionesFallidasUltimaCarga.Add("Ocupación por período");
                     errores.Add($"Ocupación por período: {ObtenerMensajeError(resPeriodo.Error)}");
                 }
 
@@ -424,12 +489,15 @@ namespace Hotel.WindowsForms.Views
                 if (resMensual.Success && resMensual.Data != null)
                 {
                     _mensual = resMensual.Data;
+                    _anioCargado = anio;
                     dgvMensual.DataSource = _mensual;
                 }
                 else
                 {
-                    _mensual = new List<ResumenMensualOcupacionModel>();
-                    dgvMensual.DataSource = _mensual;
+                    _mensual = null;
+                    _anioCargado = null;
+                    dgvMensual.DataSource = new List<ResumenMensualOcupacionModel>();
+                    _seccionesFallidasUltimaCarga.Add("Ocupación mensual");
                     errores.Add($"Ocupación mensual: {ObtenerMensajeError(resMensual.Error)}");
                 }
 
@@ -437,15 +505,17 @@ namespace Hotel.WindowsForms.Views
                 if (resIng.Success && resIng.Data != null)
                 {
                     _ingresos = resIng.Data;
-                    lblResumenIngresos.Text =
-                        $"Pagos recibidos: {_ingresos.TotalPagosRecibidos:C2} ({_ingresos.CantidadTransacciones} transacciones) | Hospedaje proyectado: {_ingresos.TotalHospedajeProyectado:C2} | Restaurante: {_ingresos.TotalConsumosRestaurante:C2}";
+                    ActualizarResumen(
+                        lblResumenIngresos,
+                        $"Pagos recibidos: {_ingresos.TotalPagosRecibidos:C2} ({_ingresos.CantidadTransacciones} transacciones) | Hospedaje proyectado: {_ingresos.TotalHospedajeProyectado:C2} | Restaurante: {_ingresos.TotalConsumosRestaurante:C2}");
                     dgvIngresos.DataSource = _ingresos.DetallePagos;
                 }
                 else
                 {
                     _ingresos = null;
-                    lblResumenIngresos.Text = "No se pudo cargar el resumen de ingresos.";
+                    ActualizarResumen(lblResumenIngresos, "No se pudo cargar el resumen de ingresos.");
                     dgvIngresos.DataSource = new List<PagoModel>();
+                    _seccionesFallidasUltimaCarga.Add("Ingresos y pagos");
                     errores.Add($"Ingresos y pagos: {ObtenerMensajeError(resIng.Error)}");
                 }
 
@@ -457,8 +527,9 @@ namespace Hotel.WindowsForms.Views
                 }
                 else
                 {
-                    _platillosTop = new List<PlatilloMasSolicitadoModel>();
-                    dgvPlatillosTop.DataSource = _platillosTop;
+                    _platillosTop = null;
+                    dgvPlatillosTop.DataSource = new List<PlatilloMasSolicitadoModel>();
+                    _seccionesFallidasUltimaCarga.Add("Platillos más solicitados");
                     errores.Add($"Platillos más solicitados: {ObtenerMensajeError(resTop.Error)}");
                 }
 
@@ -468,15 +539,17 @@ namespace Hotel.WindowsForms.Views
                     _reservaciones = resReservas.Data;
                     decimal totalFact = _reservaciones.Sum(r => r.CostoTotal);
                     decimal totalSaldo = _reservaciones.Sum(r => r.SaldoPendiente);
-                    lblResumenReservasRep.Text =
-                        $"Reservaciones: {_reservaciones.Count} | Facturado: {totalFact:C2} | Saldo pendiente: {totalSaldo:C2}";
+                    ActualizarResumen(
+                        lblResumenReservasRep,
+                        $"Reservaciones: {_reservaciones.Count} | Facturado: {totalFact:C2} | Saldo pendiente: {totalSaldo:C2}");
                     dgvReservacionesRep.DataSource = _reservaciones;
                 }
                 else
                 {
-                    _reservaciones = new List<ReservacionModel>();
-                    lblResumenReservasRep.Text = "No se pudieron cargar las reservaciones del período.";
-                    dgvReservacionesRep.DataSource = _reservaciones;
+                    _reservaciones = null;
+                    ActualizarResumen(lblResumenReservasRep, "No se pudieron cargar las reservaciones del período.");
+                    dgvReservacionesRep.DataSource = new List<ReservacionModel>();
+                    _seccionesFallidasUltimaCarga.Add("Reservaciones");
                     errores.Add($"Reservaciones: {ObtenerMensajeError(resReservas.Error)}");
                 }
 
@@ -486,15 +559,17 @@ namespace Hotel.WindowsForms.Views
                     _pedidos = resPedidos.Data;
                     decimal totalPed = _pedidos.Sum(p => p.Total);
                     int roomSvc = _pedidos.Count(p => p.EsRoomService);
-                    lblResumenPedidosRep.Text =
-                        $"Pedidos: {_pedidos.Count} (Room Service: {roomSvc} · Salón: {_pedidos.Count - roomSvc}) | Monto total: {totalPed:C2}";
+                    ActualizarResumen(
+                        lblResumenPedidosRep,
+                        $"Pedidos: {_pedidos.Count} (Room Service: {roomSvc} · Salón: {_pedidos.Count - roomSvc}) | Monto total: {totalPed:C2}");
                     dgvPedidosRep.DataSource = _pedidos;
                 }
                 else
                 {
-                    _pedidos = new List<PedidoRestauranteModel>();
-                    lblResumenPedidosRep.Text = "No se pudieron cargar los pedidos de restaurante.";
-                    dgvPedidosRep.DataSource = _pedidos;
+                    _pedidos = null;
+                    ActualizarResumen(lblResumenPedidosRep, "No se pudieron cargar los pedidos de restaurante.");
+                    dgvPedidosRep.DataSource = new List<PedidoRestauranteModel>();
+                    _seccionesFallidasUltimaCarga.Add("Pedidos restaurante");
                     errores.Add($"Pedidos restaurante: {ObtenerMensajeError(resPedidos.Error)}");
                 }
 
@@ -512,6 +587,7 @@ namespace Hotel.WindowsForms.Views
             {
                 if (!IsDisposed && version == _versionCarga)
                 {
+                    LimpiarDatosPorErrorGeneral();
                     NotificarUsuario(
                         $"Ocurrió un error al consultar los reportes: {ex.Message}",
                         "Error al cargar reportes",
@@ -525,11 +601,55 @@ namespace Hotel.WindowsForms.Views
             }
         }
 
+        private void LimpiarDatosPorErrorGeneral()
+        {
+            _ocupacionPeriodo = null;
+            _mensual = null;
+            _anioCargado = null;
+            _ingresos = null;
+            _platillosTop = null;
+            _reservaciones = null;
+            _pedidos = null;
+            _seccionesFallidasUltimaCarga.Clear();
+            _seccionesFallidasUltimaCarga.AddRange(new[]
+            {
+                "Ocupación por período",
+                "Ocupación mensual",
+                "Ingresos y pagos",
+                "Platillos más solicitados",
+                "Reservaciones",
+                "Pedidos restaurante"
+            });
+
+            ActualizarResumen(lblResumenOcupacionPeriodo, "No se pudo cargar la ocupación del período.");
+            ActualizarResumen(lblResumenIngresos, "No se pudo cargar el resumen de ingresos.");
+            ActualizarResumen(lblResumenReservasRep, "No se pudieron cargar las reservaciones del período.");
+            ActualizarResumen(lblResumenPedidosRep, "No se pudieron cargar los pedidos de restaurante.");
+
+            dgvOcupacionDia.DataSource = new List<OcupacionDiaResumenModel>();
+            dgvOcupacionHab.DataSource = new List<OcupacionHabitacionResumenModel>();
+            dgvMensual.DataSource = new List<ResumenMensualOcupacionModel>();
+            dgvIngresos.DataSource = new List<PagoModel>();
+            dgvPlatillosTop.DataSource = new List<PlatilloMasSolicitadoModel>();
+            dgvReservacionesRep.DataSource = new List<ReservacionModel>();
+            dgvPedidosRep.DataSource = new List<PedidoRestauranteModel>();
+            pnlGrafico.Invalidate();
+        }
+
+        private bool TieneAlgunReporteCargado() =>
+            _ocupacionPeriodo != null ||
+            _mensual != null ||
+            _ingresos != null ||
+            _platillosTop != null ||
+            _reservaciones != null ||
+            _pedidos != null;
+
         private void EstablecerEstadoCarga(bool cargando)
         {
             btnGenerar.Enabled = !cargando;
-            btnExcel.Enabled = !cargando;
-            btnPdf.Enabled = !cargando;
+            bool puedeExportar = !cargando && TieneAlgunReporteCargado();
+            btnExcel.Enabled = puedeExportar;
+            btnPdf.Enabled = puedeExportar;
             UseWaitCursor = cargando;
         }
 
@@ -554,6 +674,16 @@ namespace Hotel.WindowsForms.Views
 
             if (!IsDisposed)
                 MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.OK, icono);
+        }
+
+        private DialogResult ConfirmarUsuario(string mensaje, string titulo)
+        {
+            if (ConfirmarUsuarioOverride != null)
+                return ConfirmarUsuarioOverride(mensaje, titulo);
+
+            return IsDisposed
+                ? DialogResult.No
+                : MessageBox.Show(this, mensaje, titulo, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         }
 
         private void pnlGrafico_Paint(object? sender, PaintEventArgs e)
@@ -587,8 +717,9 @@ namespace Hotel.WindowsForms.Views
                     DibujarGraficoPorEstado(
                         g,
                         "Reservaciones por estado",
-                        _reservaciones
-                            .GroupBy(r => string.IsNullOrWhiteSpace(r.Estado) ? "SinEstado" : r.Estado)
+                        (_reservaciones ?? new List<ReservacionModel>())
+                            .Where(r => r != null)
+                            .GroupBy(r => string.IsNullOrWhiteSpace(r.Estado) ? "Sin estado" : r.Estado)
                             .OrderByDescending(gr => gr.Count())
                             .Select(gr => (gr.Key, gr.Count(), gr.Sum(x => x.CostoTotal)))
                             .ToList(),
@@ -598,8 +729,9 @@ namespace Hotel.WindowsForms.Views
                     DibujarGraficoPorEstado(
                         g,
                         "Pedidos de restaurante por estado",
-                        _pedidos
-                            .GroupBy(p => string.IsNullOrWhiteSpace(p.EstadoPedido) ? "SinEstado" : p.EstadoPedido)
+                        (_pedidos ?? new List<PedidoRestauranteModel>())
+                            .Where(p => p != null)
+                            .GroupBy(p => string.IsNullOrWhiteSpace(p.EstadoPedido) ? "Sin estado" : p.EstadoPedido)
                             .OrderByDescending(gr => gr.Count())
                             .Select(gr => (gr.Key, gr.Count(), gr.Sum(x => x.Total)))
                             .ToList(),
@@ -611,9 +743,27 @@ namespace Hotel.WindowsForms.Views
             }
         }
 
+        private (int AreaX, int AreaY, int AreaW, int AreaH, float PadTop, float TituloH, float ValorH, float LabelH)
+            CalcularMetricasGrafico(Graphics g, Font fontTitulo, Font fontValor, Font fontLabel)
+        {
+            int padX = LogicalToDeviceUnits(20);
+            int padTop = LogicalToDeviceUnits(8);
+            int padBottom = LogicalToDeviceUnits(6);
+            float tituloH = fontTitulo.GetHeight(g);
+            float valorH = fontValor.GetHeight(g);
+            float labelH = fontLabel.GetHeight(g);
+
+            int areaX = padX;
+            int areaY = (int)Math.Ceiling(padTop + tituloH + valorH + LogicalToDeviceUnits(8));
+            int areaW = Math.Max(LogicalToDeviceUnits(60), pnlGrafico.Width - padX * 2);
+            int areaH = Math.Max(LogicalToDeviceUnits(24), pnlGrafico.Height - areaY - (int)Math.Ceiling(labelH) - padBottom - LogicalToDeviceUnits(6));
+
+            return (areaX, areaY, areaW, areaH, padTop, tituloH, valorH, labelH);
+        }
+
         private void DibujarGraficoOcupacionPeriodo(Graphics g)
         {
-            var dias = _ocupacionPeriodo?.ResumenPorDia;
+            var dias = _ocupacionPeriodo?.ResumenPorDia?.Where(d => d != null).ToList();
             string titulo = _ocupacionPeriodo == null
                 ? "Ocupación diaria del período"
                 : $"Ocupación diaria · {_ocupacionPeriodo.FechaInicio:dd/MM/yyyy} - {_ocupacionPeriodo.FechaFin:dd/MM/yyyy}";
@@ -624,32 +774,41 @@ namespace Hotel.WindowsForms.Views
                 return;
             }
 
-            int areaX = 24;
-            int areaY = 44;
-            int areaW = Math.Max(60, pnlGrafico.Width - 48);
-            int areaH = Math.Max(28, pnlGrafico.Height - 76);
-
-            bool mostrarLeyenda = (areaX + areaW) >= 340;
-            DibujarEncabezadoGrafico(g, titulo, mostrarLeyenda ? 185 : 0);
-
-            if (mostrarLeyenda)
-                DibujarLeyendaDosSeries(g, areaX + areaW, 14, "Ocupadas", UiTheme.Primario, "Reservadas", UiTheme.DoradoHotel);
-            DibujarLineasReferencia(g, areaX, areaY, areaW, areaH);
-
-            int maxTotal = Math.Max(1, dias.Max(d => d.Ocupadas + d.Reservadas));
-            float slotW = (float)areaW / dias.Count;
-            float gap = Math.Min(6f, slotW * 0.22f);
-            float barW = Math.Max(2f, slotW - gap);
-            int maxEtiquetas = Math.Max(1, areaW / 46);
-            int pasoEtiqueta = Math.Max(1, (int)Math.Ceiling((double)dias.Count / maxEtiquetas));
-
+            using var fontTitulo = new Font("Georgia", 10.5f);
+            using var fontLabel = new Font("Segoe UI", 7.75f);
+            using var fontValor = new Font("Segoe UI", 7.75f, FontStyle.Bold);
+            using var fontLeyenda = new Font("Segoe UI", 8f);
             using var bOcup = new SolidBrush(UiTheme.Primario);
             using var bRes = new SolidBrush(UiTheme.DoradoHotel);
             using var bOscuro = new SolidBrush(UiTheme.TextoOscuro);
             using var bSuave = new SolidBrush(UiTheme.TextoSuave);
-            using var fontLabel = new Font("Segoe UI", 7.75f);
-            using var fontValor = new Font("Segoe UI", 7.75f, FontStyle.Bold);
             using var sfCentro = new StringFormat { Alignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
+
+            var m = CalcularMetricasGrafico(g, fontTitulo, fontValor, fontLabel);
+            float anchoLeyenda = MedirLeyendaDosSeries(g, fontLeyenda, "Ocupadas", "Reservadas");
+            bool mostrarLeyenda = pnlGrafico.Width >= anchoLeyenda + LogicalToDeviceUnits(210);
+            int margenDerecho = mostrarLeyenda ? (int)Math.Ceiling(anchoLeyenda) + LogicalToDeviceUnits(12) : 0;
+
+            DibujarEncabezadoGrafico(g, titulo, fontTitulo, bOscuro, m.PadTop, m.TituloH, margenDerecho);
+            if (mostrarLeyenda)
+            {
+                float leyendaY = m.PadTop + Math.Max(0f, (m.TituloH - fontLeyenda.GetHeight(g)) * 0.5f);
+                DibujarLeyendaDosSeries(g, fontLeyenda, m.AreaX + m.AreaW, leyendaY, "Ocupadas", UiTheme.Primario, "Reservadas", UiTheme.DoradoHotel);
+            }
+
+            DibujarLineasReferencia(g, m.AreaX, m.AreaY, m.AreaW, m.AreaH);
+
+            int maxTotal = Math.Max(1, dias.Max(d => Math.Max(0, d.Ocupadas) + Math.Max(0, d.Reservadas)));
+            float slotW = (float)m.AreaW / dias.Count;
+            float gap = Math.Min(LogicalToDeviceUnits(6), slotW * 0.22f);
+            float barW = Math.Max(2f, slotW - gap);
+
+            float anchoMinEtiqueta = g.MeasureString("31/12", fontLabel).Width + LogicalToDeviceUnits(10);
+            float anchoMinValor = g.MeasureString("99", fontValor).Width;
+            int maxEtiquetas = Math.Max(1, (int)(m.AreaW / Math.Max(1f, anchoMinEtiqueta)));
+            int pasoEtiqueta = Math.Max(1, (int)Math.Ceiling((double)dias.Count / maxEtiquetas));
+            float labelY = m.AreaY + m.AreaH + LogicalToDeviceUnits(4);
+            float minValY = m.PadTop + m.TituloH + LogicalToDeviceUnits(2);
 
             for (int i = 0; i < dias.Count; i++)
             {
@@ -657,18 +816,18 @@ namespace Hotel.WindowsForms.Views
                 int ocup = Math.Max(0, d.Ocupadas);
                 int res = Math.Max(0, d.Reservadas);
                 int totalDia = ocup + res;
-                float x = areaX + i * slotW + gap * 0.5f;
+                float x = m.AreaX + i * slotW + gap * 0.5f;
 
-                float hOcup = ocup > 0 ? Math.Max(1.5f, (float)ocup / maxTotal * areaH) : 0f;
-                float hRes = res > 0 ? Math.Max(1.5f, (float)res / maxTotal * areaH) : 0f;
-                if (hOcup + hRes > areaH)
+                float hOcup = ocup > 0 ? Math.Max(1.5f, (float)ocup / maxTotal * m.AreaH) : 0f;
+                float hRes = res > 0 ? Math.Max(1.5f, (float)res / maxTotal * m.AreaH) : 0f;
+                if (hOcup + hRes > m.AreaH)
                 {
-                    float escala = areaH / (hOcup + hRes);
+                    float escala = m.AreaH / (hOcup + hRes);
                     hOcup *= escala;
                     hRes *= escala;
                 }
 
-                float yOcup = areaY + areaH - hOcup;
+                float yOcup = m.AreaY + m.AreaH - hOcup;
                 float yRes = yOcup - hRes;
 
                 if (hOcup > 0f)
@@ -676,16 +835,22 @@ namespace Hotel.WindowsForms.Views
                 if (hRes > 0f)
                     g.FillRectangle(bRes, x, yRes, barW, hRes);
 
-                if (barW >= 18f && totalDia > 0)
+                if (barW >= anchoMinValor && totalDia > 0)
                 {
-                    var rectVal = new RectangleF(x - 6f, Math.Max(28f, yRes - 15f), barW + 12f, 14f);
+                    float valW = barW + LogicalToDeviceUnits(12);
+                    float valX = Math.Clamp(x + barW * 0.5f - valW * 0.5f, 2f, Math.Max(2f, pnlGrafico.Width - 2f - valW));
+                    var rectVal = new RectangleF(valX, Math.Max(minValY, yRes - m.ValorH - 2f), valW, m.ValorH + 2f);
                     g.DrawString(totalDia.ToString(), fontValor, bOscuro, rectVal, sfCentro);
                 }
 
-                if (i % pasoEtiqueta == 0 || i == dias.Count - 1)
+                bool esUltimo = i == dias.Count - 1;
+                bool esPaso = i % pasoEtiqueta == 0;
+                bool chocaConUltimo = !esUltimo && (dias.Count - 1 - i) * slotW < anchoMinEtiqueta;
+                if (esUltimo || (esPaso && !chocaConUltimo))
                 {
-                    float anchoLabel = Math.Max(38f, slotW * pasoEtiqueta);
-                    var rectLbl = new RectangleF(x + barW * 0.5f - anchoLabel * 0.5f, areaY + areaH + 5f, anchoLabel, 18f);
+                    float anchoLabel = Math.Min(Math.Max(anchoMinEtiqueta, slotW * pasoEtiqueta), Math.Max(16f, pnlGrafico.Width - 4f));
+                    float lblX = Math.Clamp(x + barW * 0.5f - anchoLabel * 0.5f, 2f, Math.Max(2f, pnlGrafico.Width - 2f - anchoLabel));
+                    var rectLbl = new RectangleF(lblX, labelY, anchoLabel, m.LabelH + 2f);
                     g.DrawString(d.Fecha.ToString("dd/MM"), fontLabel, bSuave, rectLbl, sfCentro);
                 }
             }
@@ -693,17 +858,20 @@ namespace Hotel.WindowsForms.Views
 
         private void DibujarGraficoMensual(Graphics g)
         {
-            string titulo = $"Facturación mensual · {numAnio.Value}";
-            if (_mensual.Count == 0)
+            int anioTitulo = _anioCargado ?? (int)numAnio.Value;
+            string titulo = $"Facturación mensual · {anioTitulo}";
+            var listaMensual = _mensual?.Where(m => m != null).ToList();
+            if (listaMensual == null || listaMensual.Count == 0)
             {
                 DibujarEstadoVacio(g, titulo, "No hay reservaciones facturadas para el año seleccionado.");
                 return;
             }
 
-            decimal maxMonto = Math.Max(1m, _mensual.Max(m => m.TotalFacturado));
-            var barras = _mensual.Select(m =>
+            decimal maxMonto = Math.Max(1m, listaMensual.Max(m => Math.Max(0m, m.TotalFacturado)));
+            var barras = listaMensual.Select(m =>
             {
-                string mesCorto = m.MesNombre.Length > 3 ? m.MesNombre[..3] : m.MesNombre;
+                string mesNombre = m.MesNombre ?? string.Empty;
+                string mesCorto = mesNombre.Length > 3 ? mesNombre[..3] : mesNombre;
                 bool esPico = m.TotalFacturado == maxMonto && maxMonto > 0m;
                 return (
                     Etiqueta: $"{mesCorto} ({m.CantidadReservaciones})",
@@ -740,18 +908,19 @@ namespace Hotel.WindowsForms.Views
         private void DibujarGraficoPlatillosTop(Graphics g)
         {
             const string titulo = "Platillos más solicitados (cantidad y monto)";
-            if (_platillosTop.Count == 0)
+            var listaPlatillos = _platillosTop?.Where(p => p != null).ToList();
+            if (listaPlatillos == null || listaPlatillos.Count == 0)
             {
                 DibujarEstadoVacio(g, titulo, "No hay consumos de restaurante registrados para el período seleccionado.");
                 return;
             }
 
-            int maxCant = Math.Max(1, _platillosTop.Max(p => p.CantidadTotalSolicitada));
-            var barras = _platillosTop.Take(10).Select(p =>
+            int maxCant = Math.Max(1, listaPlatillos.Max(p => Math.Max(0, p.CantidadTotalSolicitada)));
+            var barras = listaPlatillos.Take(10).Select(p =>
             {
                 bool esPico = p.CantidadTotalSolicitada == maxCant && maxCant > 0;
                 return (
-                    Etiqueta: p.Nombre,
+                    Etiqueta: p.Nombre ?? string.Empty,
                     ValorTexto: $"{p.CantidadTotalSolicitada} · {p.MontoTotalGenerado:C0}",
                     Valor: (decimal)p.CantidadTotalSolicitada,
                     ColorBarra: esPico ? UiTheme.DoradoHotel : UiTheme.Primario);
@@ -786,19 +955,7 @@ namespace Hotel.WindowsForms.Views
             string titulo,
             List<(string Etiqueta, string ValorTexto, decimal Valor, Color ColorBarra)> barras)
         {
-            DibujarEncabezadoGrafico(g, titulo);
-
-            int areaX = 24;
-            int areaY = 44;
-            int areaW = Math.Max(60, pnlGrafico.Width - 48);
-            int areaH = Math.Max(28, pnlGrafico.Height - 76);
-
-            DibujarLineasReferencia(g, areaX, areaY, areaW, areaH);
-
-            decimal maxValor = Math.Max(1m, barras.Max(b => b.Valor));
-            float slotW = (float)areaW / Math.Max(1, barras.Count);
-            float barW = Math.Clamp(slotW * 0.58f, 10f, 84f);
-
+            using var fontTitulo = new Font("Georgia", 10.5f);
             using var fontLabel = new Font("Segoe UI", 8f);
             using var fontValor = new Font("Segoe UI", 8f, FontStyle.Bold);
             using var bOscuro = new SolidBrush(UiTheme.TextoOscuro);
@@ -810,43 +967,68 @@ namespace Hotel.WindowsForms.Views
                 FormatFlags = StringFormatFlags.NoWrap
             };
 
+            var m = CalcularMetricasGrafico(g, fontTitulo, fontValor, fontLabel);
+            DibujarEncabezadoGrafico(g, titulo, fontTitulo, bOscuro, m.PadTop, m.TituloH);
+            DibujarLineasReferencia(g, m.AreaX, m.AreaY, m.AreaW, m.AreaH);
+
+            decimal maxValor = Math.Max(1m, barras.Max(b => Math.Max(0m, b.Valor)));
+            float slotW = (float)m.AreaW / Math.Max(1, barras.Count);
+            float barW = Math.Clamp(slotW * 0.58f, LogicalToDeviceUnits(10), LogicalToDeviceUnits(84));
+            float minValY = m.PadTop + m.TituloH + LogicalToDeviceUnits(2);
+            float labelY = m.AreaY + m.AreaH + LogicalToDeviceUnits(4);
+
             for (int i = 0; i < barras.Count; i++)
             {
                 var item = barras[i];
-                float slotX = areaX + i * slotW;
+                float slotX = m.AreaX + i * slotW;
                 float x = slotX + (slotW - barW) * 0.5f;
                 decimal valorSeguro = Math.Max(0m, item.Valor);
                 float h = valorSeguro > 0m
-                    ? Math.Clamp((float)(valorSeguro / maxValor) * areaH, 2f, areaH)
+                    ? Math.Clamp((float)(valorSeguro / maxValor) * m.AreaH, 2f, m.AreaH)
                     : 2f;
-                float y = areaY + (areaH - h);
+                float y = m.AreaY + (m.AreaH - h);
 
                 using var brushBarra = new SolidBrush(item.ColorBarra);
                 g.FillRectangle(brushBarra, x, y, barW, h);
 
-                var rectVal = new RectangleF(slotX + 2f, Math.Max(28f, y - 16f), Math.Max(10f, slotW - 4f), 15f);
+                var rectVal = new RectangleF(slotX + 2f, Math.Max(minValY, y - m.ValorH - 2f), Math.Max(10f, slotW - 4f), m.ValorH + 2f);
                 g.DrawString(item.ValorTexto, fontValor, bOscuro, rectVal, sfCentro);
 
-                var rectLbl = new RectangleF(slotX + 2f, areaY + areaH + 5f, Math.Max(10f, slotW - 4f), 18f);
+                var rectLbl = new RectangleF(slotX + 2f, labelY, Math.Max(10f, slotW - 4f), m.LabelH + 2f);
                 g.DrawString(item.Etiqueta, fontLabel, bSuave, rectLbl, sfCentro);
             }
         }
 
-        private void DibujarEncabezadoGrafico(Graphics g, string titulo, int margenDerecho = 0)
+        private void DibujarEncabezadoGrafico(
+            Graphics g,
+            string titulo,
+            Font fontTitulo,
+            Brush brushOscuro,
+            float padTop,
+            float tituloH,
+            int margenDerecho = 0)
         {
-            using var fontTitulo = new Font("Georgia", 10.5f);
-            using var bOscuro = new SolidBrush(UiTheme.TextoOscuro);
+            int padX = LogicalToDeviceUnits(16);
             using var sf = new StringFormat { Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap };
-            var rect = new RectangleF(16, 10, Math.Max(60, pnlGrafico.Width - 32 - margenDerecho), 24);
-            g.DrawString(titulo, fontTitulo, bOscuro, rect, sf);
+            var rect = new RectangleF(padX, padTop, Math.Max(60f, pnlGrafico.Width - padX * 2 - margenDerecho), tituloH + 2f);
+            g.DrawString(titulo, fontTitulo, brushOscuro, rect, sf);
         }
 
         private void DibujarEstadoVacio(Graphics g, string titulo, string mensaje)
         {
-            DibujarEncabezadoGrafico(g, titulo);
+            using var fontTitulo = new Font("Georgia", 10.5f);
             using var fontLabel = new Font("Segoe UI", 8.75f);
+            using var bOscuro = new SolidBrush(UiTheme.TextoOscuro);
             using var bSuave = new SolidBrush(UiTheme.TextoSuave);
-            var rect = new RectangleF(16, 44, Math.Max(60, pnlGrafico.Width - 32), Math.Max(24, pnlGrafico.Height - 54));
+
+            int padX = LogicalToDeviceUnits(16);
+            int padTop = LogicalToDeviceUnits(8);
+            float tituloH = fontTitulo.GetHeight(g);
+
+            DibujarEncabezadoGrafico(g, titulo, fontTitulo, bOscuro, padTop, tituloH);
+
+            float msgY = padTop + tituloH + LogicalToDeviceUnits(10);
+            var rect = new RectangleF(padX, msgY, Math.Max(60f, pnlGrafico.Width - padX * 2), Math.Max(20f, pnlGrafico.Height - msgY - LogicalToDeviceUnits(8)));
             g.DrawString(mensaje, fontLabel, bSuave, rect);
         }
 
@@ -860,32 +1042,45 @@ namespace Hotel.WindowsForms.Views
             }
         }
 
-        private static void DibujarLeyendaDosSeries(
+        private float MedirLeyendaDosSeries(Graphics g, Font font, string etiqueta1, string etiqueta2)
+        {
+            float swatch = LogicalToDeviceUnits(10);
+            float gapSwatch = LogicalToDeviceUnits(4);
+            float gapSeries = LogicalToDeviceUnits(14);
+            float w1 = g.MeasureString(etiqueta1, font).Width;
+            float w2 = g.MeasureString(etiqueta2, font).Width;
+            return swatch + gapSwatch + w1 + gapSeries + swatch + gapSwatch + w2;
+        }
+
+        private void DibujarLeyendaDosSeries(
             Graphics g,
+            Font font,
             int rightEdge,
-            int y,
+            float y,
             string etiqueta1,
             Color color1,
             string etiqueta2,
             Color color2)
         {
-            if (rightEdge < 340)
-                return;
-
-            using var font = new Font("Segoe UI", 8f);
             using var bTexto = new SolidBrush(UiTheme.TextoSuave);
             using var b1 = new SolidBrush(color1);
             using var b2 = new SolidBrush(color2);
+
+            float swatch = LogicalToDeviceUnits(10);
+            float gapSwatch = LogicalToDeviceUnits(4);
+            float gapSeries = LogicalToDeviceUnits(14);
+            float fontH = font.GetHeight(g);
+            float swatchY = y + Math.Max(0f, (fontH - swatch) * 0.5f);
 
             SizeF s2 = g.MeasureString(etiqueta2, font);
             SizeF s1 = g.MeasureString(etiqueta1, font);
 
             float x2 = rightEdge - s2.Width;
-            g.FillRectangle(b2, x2 - 14f, y + 3f, 10f, 10f);
+            g.FillRectangle(b2, x2 - gapSwatch - swatch, swatchY, swatch, swatch);
             g.DrawString(etiqueta2, font, bTexto, x2, y);
 
-            float x1 = x2 - 24f - s1.Width;
-            g.FillRectangle(b1, x1 - 14f, y + 3f, 10f, 10f);
+            float x1 = x2 - gapSwatch - swatch - gapSeries - s1.Width;
+            g.FillRectangle(b1, x1 - gapSwatch - swatch, swatchY, swatch, swatch);
             g.DrawString(etiqueta1, font, bTexto, x1, y);
         }
     }

@@ -3052,8 +3052,8 @@ namespace Hotel.Tests.Unit
 
                 var pnlContenido = EncontrarControl<Panel>(frm, "pnlContenido");
 
-                // Redimensionar a compacto, mediano y amplio y dibujar gráfico en cada pestaña
-                Size[] tamanos = { new(760, 520), new(1100, 700), new(1600, 960) };
+                // Redimensionar a compacto, mediano, amplio y Full HD y dibujar gráfico en cada pestaña
+                Size[] tamanos = { new(760, 520), new(1100, 700), new(1600, 960), new(1920, 1080) };
                 foreach (var tamano in tamanos)
                 {
                     frm.ClientSize = tamano;
@@ -3064,6 +3064,13 @@ namespace Hotel.Tests.Unit
                     foreach (Control ctrlFiltro in flpFiltros.Controls)
                     {
                         Assert.True(ctrlFiltro.Right <= frm.ClientSize.Width, $"Filtro '{ctrlFiltro.Name}' desbordado ({ctrlFiltro.Right} > {frm.ClientSize.Width}) en {tamano}");
+                    }
+
+                    if (tamano.Width == 760)
+                    {
+                        Assert.True(
+                            tabReportes.ItemSize.Width * 6 <= tabReportes.ClientSize.Width + 12,
+                            $"6 pestañas ({tabReportes.ItemSize.Width * 6}) exceden tabReportes.ClientSize.Width ({tabReportes.ClientSize.Width}) en {tamano}");
                     }
 
                     Assert.True(tabReportes.Width >= 600, $"tabReportes.Width={tabReportes.Width} en {tamano}");
@@ -3202,10 +3209,26 @@ namespace Hotel.Tests.Unit
                 _ = frmConc.Handle;
 
                 var dgvMensualConc = EncontrarControl<DataGridView>(frmConc, "dgvMensual");
+                var btnGenerarConc = EncontrarControl<Button>(frmConc, "btnGenerar");
+                var btnExcelConc = EncontrarControl<Button>(frmConc, "btnExcel");
+                var btnPdfConc = EncontrarControl<Button>(frmConc, "btnPdf");
+
+                // Botones de exportación inician deshabilitados antes de cargar datos
+                Assert.False(btnExcelConc.Enabled);
+                Assert.False(btnPdfConc.Enabled);
+
                 Task cargaLenta = frmConc.CargarReportesAsync();
                 await tcsEnVuelo.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
+                // Durante la carga todos los botones de acción y exportación deben estar deshabilitados
+                Assert.False(btnGenerarConc.Enabled);
+                Assert.False(btnExcelConc.Enabled);
+                Assert.False(btnPdfConc.Enabled);
+
                 await frmConc.CargarReportesAsync();
+                Assert.True(btnGenerarConc.Enabled);
+                Assert.True(btnExcelConc.Enabled);
+                Assert.True(btnPdfConc.Enabled);
                 Assert.Single(dgvMensualConc.Rows);
                 Assert.Equal("Noviembre", Assert.IsType<ResumenMensualOcupacionModel>(dgvMensualConc.Rows[0].DataBoundItem).MesNombre);
 
@@ -3218,6 +3241,198 @@ namespace Hotel.Tests.Unit
 
                 Assert.Single(dgvMensualConc.Rows);
                 Assert.Equal("Noviembre", Assert.IsType<ResumenMensualOcupacionModel>(dgvMensualConc.Rows[0].DataBoundItem).MesNombre);
+            });
+        }
+
+        [Fact]
+        public void Task6_FrmReportesOcupacion_LimpiaDatosEnFalloParcialOTotalYResisteGraficosExtremos()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                string modo = "extremo"; // "extremo" -> 366 días + null MesNombre + negativos; "parcial" -> falla ingresos/reservas; "todoFalla" -> fallan los 6
+                using var handler = new DelegateHttpMessageHandler((req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+                    if (modo == "todoFalla")
+                    {
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                        {
+                            Content = new StringContent("{\"success\":false,\"error\":\"Fallo total simulado\"}", Encoding.UTF8, "application/json")
+                        });
+                    }
+
+                    if (modo == "parcial" &&
+                        (path.EndsWith("/api/reportes/ingresos", StringComparison.OrdinalIgnoreCase) ||
+                         path.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError)
+                        {
+                            Content = new StringContent("{\"success\":false,\"error\":\"Fallo parcial simulado\"}", Encoding.UTF8, "application/json")
+                        });
+                    }
+
+                    if (path.EndsWith("/api/reportes/ocupacion-periodo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var inicio = new DateOnly(2024, 1, 1);
+                        return Task.FromResult(JsonResponse(new ReporteOcupacionPeriodoModel
+                        {
+                            FechaInicio = inicio,
+                            FechaFin = inicio.AddDays(365),
+                            DiasPeriodo = 366,
+                            HabitacionesActivas = 10,
+                            ResumenPorDia = Enumerable.Range(0, 366).Select(i => new OcupacionDiaResumenModel
+                            {
+                                Fecha = inicio.AddDays(i),
+                                Ocupadas = i == 0 ? -3 : (i % 6),
+                                Reservadas = i == 1 ? -1 : (i % 4),
+                                Disponibles = 2,
+                                FueraDeServicio = 0
+                            }).ToList(),
+                            DetallePorHabitacion = new List<OcupacionHabitacionResumenModel>
+                            {
+                                new() { HabitacionId = 1, Numero = "101", Piso = 1, TipoHabitacion = "Suite", EstadoOperativoActual = "Ocupada", Activa = true, PorcentajeOcupacion = 50m }
+                            }
+                        }));
+                    }
+
+                    if (path.Contains("/api/reportes/ocupacion-mensual/", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<ResumenMensualOcupacionModel>
+                        {
+                            new() { Anio = 2026, Mes = 1, MesNombre = null!, CantidadReservaciones = 0, TotalFacturado = -50m },
+                            new() { Anio = 2026, Mes = 2, MesNombre = "Febrero", CantidadReservaciones = 0, TotalFacturado = 0m }
+                        }));
+                    }
+
+                    if (path.EndsWith("/api/reportes/ingresos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new ReporteIngresosModel
+                        {
+                            FechaInicio = new DateOnly(2026, 11, 1),
+                            FechaFin = new DateOnly(2026, 11, 25),
+                            TotalPagosRecibidos = 0m,
+                            TotalHospedajeProyectado = -100m,
+                            TotalConsumosRestaurante = 0m,
+                            CantidadTransacciones = 1,
+                            DetallePagos = new List<PagoModel>
+                            {
+                                new() { Id = 1, Monto = 120m, MetodoPago = "Efectivo", FechaPago = DateTime.MinValue }
+                            }
+                        }));
+                    }
+
+                    if (path.EndsWith("/api/reportes/platillos-top", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<PlatilloMasSolicitadoModel>
+                        {
+                            new() { PlatilloId = 1, Nombre = null!, Categoria = "Entradas", CantidadTotalSolicitada = 0, MontoTotalGenerado = 0m }
+                        }));
+                    }
+
+                    if (path.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<ReservacionModel>
+                        {
+                            new() { Id = 1, Codigo = "RES-001", Estado = string.Empty, CostoTotal = 0m, SaldoPendiente = 0m }
+                        }));
+                    }
+
+                    if (path.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<PedidoRestauranteModel>
+                        {
+                            new() { Id = 1, ReservacionId = 1, EstadoPedido = string.Empty, Total = 0m }
+                        }));
+                    }
+
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                });
+
+                var app = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                using var frm = new FrmReportesOcupacion(app);
+                var avisos = new List<string>();
+                var confirmaciones = new List<string>();
+                DialogResult respuestaConfirm = DialogResult.Yes;
+                frm.NotificarUsuarioOverride = (msg, _, _) => avisos.Add(msg);
+                frm.ConfirmarUsuarioOverride = (msg, _) =>
+                {
+                    confirmaciones.Add(msg);
+                    return respuestaConfirm;
+                };
+
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                var tabReportes = EncontrarControl<TabControl>(frm, "tabReportes");
+                var pnlGrafico = EncontrarControl<Panel>(frm, "pnlGrafico");
+                var dgvIngresos = EncontrarControl<DataGridView>(frm, "dgvIngresos");
+                var dgvReservacionesRep = EncontrarControl<DataGridView>(frm, "dgvReservacionesRep");
+                var lblResumenIngresos = EncontrarControl<Label>(frm, "lblResumenIngresos");
+                var lblResumenReservasRep = EncontrarControl<Label>(frm, "lblResumenReservasRep");
+                var btnExcel = EncontrarControl<Button>(frm, "btnExcel");
+                var btnPdf = EncontrarControl<Button>(frm, "btnPdf");
+
+                // 1. Carga exitosa con 366 días, MesNombre=null y valores cero/negativos; graficar sin errores
+                await frm.CargarReportesAsync();
+                Assert.Single(dgvIngresos.Rows);
+                Assert.Single(dgvReservacionesRep.Rows);
+                Assert.True(btnExcel.Enabled);
+                Assert.True(btnPdf.Enabled);
+
+                foreach (var tamano in new[] { new Size(760, 520), new Size(1920, 1080) })
+                {
+                    frm.ClientSize = tamano;
+                    frm.PerformLayout();
+                    for (int i = 0; i < tabReportes.TabPages.Count; i++)
+                    {
+                        tabReportes.SelectedIndex = i;
+                        using var bmp = new Bitmap(Math.Max(1, pnlGrafico.Width), Math.Max(1, pnlGrafico.Height));
+                        Assert.Null(Record.Exception(() => pnlGrafico.DrawToBitmap(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height))));
+                    }
+                }
+
+                // 2. Recarga con fallo parcial limpia filas y resúmenes previos (no deja datos obsoletos)
+                //    y al exportar pide confirmación y omite hojas fallidas en lugar de exportar 0 registros falsos
+                modo = "parcial";
+                await frm.CargarReportesAsync();
+                Assert.Empty(dgvIngresos.Rows);
+                Assert.Empty(dgvReservacionesRep.Rows);
+                Assert.Contains("No se pudo cargar", lblResumenIngresos.Text, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains("No se pudieron cargar", lblResumenReservasRep.Text, StringComparison.OrdinalIgnoreCase);
+                Assert.True(btnExcel.Enabled);
+                Assert.True(btnPdf.Enabled);
+
+                respuestaConfirm = DialogResult.No;
+                Assert.False(frm.ConfirmarExportacionDisponible("Excel"));
+                Assert.Contains(confirmaciones, c => c.Contains("Ingresos y pagos") && c.Contains("Reservaciones"));
+
+                respuestaConfirm = DialogResult.Yes;
+                Assert.True(frm.ConfirmarExportacionDisponible("Excel"));
+                string rutaParcial = Path.Combine(Path.GetTempPath(), $"reporte_parcial_{Guid.NewGuid():N}.xlsx");
+                try
+                {
+                    Assert.True(frm.EjecutarExportacionArchivo(rutaParcial, esPdf: false));
+                    using var wb = new ClosedXML.Excel.XLWorkbook(rutaParcial);
+                    Assert.True(wb.Worksheets.Contains("Ocupación por Período"));
+                    Assert.True(wb.Worksheets.Contains("Ocupación Mensual"));
+                    Assert.False(wb.Worksheets.Contains("Ingresos y Pagos"));
+                    Assert.False(wb.Worksheets.Contains("Reservaciones"));
+                }
+                finally
+                {
+                    if (File.Exists(rutaParcial))
+                        File.Delete(rutaParcial);
+                }
+
+                // 3. Si fallan los 6 endpoints, se limpian todas las grillas y se deshabilitan btnExcel y btnPdf
+                modo = "todoFalla";
+                await frm.CargarReportesAsync();
+                Assert.Empty(EncontrarControl<DataGridView>(frm, "dgvOcupacionDia").Rows);
+                Assert.Empty(EncontrarControl<DataGridView>(frm, "dgvMensual").Rows);
+                Assert.Empty(EncontrarControl<DataGridView>(frm, "dgvPlatillosTop").Rows);
+                Assert.Empty(EncontrarControl<DataGridView>(frm, "dgvPedidosRep").Rows);
+                Assert.False(btnExcel.Enabled);
+                Assert.False(btnPdf.Enabled);
             });
         }
 

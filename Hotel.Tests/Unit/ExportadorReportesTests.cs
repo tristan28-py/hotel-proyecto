@@ -326,37 +326,47 @@ namespace Hotel.Tests.Unit
                 var wsPeriodo = wb.Worksheet("Ocupación por Período");
                 Assert.Equal("Período", wsPeriodo.Cell(1, 1).GetString());
                 Assert.Equal(0.60, wsPeriodo.Cell(5, 2).GetDouble(), 3);
+                Assert.Equal("0.0%", wsPeriodo.Cell(5, 2).Style.NumberFormat.Format);
                 Assert.Equal(0.80, wsPeriodo.Cell(6, 2).GetDouble(), 3);
+                Assert.Equal("0.0%", wsPeriodo.Cell(6, 2).Style.NumberFormat.Format);
                 Assert.True(wsPeriodo.RowsUsed().Count() >= 14);
 
                 var wsHab = wb.Worksheet("Ocupación por Habitación");
                 Assert.Equal("Habitación", wsHab.Cell(1, 1).GetString());
                 Assert.Equal(1.0, wsHab.Cell(2, 10).GetDouble(), 3);
+                Assert.Equal("0.0%", wsHab.Cell(2, 10).Style.NumberFormat.Format);
                 Assert.Equal(3, wsHab.RowsUsed().Count()); // encabezado + 2 habitaciones
 
                 var wsMensual = wb.Worksheet("Ocupación Mensual");
                 Assert.Equal("Año", wsMensual.Cell(1, 1).GetString());
+                Assert.Equal("$#,##0.00", wsMensual.Cell(2, 4).Style.NumberFormat.Format);
                 Assert.Equal(3, wsMensual.RowsUsed().Count()); // encabezado + 2 meses
 
                 var wsIngresos = wb.Worksheet("Ingresos y Pagos");
                 Assert.Equal("Período", wsIngresos.Cell(1, 1).GetString());
-                Assert.Equal("Método", wsIngresos.Cell(6, 3).GetString());
-                Assert.Equal("Tarjeta de crédito", wsIngresos.Cell(7, 3).GetString());
-                Assert.True(wsIngresos.RowsUsed().Count() >= 7);
+                Assert.Equal("Cantidad de Transacciones", wsIngresos.Cell(5, 1).GetString());
+                Assert.Equal(2, wsIngresos.Cell(5, 2).GetValue<int>());
+                Assert.Equal("Método", wsIngresos.Cell(7, 3).GetString());
+                Assert.Equal("Tarjeta de crédito", wsIngresos.Cell(8, 3).GetString());
+                Assert.Equal("$#,##0.00", wsIngresos.Cell(8, 5).Style.NumberFormat.Format);
+                Assert.True(wsIngresos.RowsUsed().Count() >= 8);
 
                 var wsPlatillos = wb.Worksheet("Platillos Top");
                 Assert.Equal("Categoría", wsPlatillos.Cell(1, 2).GetString());
+                Assert.Equal("$#,##0.00", wsPlatillos.Cell(2, 4).Style.NumberFormat.Format);
                 Assert.Equal(3, wsPlatillos.RowsUsed().Count());
 
                 var wsReservas = wb.Worksheet("Reservaciones");
                 Assert.Equal("Código", wsReservas.Cell(1, 1).GetString());
                 Assert.Equal("Huésped", wsReservas.Cell(1, 2).GetString());
                 Assert.Equal("Habitación", wsReservas.Cell(1, 3).GetString());
+                Assert.Equal("$#,##0.00", wsReservas.Cell(2, 9).Style.NumberFormat.Format);
                 Assert.Equal(3, wsReservas.RowsUsed().Count());
 
                 var wsPedidos = wb.Worksheet("Pedidos Restaurante");
                 Assert.Equal("Habitación", wsPedidos.Cell(1, 5).GetString());
                 Assert.Equal("Huésped", wsPedidos.Cell(1, 6).GetString());
+                Assert.Equal("$#,##0.00", wsPedidos.Cell(2, 11).Style.NumberFormat.Format);
                 Assert.Equal(3, wsPedidos.RowsUsed().Count());
             }
             finally
@@ -454,6 +464,169 @@ namespace Hotel.Tests.Unit
                         new List<PedidoRestauranteModel>()));
                 Assert.Null(exPdfVacio6);
                 AssertPdfValido(rutaPdf);
+
+                var exXlsxTodosNull = Record.Exception(() =>
+                    ExportadorReportes.ExportarExcel(rutaXlsx, null, null, null, null, null, null));
+                Assert.Null(exXlsxTodosNull);
+                using (var wbNull = new XLWorkbook(rutaXlsx))
+                {
+                    Assert.Single(wbNull.Worksheets);
+                    Assert.True(wbNull.Worksheets.Contains("Resumen"));
+                }
+
+                var exPdfTodosNull = Record.Exception(() =>
+                    ExportadorReportes.ExportarPdf(rutaPdf, null, null, null, null, null, null));
+                Assert.Null(exPdfTodosNull);
+                AssertPdfValido(rutaPdf);
+            }
+            finally
+            {
+                if (File.Exists(rutaXlsx))
+                    File.Delete(rutaXlsx);
+                if (File.Exists(rutaPdf))
+                    File.Delete(rutaPdf);
+            }
+        }
+
+        [Fact]
+        public void ExportarExcelYPdf_Con366DiasFechasMinimasYFormulaEnTexto_SeEndureceCorrectamente()
+        {
+            string rutaXlsx = Path.Combine(Path.GetTempPath(), $"reporte_366_{Guid.NewGuid():N}.xlsx");
+            string rutaPdf = Path.Combine(Path.GetTempPath(), $"reporte_366_{Guid.NewGuid():N}.pdf");
+            try
+            {
+                const string nombreFormula = "=CMD|' /C calc'!A0";
+                var inicio = new DateOnly(2024, 1, 1);
+                var ocup366 = new ReporteOcupacionPeriodoModel
+                {
+                    FechaInicio = inicio,
+                    FechaFin = inicio.AddDays(365),
+                    DiasPeriodo = 366,
+                    TotalHabitaciones = 10,
+                    HabitacionesActivas = 10,
+                    HabitacionesOperativas = 10,
+                    NochesOcupadas = 1830,
+                    NochesReservadas = 366,
+                    NochesLibres = 1464,
+                    NochesDisponiblesTotales = 3660,
+                    PorcentajeOcupacionPeriodo = 50.0m,
+                    PorcentajeCompromisoPeriodo = 60.0m,
+                    ResumenPorDia = Enumerable.Range(0, 366).Select(i => new OcupacionDiaResumenModel
+                    {
+                        Fecha = inicio.AddDays(i),
+                        Ocupadas = 5,
+                        Reservadas = 1,
+                        Disponibles = 4,
+                        FueraDeServicio = 0
+                    }).ToList(),
+                    DetallePorHabitacion = new List<OcupacionHabitacionResumenModel>
+                    {
+                        new()
+                        {
+                            HabitacionId = 1,
+                            Numero = "101",
+                            Piso = 1,
+                            TipoHabitacion = "+Suite",
+                            EstadoOperativoActual = "Ocupada",
+                            Activa = true,
+                            NochesOcupadas = 200,
+                            NochesReservadas = 50,
+                            NochesDisponibles = 116,
+                            PorcentajeOcupacion = 54.6m
+                        }
+                    }
+                };
+
+                var ingresos = new ReporteIngresosModel
+                {
+                    FechaInicio = inicio,
+                    FechaFin = inicio.AddDays(365),
+                    TotalPagosRecibidos = 100m,
+                    CantidadTransacciones = 1,
+                    DetallePagos = new List<PagoModel>
+                    {
+                        new()
+                        {
+                            Id = 1,
+                            ReservacionId = 1,
+                            CodigoReservacion = null,
+                            Monto = 100m,
+                            MetodoPago = "Efectivo",
+                            FechaPago = DateTime.MinValue,
+                            TipoComprobante = string.Empty,
+                            NumeroComprobante = null
+                        }
+                    }
+                };
+
+                var reservas = new List<ReservacionModel>
+                {
+                    new()
+                    {
+                        Id = 1,
+                        Codigo = "RES-001",
+                        ClienteNombreCompleto = nombreFormula,
+                        HabitacionNumero = null,
+                        TipoHabitacionNombre = "Suite",
+                        FechaInicio = inicio,
+                        FechaFin = inicio.AddDays(2),
+                        Estado = "Confirmada",
+                        CantidadHuespedes = 2,
+                        CostoTotal = 300m,
+                        TotalPagado = 100m,
+                        SaldoPendiente = 200m
+                    }
+                };
+
+                var pedidos = new List<PedidoRestauranteModel>
+                {
+                    new()
+                    {
+                        Id = 7,
+                        ReservacionId = 1,
+                        CodigoReservacion = "RES-001",
+                        HabitacionNumero = "101",
+                        ClienteNombre = nombreFormula,
+                        FechaPedido = DateTime.MinValue,
+                        FechaHoraDeseada = DateTime.MinValue,
+                        EsRoomService = false,
+                        NumeroMesa = null,
+                        EstadoPedido = "Recibido",
+                        Subtotal = 20m,
+                        RecargoServicio = 0m,
+                        Total = 20m
+                    }
+                };
+
+                ExportadorReportes.ExportarExcel(rutaXlsx, new List<ResumenMensualOcupacionModel>(), ingresos, new List<PlatilloMasSolicitadoModel>(), ocup366, reservas, pedidos);
+                ExportadorReportes.ExportarPdf(rutaPdf, new List<ResumenMensualOcupacionModel>(), ingresos, new List<PlatilloMasSolicitadoModel>(), ocup366, reservas, pedidos);
+
+                AssertPdfValido(rutaPdf, minBytes: 1000);
+
+                using var wb = new XLWorkbook(rutaXlsx);
+                var wsIng = wb.Worksheet("Ingresos y Pagos");
+                Assert.Equal("-", wsIng.Cell(8, 1).GetString()); // DateTime.MinValue
+                Assert.Equal("-", wsIng.Cell(8, 2).GetString()); // CodigoReservacion null
+                Assert.False(wsIng.Cell(8, 2).Style.IncludeQuotePrefix); // "-" plano sin quotePrefix
+                Assert.Equal("-", wsIng.Cell(8, 4).GetString()); // comprobante vacío normalizado a "-"
+
+                var wsRes = wb.Worksheet("Reservaciones");
+                var celdaHuespedRes = wsRes.Cell(2, 2);
+                Assert.Equal(nombreFormula, celdaHuespedRes.GetString());
+                Assert.True(celdaHuespedRes.Style.IncludeQuotePrefix);
+                Assert.Equal("-", wsRes.Cell(2, 3).GetString());
+                Assert.False(wsRes.Cell(2, 3).Style.IncludeQuotePrefix);
+
+                var wsPed = wb.Worksheet("Pedidos Restaurante");
+                Assert.Equal("-", wsPed.Cell(2, 2).GetString());
+                Assert.Equal("-", wsPed.Cell(2, 3).GetString());
+                var celdaHuespedPed = wsPed.Cell(2, 6);
+                Assert.Equal(nombreFormula, celdaHuespedPed.GetString());
+                Assert.True(celdaHuespedPed.Style.IncludeQuotePrefix);
+
+                var wsHab = wb.Worksheet("Ocupación por Habitación");
+                Assert.Equal("+Suite", wsHab.Cell(2, 3).GetString());
+                Assert.True(wsHab.Cell(2, 3).Style.IncludeQuotePrefix);
             }
             finally
             {
