@@ -334,6 +334,7 @@ namespace Hotel.Tests.Unit
                 _ = frm.Handle;
 
                 var btnAccesoCheckIn = EncontrarControl<Button>(frm, "btnAccesoCheckIn");
+                var btnVerTodas = EncontrarControl<Button>(frm, "btnVerTodas");
                 var suiteField = typeof(FrmPrincipal).GetField("_pnlSuiteDestacada", BindingFlags.Instance | BindingFlags.NonPublic);
                 var donutField = typeof(FrmPrincipal).GetField("_pnlGraficoDonut", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.NotNull(suiteField);
@@ -342,6 +343,7 @@ namespace Hotel.Tests.Unit
                 var pnlSuite = Assert.IsType<Panel>(suiteField!.GetValue(frm));
                 var pnlDonut = Assert.IsType<Panel>(donutField!.GetValue(frm));
 
+                Assert.Equal("Mis reservaciones", btnVerTodas.Text);
                 Assert.False(TieneEstadoVisiblePropio(btnAccesoCheckIn));
                 Assert.True(TieneEstadoVisiblePropio(pnlSuite));
                 Assert.False(TieneEstadoVisiblePropio(pnlDonut));

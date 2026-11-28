@@ -28,7 +28,7 @@ namespace Hotel.WindowsForms.Views
             UiTheme.ConfigurarColumnas(dgvPlatillos,
                 ("Nombre", "Platillo", 28, 130, null),
                 ("CategoriaNombre", "Categoría", 20, 100, null),
-                ("Precio", "Precio", 14, 76, "C2"),
+                ("Precio", "Precio", 16, 96, "C2"),
                 ("TiempoPreparacionMinutos", "Prep. (min)", 14, 75, null),
                 ("Disponible", "Disponible", 12, 72, null),
                 ("Activo", "Activo", 12, 60, null));

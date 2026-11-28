@@ -33,7 +33,7 @@ namespace Hotel.WindowsForms.Views
                 ("FechaInicio", "Entrada", 18, 90, "dd/MM/yyyy"),
                 ("FechaFin", "Salida", 18, 90, "dd/MM/yyyy"),
                 ("Estado", "Estado", 16, 90, null),
-                ("CostoTotal", "Total", 16, 85, "C2"));
+                ("CostoTotal", "Total", 16, 102, "C2"));
 
             UiTheme.AplicarEstiloFormulario(this);
             UiTheme.ConfigurarBarraFiltros(flpBusqueda);

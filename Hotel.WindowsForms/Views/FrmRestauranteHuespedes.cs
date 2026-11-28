@@ -67,8 +67,8 @@ namespace Hotel.WindowsForms.Views
             UiTheme.ConfigurarColumnas(dgvCarrito,
                 ("Nombre", "Platillo", 44, 120, null),
                 ("Cantidad", "Cant.", 16, 48, null),
-                ("Precio", "Precio", 20, 68, "C2"),
-                ("Subtotal", "Subtotal", 20, 74, "C2"));
+                ("Precio", "Precio", 20, 92, "C2"),
+                ("Subtotal", "Subtotal", 20, 96, "C2"));
 
             UiTheme.ConfigurarColumnas(dgvComandas,
                 ("Id", "#", 8, 36, null),
@@ -76,7 +76,7 @@ namespace Hotel.WindowsForms.Views
                 ("ClienteNombre", "Huésped", 20, 86, null),
                 ("FechaHoraDeseada", "Entrega", 18, 96, null),
                 ("EstadoPedido", "Estado", 18, 92, null),
-                ("Total", "Total", 14, 66, "C2"),
+                ("Total", "Total", 14, 96, "C2"),
                 ("EsRoomService", "Room", 12, 48, null));
             dgvComandas.CellFormatting += dgvComandas_CellFormatting;
 

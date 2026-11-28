@@ -63,10 +63,10 @@ namespace Hotel.WindowsForms.Views
                 ("FechaInicio", "Entrada", 14, 85, "dd/MM/yyyy"),
                 ("FechaFin", "Salida", 14, 85, "dd/MM/yyyy"),
                 ("Estado", "Estado", 12, 95, null),
-                ("SaldoPendiente", "Saldo", 12, 85, "C2"));
+                ("SaldoPendiente", "Saldo", 14, 102, "C2"));
             UiTheme.ConfigurarColumnas(dgvMisPagos,
                 ("FechaPago", "Fecha", 26, 120, null),
-                ("Monto", "Monto", 18, 85, "C2"),
+                ("Monto", "Monto", 18, 102, "C2"),
                 ("MetodoPago", "Método", 24, 110, null),
                 ("TipoComprobante", "Tipo", 14, 70, null),
                 ("NumeroComprobante", "Comprobante", 18, 100, null));

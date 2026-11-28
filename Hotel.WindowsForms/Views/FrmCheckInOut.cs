@@ -64,11 +64,11 @@ namespace Hotel.WindowsForms.Views
                 ("FechaInicio", "Entrada", 14, 85, "dd/MM/yyyy"),
                 ("FechaFin", "Salida", 14, 85, "dd/MM/yyyy"),
                 ("Estado", "Estado", 15, 95, null),
-                ("SaldoPendiente", "Saldo", 15, 85, "C2"));
+                ("SaldoPendiente", "Saldo", 15, 102, "C2"));
 
             UiTheme.ConfigurarColumnas(dgvPagos,
                 ("FechaPago", "Fecha", 24, 115, null),
-                ("Monto", "Monto", 18, 85, "C2"),
+                ("Monto", "Monto", 18, 102, "C2"),
                 ("MetodoPago", "Método", 24, 110, null),
                 ("TipoComprobante", "Tipo", 14, 70, null),
                 ("NumeroComprobante", "Comprobante", 20, 100, null));
@@ -79,9 +79,9 @@ namespace Hotel.WindowsForms.Views
                 ("Fecha", "Fecha", 16, 108, null),
                 ("Servicio", "Servicio", 14, 92, null),
                 ("EstadoPedido", "Estado", 14, 92, null),
-                ("Subtotal", "Subtotal", 11, 74, "C2"),
-                ("RecargoServicio", "Recargo", 10, 68, "C2"),
-                ("Total", "Total", 11, 74, "C2"),
+                ("Subtotal", "Subtotal", 11, 96, "C2"),
+                ("RecargoServicio", "Recargo", 10, 92, "C2"),
+                ("Total", "Total", 11, 96, "C2"),
                 ("Detalle", "Detalle", 26, 140, null));
 
             UiTheme.AplicarEstiloFormulario(this);

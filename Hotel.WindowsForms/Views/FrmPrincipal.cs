@@ -31,6 +31,7 @@ namespace Hotel.WindowsForms.Views
         private TableLayoutPanel? _tlpInferior;
         private Panel? _pnlReservasRecientes;
         private Label? _lblTitReservasRecientes;
+        private Button? _btnVerTodas;
         private DataGridView? _dgvRecientes;
         private Panel? _pnlEstadoDerecho;
         private Label? _lblTitEstadoDerecho;
@@ -265,30 +266,31 @@ namespace Hotel.WindowsForms.Views
                 AutoSize = true,
                 Location = new Point(0, 4)
             };
-            var btnVerTodas = new Button
+            _btnVerTodas = new Button
             {
+                Name = "btnVerTodas",
                 Text = "Abrir recepción",
-                Size = new Size(124, 28),
+                Size = new Size(138, 28),
                 Dock = DockStyle.Right
             };
-            UiTheme.EstilizarBotonSecundario(btnVerTodas);
-            btnVerTodas.Click += (_, _) =>
+            UiTheme.EstilizarBotonSecundario(_btnVerTodas);
+            _btnVerTodas.Click += (_, _) =>
             {
                 if (_app == null) return;
                 if (RolActual == "Cliente") AbrirFormulario(new FrmPortalHuesped(_app, 1), btnMisReservas);
                 else AbrirFormulario(new FrmCheckInOut(_app), btnCheckInOut);
             };
             pnlHeaderIzq.Controls.Add(_lblTitReservasRecientes);
-            pnlHeaderIzq.Controls.Add(btnVerTodas);
+            pnlHeaderIzq.Controls.Add(_btnVerTodas);
 
             _dgvRecientes = new DataGridView { Dock = DockStyle.Fill };
             UiTheme.ConfigurarColumnas(_dgvRecientes,
-                ("Codigo", "Código", 21, 114, null),
-                ("ClienteNombreCompleto", "Huésped", 25, 118, null),
+                ("Codigo", "Código", 20, 114, null),
+                ("ClienteNombreCompleto", "Huésped", 24, 118, null),
                 ("HabitacionNumero", "Hab.", 9, 46, null),
-                ("FechaInicio", "Entrada", 12, 68, "dd/MM"),
-                ("Estado", "Estado", 19, 106, null),
-                ("SaldoPendiente", "Saldo", 14, 78, "C2"));
+                ("FechaInicio", "Entrada", 11, 68, "dd/MM"),
+                ("Estado", "Estado", 18, 102, null),
+                ("SaldoPendiente", "Saldo", 18, 102, "C2"));
             _dgvRecientes.CellDoubleClick += (_, e) =>
             {
                 if (e.RowIndex < 0 || _app == null) return;
@@ -764,7 +766,7 @@ namespace Hotel.WindowsForms.Views
 
         private static string FormatearFechaHoy()
         {
-            var cultura = new CultureInfo("es-ES");
+            var cultura = new CultureInfo("es-CR");
             string texto = DateTime.Now.ToString("dddd, d 'de' MMMM 'de' yyyy", cultura);
             return char.ToUpper(texto[0], cultura) + texto[1..];
         }
@@ -817,18 +819,21 @@ namespace Hotel.WindowsForms.Views
                 btnAccesoRestaurante.Text = "Pedir Room Service";
 
                 if (_lblTitReservasRecientes != null) _lblTitReservasRecientes.Text = "Mis reservaciones recientes";
+                if (_btnVerTodas != null) _btnVerTodas.Text = "Mis reservaciones";
                 if (_lblTitEstadoDerecho != null) _lblTitEstadoDerecho.Text = "Suite destacada";
                 if (_pnlGraficoDonut != null) _pnlGraficoDonut.Visible = false;
                 if (_pnlSuiteDestacada != null) _pnlSuiteDestacada.Visible = true;
             }
             else if (esRecep)
             {
+                if (_btnVerTodas != null) _btnVerTodas.Text = "Abrir recepción";
                 lblHeroTitulo.Text = $"{SaludoSegunHora()}, {primerNombre}";
                 lblHeroSubtitulo.Text = $"{fechaHoy} · Recepción y habitaciones";
                 lblTitIngresos.Text = "Comandas en cocina";
             }
             else
             {
+                if (_btnVerTodas != null) _btnVerTodas.Text = "Abrir recepción";
                 lblHeroTitulo.Text = $"{SaludoSegunHora()}, {primerNombre}";
                 lblHeroSubtitulo.Text = $"{fechaHoy} · Dirección general";
             }

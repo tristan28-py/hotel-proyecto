@@ -132,7 +132,7 @@ namespace Hotel.WindowsForms.Views
                 ("CodigoReservacion", "Reserva", 18, 100, null),
                 ("MetodoPago", "Método", 22, 115, null),
                 ("NumeroComprobante", "Comprobante", 22, 110, null),
-                ("Monto", "Monto", 16, 85, "C2"));
+                ("Monto", "Monto", 16, 102, "C2"));
             dgvIngresos.CellFormatting += DgvIngresos_CellFormatting;
 
             UiTheme.ConfigurarColumnas(dgvPlatillosTop,
@@ -149,8 +149,8 @@ namespace Hotel.WindowsForms.Views
                 ("FechaInicio", "Entrada", 10, 78, "dd/MM/yyyy"),
                 ("FechaFin", "Salida", 10, 78, "dd/MM/yyyy"),
                 ("Estado", "Estado", 12, 92, null),
-                ("CostoTotal", "Total", 10, 76, "C2"),
-                ("SaldoPendiente", "Saldo", 10, 76, "C2"));
+                ("CostoTotal", "Total", 10, 100, "C2"),
+                ("SaldoPendiente", "Saldo", 10, 100, "C2"));
 
             UiTheme.ConfigurarColumnas(dgvPedidosRep,
                 ("Id", "ID", 7, 46, null),
@@ -161,7 +161,7 @@ namespace Hotel.WindowsForms.Views
                 ("ClienteNombre", "Huésped", 15, 105, null),
                 ("EsRoomService", "Servicio", 11, 86, null),
                 ("EstadoPedido", "Estado", 11, 90, null),
-                ("Total", "Total", 10, 76, "C2"));
+                ("Total", "Total", 10, 98, "C2"));
             dgvPedidosRep.CellFormatting += DgvPedidosRep_CellFormatting;
         }
 
