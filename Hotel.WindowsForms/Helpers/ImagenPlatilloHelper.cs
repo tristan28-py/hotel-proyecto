@@ -21,17 +21,41 @@ namespace Hotel.WindowsForms.Helpers
 
         public static Image ObtenerFotoSuite(string? tipoHabitacion, string numero, bool tieneVistaMar, bool tieneJacuzzi)
         {
-            string norm = (tipoHabitacion ?? string.Empty).ToLowerInvariant();
-            string archivo = norm switch
-            {
-                var s when s.Contains("presidencial") => "suite_presidencial.jpg",
-                var s when s.Contains("ejecutiva") || s.Contains("suite") => "suite_ejecutiva.jpg",
-                var s when s.Contains("familiar") => "suite_familiar.jpg",
-                var s when s.Contains("doble") => "suite_doble.jpg",
-                _ => "suite_simple.jpg"
-            };
+            return CargarFotoHabitacionLocal(tipoHabitacion, numero)
+                ?? ObtenerIlustracionSuite(tipoHabitacion, numero, tieneVistaMar, tieneJacuzzi);
+        }
 
-            return CargarAssetLocal(archivo) ?? ObtenerIlustracionSuite(tipoHabitacion, numero, tieneVistaMar, tieneJacuzzi);
+        public static Image ObtenerImagenInicialPlatillo(string? imagenUrl, string? categoria)
+        {
+            if (!string.IsNullOrWhiteSpace(imagenUrl))
+            {
+                string url = imagenUrl.Trim();
+                if (EsUrlRemota(url))
+                {
+                    if (CacheUrls.TryGetValue(url, out var cached))
+                        return cached;
+                }
+                else
+                {
+                    var assetLocal = CargarAssetLocal(url);
+                    if (assetLocal != null)
+                        return assetLocal;
+
+                    if (File.Exists(url))
+                        return CargarArchivoEnCache(url);
+                }
+            }
+
+            return ObtenerImagenPorCategoria(categoria);
+        }
+
+        public static bool RequiereCargaAsincrona(string? imagenUrl)
+        {
+            if (string.IsNullOrWhiteSpace(imagenUrl))
+                return false;
+
+            string url = imagenUrl.Trim();
+            return EsUrlRemota(url) && !CacheUrls.ContainsKey(url);
         }
 
         public static Image ObtenerImagenPorCategoria(string? categoria)
@@ -57,14 +81,7 @@ namespace Hotel.WindowsForms.Helpers
 
         public static Image ObtenerIlustracionSuite(string? tipoHabitacion, string numero, bool tieneVistaMar, bool tieneJacuzzi)
         {
-            var foto = CargarAssetLocal((tipoHabitacion ?? string.Empty).ToLowerInvariant() switch
-            {
-                var s when s.Contains("presidencial") => "suite_presidencial.jpg",
-                var s when s.Contains("ejecutiva") || s.Contains("suite") => "suite_ejecutiva.jpg",
-                var s when s.Contains("familiar") => "suite_familiar.jpg",
-                var s when s.Contains("doble") => "suite_doble.jpg",
-                _ => "suite_simple.jpg"
-            });
+            var foto = CargarFotoHabitacionLocal(tipoHabitacion, numero);
             if (foto != null) return foto;
 
             string clave = $"{tipoHabitacion}|{numero}|{tieneVistaMar}|{tieneJacuzzi}";
@@ -73,43 +90,23 @@ namespace Hotel.WindowsForms.Helpers
 
         public static async Task CargarImagenEnPictureBoxAsync(PictureBox pic, string? imagenUrl, string? categoria)
         {
-            Image fallback = ObtenerImagenPorCategoria(categoria);
+            Image fallback = ObtenerImagenInicialPlatillo(imagenUrl, categoria);
             if (!pic.IsDisposed)
                 pic.Image = fallback;
 
-            if (string.IsNullOrWhiteSpace(imagenUrl))
+            if (!RequiereCargaAsincrona(imagenUrl))
                 return;
 
-            string url = imagenUrl.Trim();
-            if (CacheUrls.TryGetValue(url, out var cached))
-            {
-                if (!pic.IsDisposed)
-                    pic.Image = cached;
-                return;
-            }
-
+            string url = imagenUrl!.Trim();
             try
             {
-                Image? cargada = null;
-
                 if (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
                 {
                     byte[] bytes = await Http.GetByteArrayAsync(uri);
                     using var ms = new MemoryStream(bytes);
                     using var temp = Image.FromStream(ms);
-                    cargada = new Bitmap(temp);
-                }
-                else if (File.Exists(url))
-                {
-                    byte[] bytes = await File.ReadAllBytesAsync(url);
-                    using var ms = new MemoryStream(bytes);
-                    using var temp = Image.FromStream(ms);
-                    cargada = new Bitmap(temp);
-                }
-
-                if (cargada != null)
-                {
+                    var cargada = new Bitmap(temp);
                     CacheUrls.TryAdd(url, cargada);
                     if (!pic.IsDisposed && pic.IsHandleCreated)
                     {
@@ -127,33 +124,22 @@ namespace Hotel.WindowsForms.Helpers
             }
             catch
             {
-                // Mantener fotografía por categoría si falla la URL externa
+                // Mantener fotografía por categoría o archivo local si falla la URL externa
             }
         }
 
         public static async Task<Image> CargarImagenRemotaOCategoriaAsync(string? imagenUrl, string? categoria)
         {
-            Image fallback = ObtenerImagenPorCategoria(categoria);
-            if (string.IsNullOrWhiteSpace(imagenUrl)) return fallback;
+            Image fallback = ObtenerImagenInicialPlatillo(imagenUrl, categoria);
+            if (!RequiereCargaAsincrona(imagenUrl)) return fallback;
 
-            string url = imagenUrl.Trim();
-            if (CacheUrls.TryGetValue(url, out var cached)) return cached;
-
+            string url = imagenUrl!.Trim();
             try
             {
                 if (Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
                     (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
                 {
                     byte[] bytes = await Http.GetByteArrayAsync(uri);
-                    using var ms = new MemoryStream(bytes);
-                    using var temp = Image.FromStream(ms);
-                    var bmp = new Bitmap(temp);
-                    CacheUrls.TryAdd(url, bmp);
-                    return bmp;
-                }
-                if (File.Exists(url))
-                {
-                    byte[] bytes = await File.ReadAllBytesAsync(url);
                     using var ms = new MemoryStream(bytes);
                     using var temp = Image.FromStream(ms);
                     var bmp = new Bitmap(temp);
@@ -169,30 +155,72 @@ namespace Hotel.WindowsForms.Helpers
             return fallback;
         }
 
-        private static Image? CargarAssetLocal(string nombreArchivo)
+        private static Image? CargarFotoHabitacionLocal(string? tipoHabitacion, string? numero)
         {
-            string ruta = Path.Combine(RutaAssets, nombreArchivo);
-            if (!File.Exists(ruta))
+            if (!string.IsNullOrWhiteSpace(numero))
             {
-                // También buscar en el directorio del proyecto durante depuración si aún no se copió
-                string? dir = AppContext.BaseDirectory;
-                for (int i = 0; i < 4 && dir != null; i++)
-                {
-                    string alt = Path.Combine(dir, "Assets", nombreArchivo);
-                    if (File.Exists(alt)) { ruta = alt; break; }
-                    dir = Directory.GetParent(dir)?.FullName;
-                }
+                var fotoIndividual = CargarAssetLocal(Path.Combine("habitaciones", $"hab_{numero.Trim()}.jpg"));
+                if (fotoIndividual != null)
+                    return fotoIndividual;
             }
 
-            if (!File.Exists(ruta)) return null;
+            string norm = (tipoHabitacion ?? string.Empty).ToLowerInvariant();
+            string archivo = norm switch
+            {
+                var s when s.Contains("presidencial") => "suite_presidencial.jpg",
+                var s when s.Contains("ejecutiva") || s.Contains("suite") => "suite_ejecutiva.jpg",
+                var s when s.Contains("familiar") => "suite_familiar.jpg",
+                var s when s.Contains("doble") => "suite_doble.jpg",
+                _ => "suite_simple.jpg"
+            };
 
-            return CacheArchivos.GetOrAdd(ruta, p =>
+            return CargarAssetLocal(archivo);
+        }
+
+        private static bool EsUrlRemota(string url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+            (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+        private static Image CargarArchivoEnCache(string ruta) =>
+            CacheArchivos.GetOrAdd(ruta, p =>
             {
                 byte[] bytes = File.ReadAllBytes(p);
                 using var ms = new MemoryStream(bytes);
                 using var temp = Image.FromStream(ms);
                 return new Bitmap(temp);
             });
+
+        private static Image? CargarAssetLocal(string nombreArchivo)
+        {
+            if (string.IsNullOrWhiteSpace(nombreArchivo))
+                return null;
+
+            string normalizado = nombreArchivo.Trim()
+                .Replace('/', Path.DirectorySeparatorChar)
+                .Replace('\\', Path.DirectorySeparatorChar)
+                .TrimStart(Path.DirectorySeparatorChar);
+
+            string prefijoAssets = "Assets" + Path.DirectorySeparatorChar;
+            if (normalizado.StartsWith(prefijoAssets, StringComparison.OrdinalIgnoreCase))
+                normalizado = normalizado[prefijoAssets.Length..];
+
+            string ruta = Path.Combine(RutaAssets, normalizado);
+            if (!File.Exists(ruta))
+            {
+                string? dir = AppContext.BaseDirectory;
+                for (int i = 0; i < 5 && dir != null; i++)
+                {
+                    string alt = Path.Combine(dir, "Assets", normalizado);
+                    if (File.Exists(alt)) { ruta = alt; break; }
+
+                    string altWinForms = Path.Combine(dir, "Hotel.WindowsForms", "Assets", normalizado);
+                    if (File.Exists(altWinForms)) { ruta = altWinForms; break; }
+
+                    dir = Directory.GetParent(dir)?.FullName;
+                }
+            }
+
+            return File.Exists(ruta) ? CargarArchivoEnCache(ruta) : null;
         }
 
         private static Image CrearFallbackCategoria(string categoria)

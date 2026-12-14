@@ -345,18 +345,36 @@ GO
 
 INSERT INTO dbo.Platillos (CategoriaId, Nombre, Descripcion, Precio, TiempoPreparacionMinutos, Disponible, Activo, ImagenUrl)
 VALUES
-    (1, N'Ceviche de Corvina Caribeño', N'Corvina fresca marinada en limón mandarino con aguacate y chips de plátano.', 6500.00, 12, 1, 1, NULL),
-    (1, N'Bruschettas Caprese',         N'Pan artesanal tostado con tomate cherry, mozzarella fresca y reducción balsámica.', 5200.00, 10, 1, 1, NULL),
-    (2, N'Salmón a la Parrilla',        N'Filete de salmón sellado con salsa de maracuyá y vegetales salteados.', 13500.00, 22, 1, 1, NULL),
-    (2, N'Lomo Fino en Salsa de Vino',  N'Medallón de res 250g con reducción de vino tinto y puré trufado.', 16500.00, 25, 1, 1, NULL),
-    (2, N'Risotto de Hongos Silvestres',N'Arroz arborio cremoso con mezcla de setas y queso parmesano añejo.', 11200.00, 20, 1, 1, NULL),
-    (3, N'Papas Rústicas al Romero',    N'Papas horneadas con aceite de oliva, ajo confitado y romero.', 3200.00, 12, 1, 1, NULL),
-    (3, N'Ensalada César Clásica',      N'Lechuga romana, aderezo de la casa, crutones y lascas de parmesano.', 4500.00, 8, 1, 1, NULL),
-    (4, N'Volcán de Chocolate 70%',     N'Bizcocho tibio relleno de ganache oscuro con helado de vainilla.', 4800.00, 15, 1, 1, NULL),
-    (4, N'Cheesecake de Maracuyá',      N'Base crocante de galleta con crema suave y coulis tropical.', 4400.00, 5, 1, 1, NULL),
-    (5, N'Limonada con Hierbabuena',    N'Refrescante mezcla natural recién preparada.', 2400.00, 5, 1, 1, NULL),
-    (5, N'Espresso Doble Gourmet',      N'Café de altura 100% arábica recién molido.', 2100.00, 4, 1, 1, NULL),
-    (6, N'Copa Cabernet Sauvignon',     N'Reserva especial del valle con notas a frutos rojos y roble.', 6200.00, 3, 1, 1, NULL);
+    (1, N'Ceviche de Corvina Caribeño',             N'Corvina fresca marinada en limón mandarino con aguacate y chips de plátano.', 6500.00, 12, 1, 1, N'platillos/ceviche_corvina.jpg'),
+    (1, N'Bruschettas Caprese',                     N'Pan artesanal tostado con tomate cherry, mozzarella fresca y reducción balsámica.', 5200.00, 10, 1, 1, N'platillos/bruschettas_caprese.jpg'),
+    (2, N'Salmón a la Parrilla',                    N'Filete de salmón sellado con salsa de maracuyá y vegetales salteados.', 13500.00, 22, 1, 1, N'platillos/salmon_parrilla.jpg'),
+    (2, N'Lomo Fino en Salsa de Vino',              N'Medallón de res 250g con reducción de vino tinto y puré trufado.', 16500.00, 25, 1, 1, N'platillos/lomo_fino_vino.jpg'),
+    (2, N'Risotto de Hongos Silvestres',            N'Arroz arborio cremoso con mezcla de setas y queso parmesano añejo.', 11200.00, 20, 1, 1, N'platillos/risotto_hongos.jpg'),
+    (3, N'Papas Rústicas al Romero',                N'Papas horneadas con aceite de oliva, ajo confitado y romero.', 3200.00, 12, 1, 1, N'platillos/papas_romero.jpg'),
+    (3, N'Ensalada César Clásica',                  N'Lechuga romana, aderezo de la casa, crutones y lascas de parmesano.', 4500.00, 8, 1, 1, N'platillos/ensalada_cesar.jpg'),
+    (4, N'Volcán de Chocolate 70%',                 N'Bizcocho tibio relleno de ganache oscuro con helado de vainilla.', 4800.00, 15, 1, 1, N'platillos/volcan_chocolate.jpg'),
+    (4, N'Cheesecake de Maracuyá',                  N'Base crocante de galleta con crema suave y coulis tropical.', 4400.00, 5, 1, 1, N'platillos/cheesecake_maracuya.jpg'),
+    (5, N'Limonada con Hierbabuena',                N'Refrescante mezcla natural recién preparada.', 2400.00, 5, 1, 1, N'platillos/limonada_hierbabuena.jpg'),
+    (5, N'Espresso Doble Gourmet',                  N'Café de altura 100% arábica recién molido.', 2100.00, 4, 1, 1, N'platillos/espresso_doble.jpg'),
+    (6, N'Copa Cabernet Sauvignon',                 N'Reserva especial del valle con notas a frutos rojos y roble.', 6200.00, 3, 1, 1, N'platillos/copa_cabernet.jpg'),
+    (1, N'Ceviche Neenda de Palmito y Pejibaye',    N'Especialidad de Playa Conchal con palmito fresco, pejibaye, cebolla morada, culantro, limón mesino y chips de plátano.', 5900.00, 10, 1, 1, N'platillos/ceviche_neenda.jpg'),
+    (1, N'Cóctel de Camarones al Pil-Pil',          N'Camarones del Pacífico salteados en aceite de oliva, ajo confitado, toque suave de guindilla y pan artesanal.', 7800.00, 14, 1, 1, N'platillos/camarones_pilpil.jpg'),
+    (1, N'Trío de Hummus Guanacasteco',             N'Degustación artesanal de hummus de palmito, pejibaye y garbanzo con pan pita tibio al horno de leña.', 5600.00, 10, 1, 1, N'platillos/trio_hummus.jpg'),
+    (2, N'Neenda Surf & Turf',                      N'Medallón de lomito tierno y camarones jumbo del Golfo a la parrilla con puré cremoso y vegetales.', 19800.00, 26, 1, 1, N'platillos/neenda_surf_turf.jpg'),
+    (2, N'Pargo Rojo Entero de Conchal',            N'Pargo fresco del Pacífico frito al momento, acompañado de patacones crujientes, ensalada costeña y limón.', 14900.00, 24, 1, 1, N'platillos/pargo_rojo_conchal.jpg'),
+    (2, N'Arroz con Mariscos Guanacasteco',         N'Arroz marinero salteado con camarones, calamares, mejillones, chile dulce y culantro coyote.', 12800.00, 22, 1, 1, N'platillos/arroz_mariscos.jpg'),
+    (3, N'Ensalada Neenda Mediterránea',            N'Orzo, tomates maduros, pepino, cebolla morada, tapenade de aceitunas, queso feta y vinagreta de limón.', 4900.00, 9, 1, 1, N'platillos/ensalada_neenda.jpg'),
+    (3, N'Patacones con Guacamole y Pico de Gallo', N'Tostones de plátano verde recién fritos servidos con guacamole rústico y frijoles molidos.', 3800.00, 10, 1, 1, N'platillos/patacones_guacamole.jpg'),
+    (3, N'Vegetales Orgánicos a la Parrilla',       N'Calabacín, espárragos, chile morrón y hongos asados con reducción balsámica y sal marina.', 3600.00, 10, 1, 1, N'platillos/vegetales_parrilla.jpg'),
+    (4, N'Tres Leches Artesanal de Coco Tostado',   N'Bizcocho esponjoso bañado en tres leches con crema de coco guanacasteco y hojuelas tostadas.', 4600.00, 6, 1, 1, N'platillos/tres_leches_coco.jpg'),
+    (4, N'Flan de Coco Costeño con Caramelo',       N'Receta tradicional de la costa pacífica con coco rallado natural y caramelo ámbar.', 3900.00, 5, 1, 1, N'platillos/flan_coco.jpg'),
+    (4, N'Tartaleta de Cacao Tico y Frutas Tropicales', N'Ganache de cacao costarricense 65% sobre masa crocante con mango maduro y frutos rojos.', 5100.00, 8, 1, 1, N'platillos/tartaleta_cacao.jpg'),
+    (5, N'Agua de Pipa Fría de Playa Conchal',      N'Agua de coco tierno recién abierta, servida fría con toque cítrico natural.', 2600.00, 4, 1, 1, N'platillos/agua_pipa.jpg'),
+    (5, N'Batido Tropical de Guanábana y Maracuyá', N'Fruta fresca natural batida al momento estilo club de playa.', 2900.00, 5, 1, 1, N'platillos/batido_tropical.jpg'),
+    (5, N'Café Chorreado Reserva de Tarrazú',       N'Café de altura costarricense preparado al método tradicional con notas a panela y cacao.', 2500.00, 6, 1, 1, N'platillos/cafe_chorreado.jpg'),
+    (6, N'Copa Sauvignon Blanc Reserva Costera',    N'Vino blanco fresco y mineral con notas cítricas, ideal para ceviches y mariscos del Pacífico.', 6400.00, 3, 1, 1, N'platillos/copa_sauvignon_blanc.jpg'),
+    (6, N'Copa Rosé Provenzal Frente al Mar',       N'Vino rosado seco y ligero con aromas de fresa silvestre y flores blancas, servido frío.', 6800.00, 3, 1, 1, N'platillos/copa_rose.jpg'),
+    (6, N'Sangría Blanca Tropical Conchal',         N'Vino blanco frío macerado con piña dorada, maracuyá, naranja y hojas de hierbabuena fresca.', 5800.00, 5, 1, 1, N'platillos/sangria_tropical.jpg');
 GO
 
 INSERT INTO dbo.PedidosRestaurante (ReservacionId, FechaPedido, FechaHoraDeseada, EstadoPedido, Subtotal, RecargoServicio, Total, EsRoomService, NumeroMesa, InstruccionesEspeciales)
