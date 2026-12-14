@@ -7,7 +7,7 @@ La solución sigue Arquitectura Limpia en 5 capas principales, apoyada por `Hote
 ```mermaid
 flowchart TD
     subgraph UI["Capa 5: Presentación (Hotel.WindowsForms)"]
-        Vistas["13 Formularios WinForms + PanelAsistenteSoporte"]
+        Vistas["14 Formularios WinForms + PanelAsistenteSoporte"]
         CtrlUI["Controladores MVC (HotelControllers)"]
         HttpCli["HotelApiClient (HttpClient + JWT)"]
         RtCli["HotelRealtimeService (SignalR Client)"]

@@ -69,7 +69,7 @@ Todos los endpoints (excepto `GET /api/health`, `POST /api/auth/login` y `POST /
 |---|---|---|
 | Salud | `GET /api/health` | Público |
 | Autenticación | `POST /api/auth/login`, `POST /api/auth/registro` | Público |
-| Usuarios | `GET/POST /api/auth/usuarios`, `PATCH /api/auth/usuarios/{id}/estado` | `Administrador` |
+| Usuarios | `GET/POST /api/auth/usuarios`, `PATCH /api/auth/usuarios/{id}/estado`, `DELETE /api/auth/usuarios/{id}` | `Administrador` |
 | Tipos Habitación | `GET /api/tiposhabitacion`, `POST/PUT/DELETE /api/tiposhabitacion/{id}` | Lectura: autenticados; Escritura: `Administrador` |
 | Habitaciones | `GET /api/habitaciones` (filtros + orden SQL), `GET /api/habitaciones/disponibles`, `POST/PUT/DELETE`, `PATCH /{id}/estado` | Lectura: autenticados; Estado: `Staff`; CRUD: `Administrador` |
 | Clientes | `GET/POST/PUT /api/clientes`, `GET /api/clientes/{id}/historial` | `Staff` (el `Cliente` solo accede a su propio registro) |
@@ -107,7 +107,7 @@ dotnet run --project Hotel.WindowsForms\Hotel.WindowsForms.csproj
 ```powershell
 dotnet test Hotel.Tests
 ```
-La suite incluye 200 pruebas automatizadas que cubren:
+La suite incluye 210 pruebas automatizadas que cubren:
 - Reglas de dominio (`CalculadoraTarifas`, `RangoFechas`, `SeguridadHelper` PBKDF2).
 - Consultas EF Core, transacciones, rollbacks, concurrencia (`RowVersion`) y protección anti-huérfanos sobre SQLite relacional.
 - Seguridad HTTP/JWT, aislamiento entre clientes y revocación inmediata vía `WebApplicationFactory`.

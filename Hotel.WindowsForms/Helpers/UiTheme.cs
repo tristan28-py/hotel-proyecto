@@ -175,6 +175,17 @@ namespace Hotel.WindowsForms.Helpers
             };
         }
 
+        public static void ConfigurarFormatoEstado(ComboBox cbo)
+        {
+            ArgumentNullException.ThrowIfNull(cbo);
+            cbo.FormattingEnabled = true;
+            cbo.Format += (_, e) =>
+            {
+                if (e.ListItem is string s && !string.IsNullOrWhiteSpace(s))
+                    e.Value = EtiquetaEstadoLegible(s);
+            };
+        }
+
         public static Color ColorEstadoHabitacion(string estado) => ColoresEstado(estado).Punto;
 
         public static void HabilitarDoubleBuffer(Control ctrl)

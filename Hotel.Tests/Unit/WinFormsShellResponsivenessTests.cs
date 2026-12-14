@@ -4528,6 +4528,30 @@ namespace Hotel.Tests.Unit
             });
         }
 
+        [Fact]
+        public void FiltrosEstado_MuestranEtiquetasLegiblesSinAlterarValorApi()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+
+                using var frmCheck = new FrmCheckInOut(app);
+                var cboFiltroEstado = EncontrarControl<ComboBox>(frmCheck, "cboFiltroEstado");
+                Assert.Equal("En espera de llegada", cboFiltroEstado.GetItemText("Confirmada"));
+                Assert.Equal("Pendiente", cboFiltroEstado.GetItemText("PendientePago"));
+                Assert.Equal("En curso", cboFiltroEstado.GetItemText("EnCurso"));
+                cboFiltroEstado.SelectedItem = "Confirmada";
+                Assert.Equal("Confirmada", cboFiltroEstado.SelectedItem);
+
+                using var frmRest = new FrmRestauranteHuespedes(app);
+                var cboFiltroCmd = EncontrarControl<ComboBox>(frmRest, "cboFiltroEstadoCmd");
+                Assert.Equal("En cocina", cboFiltroCmd.GetItemText("EnCocina"));
+                Assert.Equal("En camino", cboFiltroCmd.GetItemText("EnCamino"));
+                cboFiltroCmd.SelectedItem = "EnCocina";
+                Assert.Equal("EnCocina", cboFiltroCmd.SelectedItem);
+            });
+        }
+
         private static T? EncontrarAncestro<T>(Control control) where T : Control
         {
             Control? actual = control.Parent;

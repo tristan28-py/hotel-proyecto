@@ -58,6 +58,8 @@ namespace Hotel.WindowsForms.Views
             ConfigurarGrids();
 
             UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.ConfigurarFormatoEstado(cboEstadoReserva);
+            UiTheme.ConfigurarFormatoEstado(cboEstadoPedido);
             UiTheme.ConfigurarBarraFiltros(flpFiltros);
             UiTheme.EstilizarTabControl(tabReportes, 152);
             UiTheme.HabilitarDoubleBuffer(pnlGrafico);

@@ -99,6 +99,7 @@ namespace Hotel.WindowsForms.Views
 
             UiTheme.AplicarEstiloFormulario(this);
             UiTheme.ConfigurarFormatoMetodoPago(cboMetodo);
+            UiTheme.ConfigurarFormatoEstado(cboFiltroEstado);
             UiTheme.ConfigurarBarraFiltros(pnlBusqueda);
             UiTheme.EstilizarTabControl(tabDetalleCuenta, 190);
             tabPagos.BackColor = UiTheme.Blanco;

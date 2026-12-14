@@ -111,6 +111,7 @@ namespace Hotel.WindowsForms.Views
             dgvComandas.CellFormatting += dgvComandas_CellFormatting;
 
             UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.ConfigurarFormatoEstado(cboFiltroEstadoCmd);
 
             UiTheme.ConfigurarBarraFiltros(flpFiltroMenu);
             UiTheme.ConfigurarBarraFiltros(flpFiltrosComandas);

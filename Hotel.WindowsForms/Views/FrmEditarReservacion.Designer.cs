@@ -109,7 +109,7 @@ namespace Hotel.WindowsForms.Views
             lblSubtitulo.Name = "lblSubtitulo";
             lblSubtitulo.Size = new Size(510, 20);
             lblSubtitulo.TabIndex = 1;
-            lblSubtitulo.Text = "Solo editable en estado PendientePago o Confirmada";
+            lblSubtitulo.Text = "Solo editable mientras esté Pendiente o En espera de llegada";
             // 
             // lblHabitacion
             // 
