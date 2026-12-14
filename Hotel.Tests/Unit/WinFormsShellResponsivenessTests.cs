@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Windows.Forms;
 using Hotel.WindowsForms.Controllers;
+using Hotel.WindowsForms.Helpers;
 using Hotel.WindowsForms.Models;
 using Hotel.WindowsForms.Services;
 using Hotel.WindowsForms.Views;
@@ -3825,6 +3826,695 @@ namespace Hotel.Tests.Unit
 
                 var campoContexto = typeof(PanelAsistenteSoporte).GetField("_contexto", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.Null(campoContexto!.GetValue(panel));
+            });
+        }
+
+        [Fact]
+        public void FrmLogin_OcultaServidorPorDefectoYAlternaConAtajo()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                using var frm = new FrmLogin(app);
+                frm.WindowState = FormWindowState.Normal;
+                frm.CreateControl();
+                _ = frm.Handle;
+                frm.Size = new Size(1280, 720);
+                frm.PerformLayout();
+
+                var lblApiUrl = EncontrarControl<Label>(frm, "lblApiUrl");
+                var txtApiUrl = EncontrarControl<TextBox>(frm, "txtApiUrl");
+                var lblEstadoApi = EncontrarControl<Label>(frm, "lblEstadoApi");
+                var pnlLoginContenedor = EncontrarControl<Panel>(frm, "pnlLoginContenedor");
+
+                Assert.False(TieneEstadoVisiblePropio(lblApiUrl));
+                Assert.False(TieneEstadoVisiblePropio(txtApiUrl));
+                Assert.DoesNotContain("localhost", lblEstadoApi.Text, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("5295", lblEstadoApi.Text, StringComparison.OrdinalIgnoreCase);
+
+                frm.AlternarConfiguracionServidor(true);
+                frm.PerformLayout();
+                Assert.True(TieneEstadoVisiblePropio(lblApiUrl));
+                Assert.True(TieneEstadoVisiblePropio(txtApiUrl));
+                Assert.True(lblEstadoApi.Bottom <= pnlLoginContenedor.ClientSize.Height);
+
+                frm.AlternarConfiguracionServidor(false);
+                frm.PerformLayout();
+                Assert.False(TieneEstadoVisiblePropio(lblApiUrl));
+                Assert.False(TieneEstadoVisiblePropio(txtApiUrl));
+            });
+        }
+
+        [Fact]
+        public void NavegacionYRecepcion_UsanTextosHotelerosSinCheckInOut()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                app.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Administrador General",
+                    Rol = "Administrador",
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+
+                using var frmPrincipal = new FrmPrincipal(app);
+                frmPrincipal.WindowState = FormWindowState.Normal;
+                frmPrincipal.CreateControl();
+                _ = frmPrincipal.Handle;
+                frmPrincipal.Size = new Size(1280, 720);
+                frmPrincipal.PerformLayout();
+
+                Assert.Equal("Recepción y salidas", EncontrarControl<Button>(frmPrincipal, "btnCheckInOut").Text);
+                Assert.Equal("Recepción y pagos", EncontrarControl<Button>(frmPrincipal, "btnAccesoCheckIn").Text);
+                Assert.Equal("Restaurante y servicio a habitación", EncontrarControl<Button>(frmPrincipal, "btnRestaurante").Text);
+                Assert.Equal("Restaurante y servicio a habitación", EncontrarControl<Button>(frmPrincipal, "btnAccesoRestaurante").Text);
+
+                using var frmCheck = new FrmCheckInOut(app);
+                frmCheck.CreateControl();
+                _ = frmCheck.Handle;
+                frmCheck.Size = new Size(1280, 720);
+                frmCheck.PerformLayout();
+
+                var grpCheckIn = EncontrarControl<GroupBox>(frmCheck, "grpCheckIn");
+                var btnCheckIn = EncontrarControl<Button>(frmCheck, "btnCheckIn");
+                var grpCheckOut = EncontrarControl<GroupBox>(frmCheck, "grpCheckOut");
+                var btnCheckOut = EncontrarControl<Button>(frmCheck, "btnCheckOut");
+
+                Assert.Equal("Recepción, Salidas, Pagos y Folio", frmCheck.Text);
+                Assert.Equal("1. Registro de llegada y reserva", grpCheckIn.Text);
+                Assert.Equal("Confirmar llegada", btnCheckIn.Text);
+                Assert.Equal("3. Salida y facturación", grpCheckOut.Text);
+                Assert.Equal("Finalizar salida y emitir factura", btnCheckOut.Text);
+                Assert.True(btnCheckIn.Right <= grpCheckIn.ClientSize.Width);
+                Assert.True(btnCheckOut.Right <= grpCheckOut.ClientSize.Width);
+            });
+        }
+
+        [Fact]
+        public void FrmPrincipal_ToastRealtimeMuestraActividadYAislaPorRol()
+        {
+            EjecutarEnSta(() =>
+            {
+                var appAdmin = new HotelAppContext("http://localhost:5295");
+                appAdmin.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Administrador General",
+                    Rol = "Administrador",
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+
+                using var frmAdmin = new FrmPrincipal(appAdmin);
+                frmAdmin.WindowState = FormWindowState.Normal;
+                frmAdmin.CreateControl();
+                _ = frmAdmin.Handle;
+                frmAdmin.Size = new Size(1280, 720);
+                frmAdmin.PerformLayout();
+
+                var pnlContenedorAdmin = EncontrarControl<Panel>(frmAdmin, "pnlContenedor");
+                var panelAsistenteAdmin = EncontrarControl<PanelAsistenteSoporte>(frmAdmin, "panelAsistenteSoporte");
+                var pnlToastAdmin = EncontrarControl<Panel>(frmAdmin, "pnlToastRealtime");
+                var lblToastResumenAdmin = EncontrarControl<Label>(frmAdmin, "lblToastResumen");
+
+                Assert.Same(pnlContenedorAdmin, pnlToastAdmin.Parent);
+                Assert.False(TieneEstadoVisiblePropio(pnlToastAdmin));
+
+                panelAsistenteAdmin.RegistrarEventoEnVivo(new EventoOperativoModel
+                {
+                    Id = "ev-toast-admin-1",
+                    Evento = "ReservacionesActualizadas",
+                    Modulo = "Reservaciones",
+                    Accion = "Crear",
+                    ClienteId = 12,
+                    Resumen = "Reservación RES-2026-0910 creada",
+                    FechaUtc = DateTime.UtcNow
+                });
+
+                Assert.True(TieneEstadoVisiblePropio(pnlToastAdmin));
+                Assert.Contains("RES-2026-0910", lblToastResumenAdmin.Text);
+                Assert.True(pnlToastAdmin.Right <= pnlContenedorAdmin.ClientSize.Width);
+                Assert.True(pnlToastAdmin.Top >= 0);
+
+                var appCliente = new HotelAppContext("http://localhost:5295");
+                appCliente.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 25,
+                    Username = "cliente.prueba",
+                    NombreCompleto = "Carlos Cliente",
+                    Rol = "Cliente",
+                    ClienteId = 5,
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+
+                using var frmCliente = new FrmPrincipal(appCliente);
+                frmCliente.WindowState = FormWindowState.Normal;
+                frmCliente.CreateControl();
+                _ = frmCliente.Handle;
+                frmCliente.Size = new Size(1280, 720);
+                frmCliente.PerformLayout();
+
+                var panelAsistenteCliente = EncontrarControl<PanelAsistenteSoporte>(frmCliente, "panelAsistenteSoporte");
+                var pnlToastCliente = EncontrarControl<Panel>(frmCliente, "pnlToastRealtime");
+                var lblToastResumenCliente = EncontrarControl<Label>(frmCliente, "lblToastResumen");
+
+                panelAsistenteCliente.RegistrarEventoEnVivo(new EventoOperativoModel
+                {
+                    Id = "ev-toast-ajeno",
+                    Evento = "ReservacionesActualizadas",
+                    Modulo = "Reservaciones",
+                    Accion = "Crear",
+                    ClienteId = 99,
+                    Resumen = "Reservación privada de otro huésped",
+                    FechaUtc = DateTime.UtcNow
+                });
+                Assert.False(TieneEstadoVisiblePropio(pnlToastCliente));
+
+                panelAsistenteCliente.RegistrarEventoEnVivo(new EventoOperativoModel
+                {
+                    Id = "ev-toast-propio",
+                    Evento = "RestauranteActualizado",
+                    Modulo = "Restaurante",
+                    Accion = "EnCamino",
+                    ClienteId = 5,
+                    Resumen = "Su pedido #88 va en camino a la habitación 201",
+                    FechaUtc = DateTime.UtcNow
+                });
+                Assert.True(TieneEstadoVisiblePropio(pnlToastCliente));
+                Assert.Contains("pedido #88", lblToastResumenCliente.Text);
+            });
+        }
+
+        [Fact]
+        public void CatalogoVisual_HabitacionesYPlatillosConchal_CarganImagenesUnicasLocales()
+        {
+            string[] habitaciones = ["101", "102", "103", "104", "201", "202", "203", "204", "301", "302", "303", "304"];
+            var imgsHabitaciones = new HashSet<Image>(ReferenceEqualityComparer.Instance);
+
+            foreach (string num in habitaciones)
+            {
+                var img = ImagenPlatilloHelper.ObtenerFotoSuite("Suite Ejecutiva", num, true, true);
+                Assert.NotNull(img);
+                Assert.Equal(720, img.Width);
+                Assert.Equal(480, img.Height);
+                Assert.True(imgsHabitaciones.Add(img), $"La habitación {num} reutilizó una instancia de imagen repetida.");
+            }
+            Assert.Equal(12, imgsHabitaciones.Count);
+
+            var imgFallbackHab = ImagenPlatilloHelper.ObtenerFotoSuite("Simple", "999", false, false);
+            Assert.NotNull(imgFallbackHab);
+            Assert.DoesNotContain(imgFallbackHab, imgsHabitaciones);
+
+            string[] rutasPlatillos =
+            [
+                "platillos/ceviche_corvina.jpg",
+                "platillos/bruschettas_caprese.jpg",
+                "platillos/ceviche_neenda.jpg",
+                "platillos/camarones_pilpil.jpg",
+                "platillos/trio_hummus.jpg",
+                "platillos/salmon_parrilla.jpg",
+                "platillos/lomo_fino_vino.jpg",
+                "platillos/risotto_hongos.jpg",
+                "platillos/neenda_surf_turf.jpg",
+                "platillos/pargo_rojo_conchal.jpg",
+                "platillos/arroz_mariscos.jpg",
+                "platillos/papas_romero.jpg",
+                "platillos/ensalada_cesar.jpg",
+                "platillos/ensalada_neenda.jpg",
+                "platillos/patacones_guacamole.jpg",
+                "platillos/vegetales_parrilla.jpg",
+                "platillos/volcan_chocolate.jpg",
+                "platillos/cheesecake_maracuya.jpg",
+                "platillos/tres_leches_coco.jpg",
+                "platillos/flan_coco.jpg",
+                "platillos/tartaleta_cacao.jpg",
+                "platillos/limonada_hierbabuena.jpg",
+                "platillos/espresso_doble.jpg",
+                "platillos/agua_pipa.jpg",
+                "platillos/batido_tropical.jpg",
+                "platillos/cafe_chorreado.jpg",
+                "platillos/copa_cabernet.jpg",
+                "platillos/copa_sauvignon_blanc.jpg",
+                "platillos/copa_rose.jpg",
+                "platillos/sangria_tropical.jpg"
+            ];
+
+            var fallbackCategoria = ImagenPlatilloHelper.ObtenerImagenPorCategoria("Entradas");
+            var imgsPlatillos = new HashSet<Image>(ReferenceEqualityComparer.Instance);
+
+            foreach (string ruta in rutasPlatillos)
+            {
+                Assert.False(ImagenPlatilloHelper.RequiereCargaAsincrona(ruta));
+                var img = ImagenPlatilloHelper.ObtenerImagenInicialPlatillo(ruta, "Entradas");
+                Assert.NotNull(img);
+                Assert.NotSame(fallbackCategoria, img);
+                Assert.Equal(720, img.Width);
+                Assert.Equal(480, img.Height);
+                Assert.True(imgsPlatillos.Add(img), $"El platillo '{ruta}' reutilizó una instancia de imagen repetida.");
+            }
+            Assert.Equal(30, imgsPlatillos.Count);
+            Assert.True(ImagenPlatilloHelper.RequiereCargaAsincrona("https://ejemplo.com/platillo.jpg"));
+        }
+
+        [Fact]
+        public void Restaurante_AsignaMesaAutomaticaCalculaTiempoEstimadoYNoCortaPrecios()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                var solicitudes = new List<string>();
+                var handler = new DelegateHttpMessageHandler((req, _) =>
+                {
+                    string path = req.RequestUri!.AbsolutePath;
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/categorias", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<CategoriaPlatilloModel>
+                        {
+                            new() { Id = 1, Nombre = "Bebidas", Activo = true }
+                        }));
+                    }
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/reservaciones", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<ReservacionModel>()));
+                    }
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/platillos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<PlatilloModel>
+                        {
+                            new()
+                            {
+                                Id = 25,
+                                Nombre = "Batido Tropical de Guanábana",
+                                CategoriaId = 1,
+                                CategoriaNombre = "Bebidas",
+                                Descripcion = "Fruta fresca batida al momento",
+                                Precio = 2900m,
+                                TiempoPreparacionMinutos = 8,
+                                Disponible = true
+                            }
+                        }));
+                    }
+
+                    if (req.Method == HttpMethod.Get && path.EndsWith("/api/restaurante/pedidos", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(new List<PedidoRestauranteModel>
+                        {
+                            new()
+                            {
+                                Id = 101,
+                                ReservacionId = 5,
+                                HabitacionNumero = "102",
+                                ClienteNombre = "Carlos Solís",
+                                FechaPedido = DateTime.UtcNow.AddMinutes(-5),
+                                FechaHoraDeseada = DateTime.UtcNow.AddMinutes(15),
+                                EstadoPedido = "EnCocina",
+                                EsRoomService = false,
+                                NumeroMesa = "M-01",
+                                Subtotal = 2900m,
+                                Total = 2900m
+                            }
+                        }));
+                    }
+
+                    solicitudes.Add($"{req.Method} {path}");
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                });
+
+                var app = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                app.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 7,
+                    ClienteId = 42,
+                    Username = "cliente",
+                    NombreCompleto = "Cliente Prueba",
+                    Rol = "Cliente",
+                    Token = "token-cliente"
+                });
+
+                using var frm = new FrmRestauranteHuespedes(app);
+                string ultimoAviso = string.Empty;
+                frm.NotificarUsuarioOverride = (msg, _, _) => ultimoAviso = msg;
+                frm.CreateControl();
+                _ = frm.Handle;
+
+                await frm.CargarDatosAsync();
+
+                var rdoMesa = EncontrarControl<RadioButton>(frm, "rdoMesa");
+                var txtMesa = EncontrarControl<TextBox>(frm, "txtMesa");
+                var lblTiempoEstimado = EncontrarControl<Label>(frm, "lblTiempoEstimado");
+                var flpMenu = EncontrarControl<FlowLayoutPanel>(frm, "flpMenu");
+                var lblGuiaPedido = EncontrarControl<Label>(frm, "lblGuiaPedido");
+
+                Assert.Contains("Requiere una estadía activa", lblGuiaPedido.Text);
+                Assert.True(flpMenu.Controls.Count == 1);
+                string precioEsperado = $"{2900m:C2}";
+                var precioLbl = flpMenu.Controls[0].Controls.OfType<Label>().First(l => l.Text == precioEsperado);
+                Assert.True(precioLbl.Width >= frm.LogicalToDeviceUnits(115), $"Ancho insuficiente para precio: {precioLbl.Width}");
+
+                // Al elegir mesa en salón como cliente, salta M-01 ocupada en cocina y asigna M-02 en modo solo lectura
+                rdoMesa.Checked = true;
+                Assert.Equal("M-02", txtMesa.Text);
+                Assert.True(txtMesa.ReadOnly);
+
+                frm.AgregarAlCarrito(new PlatilloModel
+                {
+                    Id = 25,
+                    Nombre = "Batido Tropical de Guanábana",
+                    Precio = 2900m,
+                    TiempoPreparacionMinutos = 8
+                });
+
+                Assert.Equal(8, frm.CalcularMinutosEstimadosCarrito());
+                Assert.Contains("~8 min", lblTiempoEstimado.Text);
+                Assert.Contains("M-02", lblTiempoEstimado.Text);
+
+                // Sin estadía activa muestra mensaje amigable sin tecnicismo 'EnCurso'
+                await frm.EnviarPedidoAsync();
+                Assert.DoesNotContain("EnCurso", ultimoAviso);
+                Assert.Contains("Recepción", ultimoAviso);
+            });
+        }
+
+        [Fact]
+        public void Recepcion_MuestraSoloPanelesDeLaEtapaActiva()
+        {
+            EjecutarEnSta(() =>
+            {
+                var app = new HotelAppContext("http://localhost:5295");
+                app.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "recepcion",
+                    NombreCompleto = "Recepción Costa Dorada",
+                    Rol = "Recepcionista",
+                    Token = "eyJhbGciOiJIUzI1NiJ9.payload.sig"
+                });
+
+                using var frm = new FrmCheckInOut(app);
+                frm.CreateControl();
+                _ = frm.Handle;
+                frm.Size = new Size(1280, 720);
+                frm.PerformLayout();
+
+                var grpCheckIn = EncontrarControl<GroupBox>(frm, "grpCheckIn");
+                var grpPago = EncontrarControl<GroupBox>(frm, "grpPago");
+                var grpCheckOut = EncontrarControl<GroupBox>(frm, "grpCheckOut");
+                var lblPaso = EncontrarControl<Label>(frm, "lblPasoRecepcion");
+                var cboMetodo = EncontrarControl<ComboBox>(frm, "cboMetodo");
+                var dgvPagos = EncontrarControl<DataGridView>(frm, "dgvPagos");
+
+                // 1. PendientePago -> anticipo/pago y gestión compacta, oculta salida
+                frm.MostrarEstadoCuenta(new EstadoCuentaModel
+                {
+                    ReservacionId = 10,
+                    Codigo = "RES-2026-0010",
+                    Estado = "PendientePago",
+                    ClienteNombre = "Sofía Ramírez",
+                    HabitacionNumero = "304",
+                    SaldoPendiente = 120000m
+                });
+                Assert.True(TieneEstadoVisiblePropio(lblPaso));
+                Assert.True(TieneEstadoVisiblePropio(grpPago));
+                Assert.True(TieneEstadoVisiblePropio(grpCheckIn));
+                Assert.False(TieneEstadoVisiblePropio(grpCheckOut));
+
+                // 2. Confirmada con saldo 0 -> solo registro de llegada (oculta pago y salida)
+                frm.MostrarEstadoCuenta(new EstadoCuentaModel
+                {
+                    ReservacionId = 11,
+                    Codigo = "RES-2026-0011",
+                    Estado = "Confirmada",
+                    ClienteNombre = "Tristán Pérez",
+                    HabitacionNumero = "103",
+                    SaldoPendiente = 0m,
+                    Pagos = new List<PagoModel>
+                    {
+                        new() { Id = 1, Monto = 50000m, MetodoPago = "TarjetaCredito", TipoComprobante = "Recibo", NumeroComprobante = "REC-0011-1" }
+                    }
+                });
+                Assert.True(TieneEstadoVisiblePropio(grpCheckIn));
+                Assert.False(TieneEstadoVisiblePropio(grpPago));
+                Assert.False(TieneEstadoVisiblePropio(grpCheckOut));
+
+                // Verifica texto legible en combo y tabla de pagos manteniendo valor API
+                Assert.Equal("Tarjeta de crédito", cboMetodo.GetItemText("TarjetaCredito"));
+                int colMetodo = dgvPagos.Columns.Cast<DataGridViewColumn>().First(c => c.DataPropertyName == "MetodoPago").Index;
+                Assert.Equal("Tarjeta de crédito", dgvPagos.Rows[0].Cells[colMetodo].FormattedValue?.ToString());
+
+                // 3. EnCurso con saldo pendiente -> muestra pago y salida, oculta llegada
+                frm.MostrarEstadoCuenta(new EstadoCuentaModel
+                {
+                    ReservacionId = 12,
+                    Codigo = "RES-2026-0012",
+                    Estado = "EnCurso",
+                    ClienteNombre = "Valeria Mendoza",
+                    HabitacionNumero = "202",
+                    SaldoPendiente = 80000m
+                });
+                Assert.False(TieneEstadoVisiblePropio(grpCheckIn));
+                Assert.True(TieneEstadoVisiblePropio(grpPago));
+                Assert.True(TieneEstadoVisiblePropio(grpCheckOut));
+
+                // 4. Completada -> solo consulta, oculta todos los grupos de acción
+                frm.MostrarEstadoCuenta(new EstadoCuentaModel
+                {
+                    ReservacionId = 13,
+                    Codigo = "RES-2026-0013",
+                    Estado = "Completada",
+                    ClienteNombre = "Mateo Fernández",
+                    HabitacionNumero = "104",
+                    SaldoPendiente = 0m
+                });
+                Assert.False(TieneEstadoVisiblePropio(grpCheckIn));
+                Assert.False(TieneEstadoVisiblePropio(grpPago));
+                Assert.False(TieneEstadoVisiblePropio(grpCheckOut));
+            });
+        }
+
+        [Fact]
+        public void AuditoriaOperativa_CargaBitacoraFiltraPorModuloYRecibeEventosRealtime()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                var contextoMock = new ContextoOperativoModel
+                {
+                    GeneradoUtc = DateTime.UtcNow,
+                    FechaHotel = DateOnly.FromDateTime(DateTime.Today),
+                    Rol = "Administrador",
+                    Alertas = new List<AlertaOperativaModel>
+                    {
+                        new() { Codigo = "LIMP", Severidad = "Media", Titulo = "Habitaciones en limpieza", Cantidad = 2, Modulo = "Habitaciones" }
+                    },
+                    EventosRecientes = new List<EventoOperativoModel>
+                    {
+                        new()
+                        {
+                            Id = "ev-aud-1",
+                            Evento = "ReservacionesActualizadas",
+                            Modulo = "Reservaciones",
+                            Accion = "CheckIn",
+                            Usuario = "recepcion",
+                            Rol = "Recepcionista",
+                            Resumen = "Llegada confirmada en Hab. 201",
+                            FechaUtc = DateTime.UtcNow.AddMinutes(-3)
+                        },
+                        new()
+                        {
+                            Id = "ev-aud-2",
+                            Evento = "RestauranteActualizado",
+                            Modulo = "Restaurante",
+                            Accion = "NuevoPedido",
+                            Usuario = "cliente",
+                            Rol = "Cliente",
+                            Resumen = "Pedido #14 para mesa M-01",
+                            FechaUtc = DateTime.UtcNow.AddMinutes(-1)
+                        }
+                    }
+                };
+
+                var handler = new DelegateHttpMessageHandler((req, _) =>
+                {
+                    if (req.Method == HttpMethod.Get &&
+                        req.RequestUri!.AbsolutePath.EndsWith("/api/reportes/contexto-operativo", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Task.FromResult(JsonResponse(contextoMock));
+                    }
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+                });
+
+                var appAdmin = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                appAdmin.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 1,
+                    Username = "admin",
+                    NombreCompleto = "Administrador",
+                    Rol = "Administrador",
+                    Token = "token-admin"
+                });
+
+                // Botón Auditoría visible en FrmPrincipal para Administrador y oculto para Cliente
+                using (var frmPrinAdmin = new FrmPrincipal(appAdmin))
+                {
+                    frmPrinAdmin.WindowState = FormWindowState.Normal;
+                    frmPrinAdmin.CreateControl();
+                    _ = frmPrinAdmin.Handle;
+                    Assert.True(TieneEstadoVisiblePropio(EncontrarControl<Button>(frmPrinAdmin, "btnAuditoria")));
+                }
+
+                var appCliente = new HotelAppContext("http://localhost:5295");
+                appCliente.IniciarSesion(new LoginResponseModel
+                {
+                    UsuarioId = 7,
+                    ClienteId = 42,
+                    Username = "cliente",
+                    NombreCompleto = "Cliente",
+                    Rol = "Cliente",
+                    Token = "token-cli"
+                });
+                using (var frmPrinCli = new FrmPrincipal(appCliente))
+                {
+                    frmPrinCli.WindowState = FormWindowState.Normal;
+                    frmPrinCli.CreateControl();
+                    _ = frmPrinCli.Handle;
+                    Assert.False(TieneEstadoVisiblePropio(EncontrarControl<Button>(frmPrinCli, "btnAuditoria")));
+                }
+
+                int subsAntes = ContarSuscriptoresEvento(appAdmin.Realtime, "EventoOperativoRegistrado");
+                var frmAud = new FrmAuditoriaOperativa(appAdmin);
+                try
+                {
+                    frmAud.CreateControl();
+                    _ = frmAud.Handle;
+                    Assert.Equal(subsAntes + 1, ContarSuscriptoresEvento(appAdmin.Realtime, "EventoOperativoRegistrado"));
+
+                    await frmAud.CargarContextoAsync();
+
+                    var dgvAuditoria = EncontrarControl<DataGridView>(frmAud, "dgvAuditoria");
+                    var cboModulo = EncontrarControl<ComboBox>(frmAud, "cboModuloAuditoria");
+                    var lblTotalEventos = EncontrarControl<Label>(frmAud, "lblTotalEventos");
+                    var lblAlertasActivas = EncontrarControl<Label>(frmAud, "lblAlertasActivas");
+
+                    Assert.Equal("2", lblTotalEventos.Text);
+                    Assert.Equal("1", lblAlertasActivas.Text);
+                    Assert.Equal(2, dgvAuditoria.Rows.Count);
+
+                    // Filtrar por módulo Restaurante
+                    cboModulo.SelectedItem = "Restaurante";
+                    Assert.Single(dgvAuditoria.Rows);
+
+                    // Volver a Todos y recibir evento SignalR en vivo
+                    cboModulo.SelectedItem = "Todos";
+                    frmAud.RegistrarEventoEnVivo(new EventoOperativoModel
+                    {
+                        Id = "ev-aud-3",
+                        Evento = "ReservacionesActualizadas",
+                        Modulo = "Pagos",
+                        Accion = "RegistrarPago",
+                        Usuario = "recepcion",
+                        Rol = "Recepcionista",
+                        Resumen = "Abono registrado RES-2026-0009",
+                        FechaUtc = DateTime.UtcNow
+                    });
+
+                    Assert.Equal("3", lblTotalEventos.Text);
+                    Assert.Equal(3, dgvAuditoria.Rows.Count);
+                }
+                finally
+                {
+                    frmAud.Dispose();
+                }
+
+                Assert.Equal(subsAntes, ContarSuscriptoresEvento(appAdmin.Realtime, "EventoOperativoRegistrado"));
+            });
+        }
+
+        [Fact]
+        public void FrmLogin_RegistroValidaTodosLosCamposEnOrdenVisualSinLlamarApi()
+        {
+            EjecutarEnStaAsync(async () =>
+            {
+                int solicitudesHttp = 0;
+                var handler = new DelegateHttpMessageHandler((req, _) =>
+                {
+                    if (!req.RequestUri!.AbsolutePath.EndsWith("/api/health", StringComparison.OrdinalIgnoreCase))
+                        Interlocked.Increment(ref solicitudesHttp);
+
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+                });
+
+                var app = new HotelAppContext(new HotelApiClient("http://localhost:5295", handler));
+                using var frm = new FrmLogin(app);
+                frm.WindowState = FormWindowState.Normal;
+                frm.CreateControl();
+                _ = frm.Handle;
+                frm.Size = new Size(1280, 720);
+
+                var tabAuth = EncontrarControl<TabControl>(frm, "tabAuth");
+                _ = tabAuth.Handle;
+                tabAuth.SelectedIndex = 1;
+                frm.PerformLayout();
+
+                var pnlRegistroContenedor = EncontrarControl<Panel>(frm, "pnlRegistroContenedor");
+                var lblErrorRegistro = EncontrarControl<Label>(frm, "lblErrorRegistro");
+                var btnRegistrar = EncontrarControl<Button>(frm, "btnRegistrar");
+                var txtRegNumDoc = EncontrarControl<TextBox>(frm, "txtRegNumDoc");
+                var txtRegNombres = EncontrarControl<TextBox>(frm, "txtRegNombres");
+                var txtRegApellidos = EncontrarControl<TextBox>(frm, "txtRegApellidos");
+                var txtRegEmail = EncontrarControl<TextBox>(frm, "txtRegEmail");
+                var txtRegTel = EncontrarControl<TextBox>(frm, "txtRegTel");
+                var txtRegUser = EncontrarControl<TextBox>(frm, "txtRegUser");
+                var txtRegPass = EncontrarControl<TextBox>(frm, "txtRegPass");
+
+                // 1. Enviar formulario vacío -> no llama a la API y lista todos los campos en orden visual
+                await frm.RegistrarCuentaAsync();
+
+                Assert.Equal(0, solicitudesHttp);
+                Assert.True(TieneEstadoVisiblePropio(lblErrorRegistro));
+
+                string resumen = lblErrorRegistro.Text;
+                int iDoc = resumen.IndexOf("Documento:", StringComparison.Ordinal);
+                int iNom = resumen.IndexOf("Nombres:", StringComparison.Ordinal);
+                int iApe = resumen.IndexOf("Apellidos:", StringComparison.Ordinal);
+                int iCor = resumen.IndexOf("Correo:", StringComparison.Ordinal);
+                int iTel = resumen.IndexOf("Teléfono:", StringComparison.Ordinal);
+                int iUsu = resumen.IndexOf("Usuario:", StringComparison.Ordinal);
+                int iCon = resumen.IndexOf("Contraseña:", StringComparison.Ordinal);
+
+                Assert.True(iDoc >= 0 && iNom > iDoc && iApe > iNom && iCor > iApe && iTel > iCor && iUsu > iTel && iCon > iUsu,
+                    $"El orden de validación no coincide con el formulario: {resumen}");
+                Assert.True(lblErrorRegistro.Bottom < btnRegistrar.Top,
+                    $"lblErrorRegistro ({lblErrorRegistro.Bottom}) se solapó con btnRegistrar ({btnRegistrar.Top})");
+                Assert.True(btnRegistrar.Bottom <= pnlRegistroContenedor.ClientSize.Height,
+                    $"btnRegistrar ({btnRegistrar.Bottom}) excedió pnlRegistroContenedor ({pnlRegistroContenedor.ClientSize.Height})");
+
+                // 2. Llenar todos excepto correo inválido -> reporta solo Correo sin llamar a la API
+                txtRegNumDoc.Text = "1-1234-5678";
+                txtRegNombres.Text = "María José";
+                txtRegApellidos.Text = "Solís Vega";
+                txtRegEmail.Text = "correo-invalido";
+                txtRegTel.Text = "8888-9999";
+                txtRegUser.Text = "maria.solis";
+                txtRegPass.Text = "Clave123";
+
+                await frm.RegistrarCuentaAsync();
+
+                Assert.Equal(0, solicitudesHttp);
+                Assert.True(TieneEstadoVisiblePropio(lblErrorRegistro));
+                Assert.Contains("Correo:", lblErrorRegistro.Text);
+                Assert.DoesNotContain("Usuario:", lblErrorRegistro.Text);
+                Assert.DoesNotContain("Contraseña:", lblErrorRegistro.Text);
+
+                // 3. Restablecer limpia todos los errores
+                var restablecer = typeof(FrmLogin).GetMethod(
+                    "RestablecerEstadoTrasCierreSesion",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.NotNull(restablecer);
+                restablecer!.Invoke(frm, null);
+                Assert.False(TieneEstadoVisiblePropio(lblErrorRegistro));
             });
         }
 
