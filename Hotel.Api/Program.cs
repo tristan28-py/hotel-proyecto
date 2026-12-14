@@ -269,7 +269,7 @@ app.UseExceptionHandler(errorApp =>
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Hotel Management API v1");
+    c.SwaggerEndpoint("v1/swagger.json", "Hotel Management API v1");
     c.RoutePrefix = "swagger";
 });
 
