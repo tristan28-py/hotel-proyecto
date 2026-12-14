@@ -74,6 +74,10 @@ namespace Hotel.Tests
             Assert.Contains("EnMantenimiento", combinado, StringComparison.Ordinal);
             Assert.Contains("TransferenciaBancaria", combinado, StringComparison.Ordinal);
             Assert.Contains("payload.error", js, StringComparison.Ordinal);
+            Assert.DoesNotContain("Check-in", html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Check-out", html, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Recepción · Entradas y salidas", js, StringComparison.Ordinal);
+            Assert.Contains("humanizarTexto", js, StringComparison.Ordinal);
         }
 
         [Fact]

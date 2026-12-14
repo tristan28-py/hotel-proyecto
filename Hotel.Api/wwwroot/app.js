@@ -59,7 +59,7 @@
     inicio: "Inicio",
     suites: "Explorar suites y reservar",
     "mis-reservas": "Mis reservaciones",
-    recepcion: "Recepción · Check-in y Check-out",
+    recepcion: "Recepción · Entradas y salidas",
     "nueva-reserva": "Nueva reservación",
     habitaciones: "Habitaciones",
     restaurante: "Restaurante · Pedidos y comandas",
@@ -103,8 +103,26 @@
 
   const recentToasts = new Map();
 
+  function humanizarTexto(texto) {
+    if (!texto) return "";
+    return String(texto)
+      .replace(/^Check-in\b/gi, "Registro de llegada")
+      .replace(/\bCheck-in\b/gi, "registro de llegada")
+      .replace(/^Check-out\b/gi, "Registro de salida")
+      .replace(/\bCheck-out\b/gi, "registro de salida")
+      .replace(/'Confirmada'/g, "'En espera de llegada'")
+      .replace(/'PendientePago'/g, "'Pendiente de pago'")
+      .replace(/'EnCurso'/g, "'En curso'")
+      .replace(/\bTarjetaCredito\b/g, "Tarjeta de crédito")
+      .replace(/\bTarjetaDebito\b/g, "Tarjeta de débito")
+      .replace(/\bTransferenciaBancaria\b/g, "Transferencia bancaria")
+      .replace(/\bEnLimpieza\b/g, "En limpieza")
+      .replace(/\bEnMantenimiento\b/g, "En mantenimiento");
+  }
+
   function showToast(msg, isError = false, dedupeKey = null) {
-    if (!msg) return;
+    const limpio = humanizarTexto(msg);
+    if (!limpio) return;
     if (dedupeKey) {
       const now = Date.now();
       const prev = recentToasts.get(dedupeKey);
@@ -114,7 +132,7 @@
     const box = $("toast-container");
     const el = document.createElement("div");
     el.className = "toast" + (isError ? " error" : "");
-    el.textContent = msg;
+    el.textContent = limpio;
     box.appendChild(el);
     setTimeout(() => el.remove(), 4200);
   }
@@ -227,7 +245,7 @@
       const msg =
         (payload && (payload.error || payload.message || flattenValidationErrors(payload.errors) || payload.title)) ||
         `Error HTTP ${res.status}`;
-      throw new Error(msg);
+      throw new Error(humanizarTexto(msg));
     }
 
     return payload && payload.data !== undefined ? payload.data : payload;
@@ -641,7 +659,7 @@
         $("inicio-status-dot").classList.toggle("warn", espera > 0 && enCurso === 0);
         $("inicio-status-text").textContent = enCurso > 0
           ? "Su estadía está activa. Puede ordenar del restaurante directamente a su habitación."
-          : (espera > 0 ? "Tiene reservación en espera de llegada. Recepción activará sus consumos al hacer check-in." : `${(suites || []).length} suites disponibles en Playa Conchal.`);
+          : (espera > 0 ? "Tiene reservación en espera de llegada. Recepción activará sus consumos al confirmar su ingreso." : `${(suites || []).length} suites disponibles en Playa Conchal.`);
 
         renderTablaReservasCompacta(lista.slice(0, 6));
         $("inicio-right-title").textContent = "Suite destacada";
@@ -943,7 +961,7 @@
     }
   }
 
-  // ---------- 4. RECEPCIÓN CHECK-IN / CHECK-OUT (FrmCheckInOut.cs - Staff) ----------
+  // ---------- 4. RECEPCIÓN ENTRADAS Y SALIDAS (FrmCheckInOut.cs) ----------
   async function cargarRecepcionInicial() {
     try {
       const habs = await apiRequest("./api/habitaciones?soloActivas=true");
@@ -1026,11 +1044,11 @@
     if (r.estado === "PendientePago") {
       banner.textContent = "Paso siguiente: registre un abono o confirme la reserva antes de confirmar la llegada.";
     } else if (r.estado === "Confirmada" && !enVentana) {
-      banner.textContent = `Fuera de ventana de llegada (${r.fechaInicio} al ${r.fechaFin}). El Check-in solo se habilita dentro de esas fechas.`;
+      banner.textContent = `Fuera de fechas de llegada (${r.fechaInicio} al ${r.fechaFin}). El registro de ingreso solo se habilita dentro de esas fechas.`;
     } else if (r.estado === "Confirmada") {
-      banner.textContent = "Listo para Check-in: verifique llaves magnéticas y pulse 'Confirmar llegada'.";
+      banner.textContent = "Listo para registrar ingreso: verifique llaves magnéticas y pulse 'Confirmar llegada'.";
     } else if (r.estado === "EnCurso") {
-      banner.textContent = "Estadía en curso: puede registrar abonos o completar el Check-out cuando todos los pedidos estén entregados.";
+      banner.textContent = "Estadía en curso: puede registrar abonos o completar la salida cuando todos los pedidos estén entregados.";
     } else {
       banner.textContent = `Reservación ${reservaStatusChip(r.estado).label.toLowerCase()} (solo lectura).`;
     }
@@ -1714,7 +1732,7 @@
             reservacionId: r.id,
             llavesAsignadas: $("rec-llaves").value.trim() || `LLAVE-${r.habitacionNumero}A`,
             acompanantes: $("rec-acomp").value.trim() || null,
-            observaciones: "Check-in en recepción",
+            observaciones: "Llegada registrada en recepción",
             rowVersion: r.rowVersion || null
           }
         });
