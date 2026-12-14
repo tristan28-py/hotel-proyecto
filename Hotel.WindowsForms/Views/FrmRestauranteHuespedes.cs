@@ -35,6 +35,7 @@ namespace Hotel.WindowsForms.Views
         private readonly Label _lblAnclaRestaurante;
         private readonly Label _lblTituloSeccionPedido;
         private readonly Label _lblGuiaPedido;
+        private readonly Label _lblEstadiaCliente;
         private readonly Label _lblTiempoEstimado;
         private List<PedidoRestauranteModel> _comandasActuales = new();
 
@@ -203,6 +204,19 @@ namespace Hotel.WindowsForms.Views
             int dy = LogicalToDeviceUnits(16);
             lblHuesped.Location = new Point(lblHuesped.Left, LogicalToDeviceUnits(48) + dy);
             cboEstadiaActiva.Location = new Point(cboEstadiaActiva.Left, LogicalToDeviceUnits(70) + dy);
+            _lblEstadiaCliente = new Label
+            {
+                Name = "lblEstadiaCliente",
+                Location = cboEstadiaActiva.Location,
+                Size = cboEstadiaActiva.Size,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                BorderStyle = BorderStyle.FixedSingle,
+                Font = _fontGuiaPedido,
+                Padding = new Padding(LogicalToDeviceUnits(8), 0, LogicalToDeviceUnits(8), 0),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true,
+                Visible = false
+            };
             rdoRoomService.Location = new Point(rdoRoomService.Left, LogicalToDeviceUnits(99) + dy);
             rdoMesa.Location = new Point(rdoMesa.Left, LogicalToDeviceUnits(99) + dy);
             lblMesa.Location = new Point(lblMesa.Left, LogicalToDeviceUnits(128) + dy);
@@ -228,6 +242,7 @@ namespace Hotel.WindowsForms.Views
 
             pnlPedido.Controls.Add(_lblTituloSeccionPedido);
             pnlPedido.Controls.Add(_lblTiempoEstimado);
+            pnlPedido.Controls.Add(_lblEstadiaCliente);
             pnlPedido.Controls.Add(_lblGuiaPedido);
 
             Resize += (_, _) => AjustarSplits();
@@ -280,8 +295,10 @@ namespace Hotel.WindowsForms.Views
                 dtpCmdHasta.Visible = false;
                 btnLimpiarCmd.Visible = false;
                 btnFiltrarCmd.Text = "Actualizar";
+                btnFiltrarCmd.Size = new Size(LogicalToDeviceUnits(104), LogicalToDeviceUnits(26));
                 UiTheme.EstilizarBotonTerciario(btnFiltrarCmd);
                 lblComandas.Text = "B. Seguimiento de mis pedidos";
+                ActualizarSelectorEstadiaCliente();
                 ActualizarModoEntregaUI(asignarMesaSiVacio: false);
                 ActualizarBotonesComanda();
             }
@@ -546,7 +563,7 @@ namespace Hotel.WindowsForms.Views
             if (_app != null && cboEstadiaActiva.Items.Count == 0)
             {
                 _lblGuiaPedido.Text = EsCliente
-                    ? "Requiere una estadía activa (llegada confirmada en Recepción) para ordenar."
+                    ? "Su reservación está en espera de llegada. Cuando Recepción active su ingreso al hotel, podrá ordenar desde aquí."
                     : "No hay huéspedes con estadía en curso actualmente.";
             }
             else if (_carrito.Count == 0)
@@ -839,9 +856,47 @@ namespace Hotel.WindowsForms.Views
                     MessageBoxIcon.Warning);
             }
 
+            ActualizarSelectorEstadiaCliente();
             await CargarMenuAsync(mostrarErrores);
             await CargarComandasAsync(mostrarErrores, desdeTiempoReal);
             ActualizarTextoAccionYGuia();
+        }
+
+        private void ActualizarSelectorEstadiaCliente()
+        {
+            if (IsDisposed || _lblEstadiaCliente == null || _lblEstadiaCliente.IsDisposed || cboEstadiaActiva.IsDisposed)
+                return;
+
+            if (!EsCliente)
+            {
+                cboEstadiaActiva.Visible = true;
+                _lblEstadiaCliente.Visible = false;
+                return;
+            }
+
+            if (cboEstadiaActiva.Items.Count == 0)
+            {
+                cboEstadiaActiva.Visible = false;
+                _lblEstadiaCliente.Bounds = cboEstadiaActiva.Bounds;
+                _lblEstadiaCliente.BackColor = UiTheme.Primitivos.AvisoFondo;
+                _lblEstadiaCliente.ForeColor = UiTheme.Primitivos.AvisoTexto;
+                _lblEstadiaCliente.Text = "Sin estadía activa — si ya reservó, está en espera de llegada en Recepción.";
+                _lblEstadiaCliente.Visible = true;
+            }
+            else if (cboEstadiaActiva.Items.Count == 1)
+            {
+                cboEstadiaActiva.Visible = false;
+                _lblEstadiaCliente.Bounds = cboEstadiaActiva.Bounds;
+                _lblEstadiaCliente.BackColor = UiTheme.Primitivos.ExitoFondo;
+                _lblEstadiaCliente.ForeColor = UiTheme.Primitivos.ExitoTexto;
+                _lblEstadiaCliente.Text = cboEstadiaActiva.Text;
+                _lblEstadiaCliente.Visible = true;
+            }
+            else
+            {
+                _lblEstadiaCliente.Visible = false;
+                cboEstadiaActiva.Visible = true;
+            }
         }
 
         internal async Task CargarMenuAsync(bool mostrarErrores = true)
@@ -1250,8 +1305,8 @@ namespace Hotel.WindowsForms.Views
             if (cboEstadiaActiva.SelectedValue is not int reservaId || reservaId <= 0)
             {
                 NotificarUsuario(
-                    "Para solicitar platillos o bebidas con cargo a su folio, primero debe registrar su llegada en Recepción.",
-                    "Estadía requerida",
+                    "Su reservación aún está en espera de llegada (o no cuenta con una estadía activa). Cuando Recepción registre su ingreso al hotel, podrá ordenar desde aquí.",
+                    "En espera de ingreso",
                     MessageBoxIcon.Warning);
                 return;
             }

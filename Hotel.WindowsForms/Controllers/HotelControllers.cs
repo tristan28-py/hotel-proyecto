@@ -56,6 +56,9 @@ namespace Hotel.WindowsForms.Controllers
 
         public Task<Result<UsuarioModel>> CambiarEstadoAsync(int id, bool activo) =>
             _api.PatchAsync<UsuarioModel>(Invariant($"api/auth/usuarios/{id}/estado?activo={activo}"));
+
+        public Task<Result<bool>> EliminarUsuarioAsync(int id) =>
+            _api.DeleteAsync<bool>(Invariant($"api/auth/usuarios/{id}"));
     }
 
     public class HabitacionesMvcController

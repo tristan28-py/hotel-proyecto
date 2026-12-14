@@ -437,6 +437,84 @@ namespace Hotel.LogicaNegocio.Implementaciones
             }
         }
 
+        public async Task<Result<bool>> EliminarUsuarioAsync(int usuarioId, int? actorUsuarioId = null)
+        {
+            if (usuarioId <= 0)
+                return Result<bool>.Fail("El identificador del usuario es inválido.", 400);
+
+            if (actorUsuarioId.HasValue && actorUsuarioId.Value == usuarioId)
+                return Result<bool>.Fail("Un administrador no puede eliminar su propia cuenta.", 409);
+
+            await _uow.EmpezarTransaccionAsync(IsolationLevel.Serializable);
+            try
+            {
+                var res = await _uow.TUsuario.ObtenerEntidadAsync(u => u.Id == usuarioId);
+                if (!res.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<bool>.Fail(res.Error, res.StatusCode);
+                }
+                if (res.Data == null)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<bool>.Fail("Usuario no encontrado.", 404);
+                }
+
+                var usuario = res.Data;
+
+                if (usuario.Activo &&
+                    string.Equals(usuario.Rol, RolUsuarioConst.Administrador, StringComparison.OrdinalIgnoreCase))
+                {
+                    var otrosAdmins = await _uow.TUsuario.ContarAsync(u =>
+                        u.Id != usuarioId &&
+                        u.Activo &&
+                        u.Rol == RolUsuarioConst.Administrador);
+                    if (!otrosAdmins.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<bool>.Fail(otrosAdmins.Error, otrosAdmins.StatusCode);
+                    }
+                    if ((otrosAdmins.Data ?? 0) == 0)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<bool>.Fail(
+                            "No se puede eliminar el último administrador activo del sistema.", 409);
+                    }
+                }
+
+                if (usuario.ClienteId.HasValue)
+                {
+                    var reservasCliente = await _uow.TReservacion.ContarAsync(r => r.ClienteId == usuario.ClienteId.Value);
+                    if (!reservasCliente.Success)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<bool>.Fail(reservasCliente.Error, reservasCliente.StatusCode);
+                    }
+                    if ((reservasCliente.Data ?? 0) > 0)
+                    {
+                        await RollbackSeguroAsync();
+                        return Result<bool>.Fail(
+                            "Este usuario está vinculado a un huésped con reservaciones registradas. Desactívelo para conservar el historial.", 409);
+                    }
+                }
+
+                var del = await _uow.TUsuario.EliminarAsync(usuario);
+                if (!del.Success)
+                {
+                    await RollbackSeguroAsync();
+                    return Result<bool>.Fail(del.Error, del.StatusCode);
+                }
+
+                await _uow.CompletarTranAsync();
+                return Result<bool>.Ok(true);
+            }
+            catch
+            {
+                await RollbackSeguroAsync();
+                return Result<bool>.Fail("No se pudo eliminar el usuario.", 500);
+            }
+        }
+
         public async Task<bool> EsUsuarioActivoAsync(int usuarioId)
         {
             if (usuarioId <= 0)

@@ -143,6 +143,7 @@ namespace Hotel.WindowsForms.Helpers
             "EnLimpieza" => "En limpieza",
             "EnMantenimiento" => "Mantenimiento",
             "PendientePago" => "Pendiente",
+            "Confirmada" => "En espera de llegada",
             "EnCurso" => "En curso",
             "EnCocina" => "En cocina",
             "EnCamino" => "En camino",

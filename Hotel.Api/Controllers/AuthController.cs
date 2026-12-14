@@ -62,5 +62,10 @@ namespace Hotel.Api.Controllers
         [Authorize(Roles = RolUsuarioConst.Administrador)]
         public async Task<IActionResult> CambiarEstado(int id, [FromQuery] bool activo) =>
             ToActionResult(await _ln.CambiarEstadoAsync(id, activo, ObtenerUsuarioId()));
+
+        [HttpDelete("usuarios/{id:int}")]
+        [Authorize(Roles = RolUsuarioConst.Administrador)]
+        public async Task<IActionResult> EliminarUsuario(int id) =>
+            ToActionResult(await _ln.EliminarUsuarioAsync(id, ObtenerUsuarioId()));
     }
 }

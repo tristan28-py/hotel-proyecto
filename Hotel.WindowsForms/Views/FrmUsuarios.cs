@@ -31,6 +31,7 @@ namespace Hotel.WindowsForms.Views
             UiTheme.EstilizarBotonPrimario(btnCrear, IconKind.CheckCircle);
             UiTheme.EstilizarBotonSecundario(btnActivar);
             UiTheme.EstilizarBotonPeligro(btnDesactivar);
+            UiTheme.EstilizarBotonPeligro(btnEliminar);
 
             ActualizarVisibilidadCliente();
 
@@ -68,6 +69,9 @@ namespace Hotel.WindowsForms.Views
             btnCrear.Top = topCrear;
             btnActivar.Top = topEstado;
             btnDesactivar.Top = topEstado;
+            btnEliminar.Top = topEstado + btnActivar.Height + LogicalToDeviceUnits(10);
+            btnEliminar.Left = btnCrear.Left;
+            btnEliminar.Width = btnCrear.Width;
         }
 
         private void cboRol_SelectedIndexChanged(object? sender, EventArgs e)
@@ -271,6 +275,55 @@ namespace Hotel.WindowsForms.Views
             {
                 MostrarErrorSiActivo($"Error al desactivar el usuario: {ex.Message}");
             }
+        }
+
+        private async void btnEliminar_Click(object? sender, EventArgs e)
+        {
+            try
+            {
+                await EliminarSeleccionadoAsync();
+            }
+            catch (Exception ex)
+            {
+                MostrarErrorSiActivo($"Error al eliminar el usuario: {ex.Message}");
+            }
+        }
+
+        internal async Task EliminarSeleccionadoAsync()
+        {
+            if (_ctrl == null) return;
+            int usuarioId = ObtenerUsuarioSeleccionadoId();
+            if (usuarioId == 0)
+            {
+                MessageBox.Show("Seleccione primero un usuario de la tabla.", "Información", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            if (MessageBox.Show(
+                    "¿Está seguro de eliminar permanentemente el usuario seleccionado?\n\nNota: si el usuario tiene reservaciones registradas, el sistema protegerá el historial y le pedirá usar 'Desactivar'.",
+                    "Confirmar eliminación",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            var res = await _ctrl.EliminarUsuarioAsync(usuarioId);
+            if (IsDisposed) return;
+
+            if (!res.Success)
+            {
+                MessageBox.Show(
+                    ObtenerMensajeError(res.Error, "No se pudo eliminar el usuario."),
+                    "No se pudo eliminar",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            MessageBox.Show("Usuario eliminado correctamente.", "Usuario eliminado", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            await CargarAsync();
         }
 
         private async Task CambiarEstadoAsync(bool activo)

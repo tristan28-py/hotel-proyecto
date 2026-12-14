@@ -936,6 +936,69 @@ namespace Hotel.Tests
             Assert.Equal(500, resCliente.StatusCode);
         }
 
+        [Fact]
+        public async Task AuthLN_EliminarUsuario_ProtegeAdminPropioUltimoAdminYReservasYEliminaLibre()
+        {
+            await using var fixture = await HotelTestFixture.CrearAsync(conDatosBase: true);
+            var authLn = new AuthLN(fixture.UnidadTrabajo, fixture.Mapper, fixture.Reloj);
+
+            var admin = await fixture.Context.Usuarios.AsNoTracking().FirstAsync(u => u.Username == "admin");
+            var recep = await fixture.Context.Usuarios.AsNoTracking().FirstAsync(u => u.Username == "recepcion");
+
+            // 1. No puede eliminarse a sí mismo -> 409
+            var resPropio = await authLn.EliminarUsuarioAsync(admin.Id, admin.Id);
+            Assert.False(resPropio.Success);
+            Assert.Equal(409, resPropio.StatusCode);
+
+            // 2. No puede eliminar al último administrador activo -> 409
+            var resUltimo = await authLn.EliminarUsuarioAsync(admin.Id, recep.Id);
+            Assert.False(resUltimo.Success);
+            Assert.Equal(409, resUltimo.StatusCode);
+
+            // 3. No puede eliminar usuario vinculado a un huésped con reservaciones -> 409
+            var cli = await fixture.Context.Clientes.AsNoTracking()
+                .FirstAsync(c => !fixture.Context.Usuarios.Any(u => u.ClienteId == c.Id));
+            var hab = await fixture.Context.Habitaciones.AsNoTracking().FirstAsync();
+            await InsertarReservacionAsync(
+                fixture,
+                "RES-USR-DEL-01",
+                cli.Id,
+                hab.Id,
+                fixture.Reloj.HoyHotel.AddDays(1),
+                fixture.Reloj.HoyHotel.AddDays(3),
+                EstadoReservacion.Confirmada,
+                1);
+
+            var usrCliente = await authLn.CrearUsuarioAsync(new CrearUsuarioRequestDTO
+            {
+                Username = "cliente.con.reserva",
+                Password = "Password123!",
+                NombreCompleto = "Cliente Con Reserva",
+                Rol = RolUsuarioConst.Cliente,
+                ClienteId = cli.Id
+            });
+            Assert.True(usrCliente.Success, usrCliente.Error);
+
+            var resConReserva = await authLn.EliminarUsuarioAsync(usrCliente.Data!.Id, admin.Id);
+            Assert.False(resConReserva.Success);
+            Assert.Equal(409, resConReserva.StatusCode);
+
+            // 4. Usuario operativo sin historial dependiente sí se elimina -> 200
+            var usrTemp = await authLn.CrearUsuarioAsync(new CrearUsuarioRequestDTO
+            {
+                Username = "recep.temporal",
+                Password = "Password123!",
+                NombreCompleto = "Recepción Temporal",
+                Rol = RolUsuarioConst.Recepcionista
+            });
+            Assert.True(usrTemp.Success, usrTemp.Error);
+
+            var resOk = await authLn.EliminarUsuarioAsync(usrTemp.Data!.Id, admin.Id);
+            Assert.True(resOk.Success, resOk.Error);
+            Assert.Equal(200, resOk.StatusCode);
+            Assert.Null(await fixture.Context.Usuarios.AsNoTracking().FirstOrDefaultAsync(u => u.Id == usrTemp.Data.Id));
+        }
+
         private static async Task<int> InsertarReservacionAsync(
             HotelTestFixture fixture,
             string codigo,

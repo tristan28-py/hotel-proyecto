@@ -24,6 +24,7 @@ namespace Hotel.WindowsForms.Views
             dgvUsuarios = new DataGridView();
             pnlCardFormulario = new Panel();
             pnlFormulario = new Panel();
+            btnEliminar = new Button();
             btnDesactivar = new Button();
             btnActivar = new Button();
             btnCrear = new Button();
@@ -139,6 +140,7 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.AutoScrollMinSize = new Size(336, 380);
             pnlFormulario.BackColor = Color.White;
             pnlFormulario.BorderStyle = BorderStyle.None;
+            pnlFormulario.Controls.Add(btnEliminar);
             pnlFormulario.Controls.Add(btnDesactivar);
             pnlFormulario.Controls.Add(btnActivar);
             pnlFormulario.Controls.Add(btnCrear);
@@ -159,6 +161,22 @@ namespace Hotel.WindowsForms.Views
             pnlFormulario.Padding = new Padding(10);
             pnlFormulario.Size = new Size(374, 560);
             pnlFormulario.TabIndex = 0;
+            // 
+            // btnEliminar
+            // 
+            btnEliminar.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            btnEliminar.BackColor = Color.FromArgb(153, 27, 27);
+            btnEliminar.FlatAppearance.BorderSize = 0;
+            btnEliminar.FlatStyle = FlatStyle.Flat;
+            btnEliminar.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+            btnEliminar.ForeColor = Color.White;
+            btnEliminar.Location = new Point(16, 330);
+            btnEliminar.Name = "btnEliminar";
+            btnEliminar.Size = new Size(330, 34);
+            btnEliminar.TabIndex = 14;
+            btnEliminar.Text = "Eliminar seleccionado";
+            btnEliminar.UseVisualStyleBackColor = false;
+            btnEliminar.Click += btnEliminar_Click;
             // 
             // btnDesactivar
             // 
@@ -353,6 +371,7 @@ namespace Hotel.WindowsForms.Views
         private DataGridView dgvUsuarios;
         private Panel pnlCardFormulario;
         private Panel pnlFormulario;
+        private Button btnEliminar;
         private Button btnDesactivar;
         private Button btnActivar;
         private Button btnCrear;

@@ -433,10 +433,15 @@ namespace Hotel.WindowsForms.Views
                     return;
                 }
 
-                NotificarUsuario(
-                    $"Reservación confirmada.\nCódigo: {res.Data.Codigo}\nEstado: {UiTheme.EtiquetaEstadoLegible(res.Data.Estado)}\nTotal: {res.Data.CostoTotal:C2}",
-                    "Gracias por su reservación",
-                    MessageBoxIcon.Information);
+                bool esEnEspera = string.Equals(res.Data.Estado, "Confirmada", StringComparison.OrdinalIgnoreCase);
+                string tituloConfirmacion = esEnEspera
+                    ? "Reservación en espera de llegada"
+                    : "Reservación pendiente de anticipo";
+                string cuerpoConfirmacion = esEnEspera
+                    ? $"¡Reservación registrada y en espera de su llegada!\n\nCódigo: {res.Data.Codigo}\nEstado: {UiTheme.EtiquetaEstadoLegible(res.Data.Estado)}\nTotal: {res.Data.CostoTotal:C2}\n\nCuando llegue al hotel, Recepción activará su estadía y se habilitarán automáticamente los pedidos de restaurante y servicio a la habitación."
+                    : $"¡Reservación registrada!\n\nCódigo: {res.Data.Codigo}\nEstado: {UiTheme.EtiquetaEstadoLegible(res.Data.Estado)}\nTotal: {res.Data.CostoTotal:C2}\n\nRealice el pago del anticipo en Recepción para apartar su habitación y activar su llegada.";
+
+                NotificarUsuario(cuerpoConfirmacion, tituloConfirmacion, MessageBoxIcon.Information);
 
                 _suiteSeleccionada = null;
                 _cotizacionActual = null;

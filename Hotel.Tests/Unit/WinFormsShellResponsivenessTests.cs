@@ -729,12 +729,14 @@ namespace Hotel.Tests.Unit
                     var btnCrear = EncontrarControl<Button>(frmUsr, "btnCrear");
                     var btnActivar = EncontrarControl<Button>(frmUsr, "btnActivar");
                     var btnDesactivar = EncontrarControl<Button>(frmUsr, "btnDesactivar");
+                    var btnEliminar = EncontrarControl<Button>(frmUsr, "btnEliminar");
 
                     cboRol.SelectedItem = "Recepcionista";
                     Assert.False(TieneEstadoVisiblePropio(cboCliente));
                     Assert.True(btnCrear.Top >= cboRol.Bottom);
                     Assert.True(btnActivar.Top >= btnCrear.Bottom);
                     Assert.True(btnDesactivar.Top >= btnCrear.Bottom);
+                    Assert.True(btnEliminar.Top >= btnActivar.Bottom);
 
                     cboRol.SelectedItem = "Administrador";
                     Assert.False(TieneEstadoVisiblePropio(cboCliente));
@@ -4165,11 +4167,19 @@ namespace Hotel.Tests.Unit
 
                 var rdoMesa = EncontrarControl<RadioButton>(frm, "rdoMesa");
                 var txtMesa = EncontrarControl<TextBox>(frm, "txtMesa");
+                var cboEstadiaActiva = EncontrarControl<ComboBox>(frm, "cboEstadiaActiva");
+                var lblEstadiaCliente = EncontrarControl<Label>(frm, "lblEstadiaCliente");
+                var btnFiltrarCmd = EncontrarControl<Button>(frm, "btnFiltrarCmd");
                 var lblTiempoEstimado = EncontrarControl<Label>(frm, "lblTiempoEstimado");
                 var flpMenu = EncontrarControl<FlowLayoutPanel>(frm, "flpMenu");
                 var lblGuiaPedido = EncontrarControl<Label>(frm, "lblGuiaPedido");
 
-                Assert.Contains("Requiere una estadía activa", lblGuiaPedido.Text);
+                Assert.Equal("En espera de llegada", UiTheme.EtiquetaEstadoLegible("Confirmada"));
+                Assert.Contains("en espera de llegada", lblGuiaPedido.Text, StringComparison.OrdinalIgnoreCase);
+                Assert.False(TieneEstadoVisiblePropio(cboEstadiaActiva));
+                Assert.True(TieneEstadoVisiblePropio(lblEstadiaCliente));
+                Assert.Equal("Actualizar", btnFiltrarCmd.Text);
+                Assert.True(btnFiltrarCmd.Width >= frm.LogicalToDeviceUnits(96), $"btnFiltrarCmd recortado: Width={btnFiltrarCmd.Width}");
                 Assert.True(flpMenu.Controls.Count == 1);
                 string precioEsperado = $"{2900m:C2}";
                 var precioLbl = flpMenu.Controls[0].Controls.OfType<Label>().First(l => l.Text == precioEsperado);
