@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hotel Costa Dorada — Sistema de Tokens y Jerarquía UX (WinForms .NET 10)</title>
+  <style>
+    :root {
+      /* Layer 1: Primitivos */
+      --prim-arena-100: #F6F4EF;
+      --prim-lino-200: #EFECE5;
+      --prim-piedra-300: #E4DFD6;
+      --prim-piedra-400: #D4CCC0;
+      --prim-piedra-600: #655F56;
+      --prim-carbon-900: #23211E;
+      --prim-blanco: #FFFFFF;
+      --prim-cipres-900: #1A2C26;
+      --prim-cipres-800: #1F352E;
+      --prim-cipres-700: #2A463D;
+      --prim-teca-500: #A67C52;
+      --prim-exito-bg: #E6F2EC;
+      --prim-exito-fg: #1A543C;
+      --prim-aviso-bg: #FBF1DC;
+      --prim-aviso-fg: #845516;
+      --prim-peligro-bg: #F9E8E6;
+      --prim-peligro-fg: #92342E;
+      --prim-peligro-bd: #E0C2BE;
+
+      /* Layer 2: Semánticos */
+      --sem-superficie-base: var(--prim-arena-100);
+      --sem-superficie-elevada: var(--prim-blanco);
+      --sem-superficie-filtros: var(--prim-arena-100);
+      --sem-borde-sutil: var(--prim-piedra-300);
+      --sem-texto-primario: var(--prim-carbon-900);
+      --sem-texto-secundario: var(--prim-piedra-600);
+      --sem-accion-primaria: var(--prim-cipres-800);
+      --sem-accion-primaria-hover: var(--prim-cipres-700);
+
+      /* Escala 4px/8px */
+      --sp-4: 4px;
+      --sp-8: 8px;
+      --sp-12: 12px;
+      --sp-16: 16px;
+      --sp-24: 24px;
+      --sp-32: 32px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--sem-superficie-base);
+      color: var(--sem-texto-primario);
+      line-height: 1.5;
+      padding: var(--sp-24);
+    }
+    .wrap { max-width: 1240px; margin: 0 auto; }
+    header.top-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--sp-16);
+      padding-bottom: var(--sp-16);
+      border-bottom: 1px solid var(--sem-borde-sutil);
+      margin-bottom: var(--sp-24);
+    }
+    h1.anchor-serif {
+      font-family: Georgia, serif;
+      font-weight: normal;
+      font-size: 1.75rem;
+      color: var(--prim-cipres-800);
+    }
+    .subtitle { color: var(--sem-texto-secundario); font-size: 0.95rem; margin-top: 4px; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-8);
+      align-items: center;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--prim-lino-200);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--sem-borde-sutil);
+      gap: 4px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--sem-texto-secundario);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--sem-superficie-elevada);
+      color: var(--prim-cipres-800);
+      box-shadow: 0 1px 2px rgba(35,33,30,0.08);
+    }
+
+    /* Tokens Grid */
+    .tokens-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: var(--sp-16);
+      margin-bottom: var(--sp-24);
+    }
+    .token-box {
+      background: var(--sem-superficie-elevada);
+      border: 1px solid var(--sem-borde-sutil);
+      border-radius: 10px;
+      padding: var(--sp-16);
+    }
+    .token-box h2 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: var(--sp-12);
+      color: var(--sem-texto-primario);
+    }
+    .swatch-list { display: flex; flex-direction: column; gap: 8px; }
+    .swatch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.84rem;
+    }
+    .swatch-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1px solid rgba(0,0,0,0.12);
+    }
+    code.tok {
+      font-family: Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--sem-texto-secundario);
+      background: var(--sem-superficie-base);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* 4-level Button Hierarchy Demo */
+    .btn-demo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .wf-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 7px;
+      font-family: "Segoe UI", sans-serif;
+      font-size: 0.86rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+    .wf-btn-primary {
+      background: var(--sem-accion-primaria);
+      color: #F7F4EE;
+      border: 1px solid var(--sem-accion-primaria);
+      font-weight: 700;
+    }
+    .wf-btn-secondary {
+      background: var(--sem-superficie-elevada);
+      color: var(--sem-texto-primario);
+      border: 1px solid var(--prim-piedra-400);
+      font-weight: 600;
+    }
+    .wf-btn-ghost {
+      background: transparent;
+      color: var(--sem-texto-secundario);
+      border: 1px solid transparent;
+      font-weight: 400;
+    }
+    .wf-btn-ghost:hover {
+      background: var(--prim-lino-200);
+      color: var(--sem-texto-primario);
+    }
+    .wf-btn-danger {
+      background: transparent;
+      color: var(--prim-peligro-fg);
+      border: 1px solid var(--prim-peligro-bd);
+      font-weight: 600;
+    }
+    .wf-btn-danger:hover { background: var(--prim-peligro-bg); }
+
+    /* WinForms Mock Frame */
+    .stage {
+      background: var(--sem-superficie-elevada);
+      border: 1px solid var(--sem-borde-sutil);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 6px 20px rgba(35,33,30,0.06);
+    }
+    .stage-topbar {
+      min-height: 54px;
+      background: #FFFFFF;
+      border-bottom: 1px solid var(--sem-borde-sutil);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+    }
+    .stage-brand { font-weight: 600; color: var(--prim-cipres-800); font-size: 1rem; }
+    .pill-online {
+      background: var(--prim-exito-bg);
+      color: var(--prim-exito-fg);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .shell-grid {
+      display: grid;
+      grid-template-columns: 224px 1fr;
+      min-height: 510px;
+    }
+    .sidebar {
+      background: var(--prim-cipres-900);
+      color: #B6C4BD;
+      padding: 12px 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .nav-group-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #8FA39A;
+      padding: 12px 18px 4px;
+      letter-spacing: 0.04em;
+    }
+    .nav-item {
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-left: 3px solid transparent;
+    }
+    .nav-item.active {
+      background: #2E4C42;
+      color: #F7F4EE;
+      font-weight: 700;
+      border-left-color: var(--prim-teca-500);
+    }
+
+    .workspace {
+      background: var(--sem-superficie-base);
+      padding: 20px 24px;
+    }
+
+    /* Before (noisy) overrides */
+    .mode-before .noisy-card {
+      border: 2px solid #C8BFB0 !important;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.12) !important;
+      background: #EFECE5 !important;
+    }
+    .mode-before .serif-overload {
+      font-family: Georgia, serif !important;
+    }
+
+    .hero-compact {
+      background: linear-gradient(90deg, #162520 0%, #264037 100%);
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin-bottom: 12px;
+    }
+    .hero-compact h2 {
+      font-family: Georgia, serif;
+      font-weight: normal;
+      font-size: 1.4rem;
+    }
+    .hero-compact p { color: #DDD7CC; font-size: 0.86rem; margin-top: 4px; }
+
+    .status-inline {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 4px 12px;
+      font-size: 0.86rem;
+      color: var(--sem-texto-secundario);
+      border-bottom: 1px solid var(--sem-borde-sutil);
+      margin-bottom: 14px;
+    }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #2D7A59; }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .kpi-card {
+      background: #FFFFFF;
+      border: 1px solid var(--sem-borde-sutil);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 0.82rem; color: var(--sem-texto-secundario); }
+    .kpi-val {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--sem-texto-primario);
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .split-2 {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+    }
+    .clean-panel {
+      background: #FFFFFF;
+      border: 1px solid var(--sem-borde-sutil);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .panel-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; }
+
+    .step-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--sem-superficie-filtros);
+      border-bottom: 1px solid var(--sem-borde-sutil);
+      margin-bottom: 16px;
+    }
+    .step-pill {
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--prim-cipres-800);
+    }
+    .quote-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      font-size: 0.87rem;
+      border-bottom: 1px dashed var(--sem-borde-sutil);
+    }
+    .quote-total {
+      display: flex;
+      justify-content: space-between;
+      padding: 12px 0 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--prim-cipres-800);
+    }
+    .suite-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .suite-card {
+      background: #FFFFFF;
+      border: 1px solid var(--sem-borde-sutil);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .suite-card.selected { border: 2px solid var(--prim-cipres-800); }
+    .diff-note {
+      margin-top: 16px;
+      padding: 12px 16px;
+      background: var(--prim-lino-200);
+      border-radius: 8px;
+      font-size: 0.86rem;
+      color: var(--sem-texto-primario);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top-head">
+      <div>
+        <h1 class="anchor-serif">Hotel Costa Dorada — Sistema de Diseño WinForms</h1>
+        <p class="subtitle">Arquitectura de tokens en 3 capas (UiTheme.cs) y simplificación cognitiva por superficie</p>
+      </div>
+      <div class="toolbar">
+        <div class="seg-group" role="group" aria-label="Vista">
+          <button class="seg-btn" id="tab-principal" aria-pressed="true" onclick="setSurface('principal')">1. FrmPrincipal</button>
+          <button class="seg-btn" id="tab-portal" aria-pressed="false" onclick="setSurface('portal')">2. FrmPortalHuesped</button>
+          <button class="seg-btn" id="tab-rest" aria-pressed="false" onclick="setSurface('rest')">3. FrmRestaurante</button>
+        </div>
+        <div class="seg-group" role="group" aria-label="Comparación">
+          <button class="seg-btn" id="mode-after" aria-pressed="true" onclick="setMode('after')">Propuesta limpia</button>
+          <button class="seg-btn" id="mode-before" aria-pressed="false" onclick="setMode('before')">Antes (sobrecargado)</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="tokens-strip" aria-label="Tokens en 3 capas">
+      <div class="token-box">
+        <h2>1. Primitivos → 2. Semánticos</h2>
+        <div class="swatch-list">
+          <div class="swatch-row">
+            <span class="swatch-chip"><span class="dot" style="background:#F6F4EF"></span>SuperficieBase</span>
+            <code class="tok">Arena #F6F4EF</code>
+          </div>
+          <div class="swatch-row">
+            <span class="swatch-chip"><span class="dot" style="background:#FFFFFF"></span>SuperficieElevada</span>
+            <code class="tok">Blanco #FFFFFF</code>
+          </div>
+          <div class="swatch-row">
+            <span class="swatch-chip"><span class="dot" style="background:#1F352E"></span>AccionPrimaria</span>
+            <code class="tok">Ciprés #1F352E</code>
+          </div>
+          <div class="swatch-row">
+            <span class="swatch-chip"><span class="dot" style="background:#655F56"></span>TextoSecundario (≥5.7:1)</span>
+            <code class="tok">Piedra #655F56</code>
+          </div>
+        </div>
+      </div>
+
+      <div class="token-box">
+        <h2>3. Componentes: Jerarquía de Botones</h2>
+        <div class="btn-demo-row">
+          <button class="wf-btn wf-btn-primary">1. Primario (CTA)</button>
+          <button class="wf-btn wf-btn-secondary">2. Secundario</button>
+          <button class="wf-btn wf-btn-ghost">3. Terciario / Ghost</button>
+          <button class="wf-btn wf-btn-danger">4. Peligro</button>
+        </div>
+        <p style="font-size:0.8rem;color:var(--sem-texto-secundario);margin-top:10px;">
+          Regla estricta: <strong>1 solo botón Primario</strong> por región activa. Limpiar, Refrescar y filtros pasan a Terciario/Secundario.
+        </p>
+      </div>
+
+      <div class="token-box">
+        <h2>Disciplina Tipográfica y Espacial</h2>
+        <div class="swatch-list">
+          <div class="swatch-row"><span>Encabezado ancla (1 por vista)</span><code class="tok">Georgia 18–21pt</code></div>
+          <div class="swatch-row"><span>KPIs y títulos de sección</span><code class="tok">Segoe UI Bold 11–18pt</code></div>
+          <div class="swatch-row"><span>Cuerpo, filtros y tablas</span><code class="tok">Segoe UI 9pt</code></div>
+          <div class="swatch-row"><span>Escala espacial</span><code class="tok">4 · 8 · 12 · 16 · 24 · 32px</code></div>
+        </div>
+      </div>
+    </section>
+
+    <main class="stage" id="stage-root">
+      <div class="stage-topbar">
+        <span class="stage-brand">Hotel Costa Dorada</span>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span class="pill-online">En línea</span>
+          <span style="font-size:0.85rem;color:var(--sem-texto-secundario);">Laura Recepción · Recepcionista</span>
+          <button class="wf-btn wf-btn-ghost" style="height:32px;">Asistente</button>
+          <button class="wf-btn wf-btn-danger" style="height:32px;">Salir</button>
+        </div>
+      </div>
+      <div id="surface-container"></div>
+    </main>
+
+    <div class="diff-note" id="diff-caption"></div>
+  </div>
+
+  <script>
+    let currentSurface = 'principal';
+    let currentMode = 'after';
+
+    function setSurface(s) {
+      currentSurface = s;
+      ['principal', 'portal', 'rest'].forEach(id => {
+        document.getElementById('tab-' + id).setAttribute('aria-pressed', id === s ? 'true' : 'false');
+      });
+      render();
+    }
+
+    function setMode(m) {
+      currentMode = m;
+      document.getElementById('mode-after').setAttribute('aria-pressed', m === 'after' ? 'true' : 'false');
+      document.getElementById('mode-before').setAttribute('aria-pressed', m === 'before' ? 'true' : 'false');
+      document.getElementById('stage-root').className = m === 'before' ? 'stage mode-before' : 'stage';
+      render();
+    }
+
+    function render() {
+      const box = document.getElementById('surface-container');
+      const note = document.getElementById('diff-caption');
+      const before = currentMode === 'before';
+
+      if (currentSurface === 'principal') {
+        note.textContent = before
+          ? 'Antes: 11 botones planos sin agrupar en el menú lateral, 10 textos en Georgia compitiendo, alerta encerrada en otra tarjeta blanca y acciones duplicadas.'
+          : 'Después: Menú agrupado por flujo mental (OPERACIÓN / RESTAURANTE / ADMINISTRACIÓN), 1 solo ancla en Georgia, alerta integrada sin borde pesado, KPIs numéricos en Segoe UI Bold y 1 único CTA primario por rol.';
+        box.innerHTML = `
+          <div class="shell-grid">
+            <aside class="sidebar">
+              ${before ? '' : '<div class="nav-group-label">OPERACIÓN</div>'}
+              <div class="nav-item active">Inicio</div>
+              <div class="nav-item">Recepción y salidas</div>
+              <div class="nav-item">Nueva reservación</div>
+              <div class="nav-item">Habitaciones</div>
+              ${before ? '' : '<div class="nav-group-label">RESTAURANTE</div>'}
+              <div class="nav-item">Restaurante y servicio a habitación</div>
+              <div class="nav-item">Catálogo de platillos</div>
+              ${before ? '' : '<div class="nav-group-label">ADMINISTRACIÓN</div>'}
+              <div class="nav-item">Clientes</div>
+              <div class="nav-item">Tipos de habitación</div>
+              <div class="nav-item">Reportes</div>
+              <div class="nav-item">Auditoría en vivo</div>
+              <div class="nav-item">Usuarios y roles</div>
+            </aside>
+            <div class="workspace">
+              <div class="hero-compact" style="${before ? 'padding:34px 28px;' : ''}">
+                <h2>Buenos días, Laura</h2>
+                <p>Martes · Recepción y habitaciones · Playa Conchal</p>
+              </div>
+              <div class="status-inline ${before ? 'noisy-card' : ''}" style="${before ? 'padding:12px;border-radius:10px;' : ''}">
+                <span class="status-dot"></span>
+                <span>Todas las habitaciones listas · 8 disponibles · 2 comandas en cocina</span>
+              </div>
+              <div class="kpi-row">
+                <div class="kpi-card ${before ? 'noisy-card' : ''}"><div class="kpi-label">Ocupación actual</div><div class="kpi-val ${before ? 'serif-overload' : ''}">64% (7/11)</div></div>
+                <div class="kpi-card ${before ? 'noisy-card' : ''}"><div class="kpi-label">Llegadas de hoy</div><div class="kpi-val ${before ? 'serif-overload' : ''}">3</div></div>
+                <div class="kpi-card ${before ? 'noisy-card' : ''}"><div class="kpi-label">Salidas programadas</div><div class="kpi-val ${before ? 'serif-overload' : ''}">2</div></div>
+                <div class="kpi-card ${before ? 'noisy-card' : ''}"><div class="kpi-label">Comandas en cocina</div><div class="kpi-val ${before ? 'serif-overload' : ''}">2</div></div>
+              </div>
+              <div class="btn-demo-row" style="margin-bottom:16px;">
+                <button class="wf-btn wf-btn-primary">Recepción y pagos</button>
+                <button class="wf-btn ${before ? 'wf-btn-primary' : 'wf-btn-secondary'}">Nueva reservación</button>
+                <button class="wf-btn wf-btn-secondary">Ver habitaciones</button>
+                <button class="wf-btn wf-btn-ghost">Restaurante y servicio a habitación</button>
+              </div>
+              <div class="split-2">
+                <div class="clean-panel">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <span class="panel-title ${before ? 'serif-overload' : ''}">Reservaciones recientes</span>
+                    <button class="wf-btn wf-btn-ghost" style="height:28px;">Abrir recepción</button>
+                  </div>
+                  <div style="font-size:0.84rem;color:var(--sem-texto-secundario);">RES-2026-0104 · Sofía Ramírez · Hab. 304 · Confirmada</div>
+                </div>
+                <div class="clean-panel">
+                  <div class="panel-title ${before ? 'serif-overload' : ''}">Estado de habitaciones</div>
+                  <div style="font-size:0.84rem;color:var(--sem-texto-secundario);">7 Ocupadas · 8 Disponibles · 1 En limpieza</div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      } else if (currentSurface === 'portal') {
+        note.textContent = before
+          ? 'Antes: Barra superior pesada con otro botón primario compitiendo, y panel derecho con texto plano separado por barras "|" y controles activos antes de elegir suite.'
+          : 'Después: Flujo guiado 1 → 2 → 3. Barra superior integrada (Paso 1), tarjetas de suite con selección nítida (Paso 2) y resumen financiero alineado con "Confirmar reservación" como único CTA primario (Paso 3).';
+        box.innerHTML = `
+          <div class="workspace">
+            <h2 class="anchor-serif" style="font-family:Georgia,serif;font-weight:normal;font-size:1.35rem;color:var(--prim-cipres-800);margin-bottom:10px;">Reserve su estadía frente al mar</h2>
+            <div class="step-bar ${before ? 'noisy-card' : ''}">
+              <span class="step-pill">Paso 1 · Elija sus fechas: 15/12/2026 → 18/12/2026 · 2 huéspedes</span>
+              <button class="wf-btn ${before ? 'wf-btn-primary' : 'wf-btn-secondary'}">Actualizar disponibilidad</button>
+            </div>
+            <div class="split-2">
+              <div>
+                <div style="font-size:0.85rem;font-weight:600;color:var(--sem-texto-secundario);margin-bottom:10px;">Paso 2 · Seleccione su suite disponible</div>
+                <div class="suite-grid">
+                  <div class="suite-card selected">
+                    <div style="font-weight:600;">Suite Vista Mar · Hab. 301</div>
+                    <div style="font-size:0.83rem;color:var(--sem-texto-secundario);margin:4px 0 10px;">2 adultos · 1 niño · Terraza frente al mar</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong>₡95,000 / noche</strong>
+                      <button class="wf-btn wf-btn-secondary" style="height:32px;">Seleccionada ✓</button>
+                    </div>
+                  </div>
+                  <div class="suite-card">
+                    <div style="font-weight:600;">Suite Jardín · Hab. 102</div>
+                    <div style="font-size:0.83rem;color:var(--sem-texto-secundario);margin:4px 0 10px;">2 adultos · Acceso a piscina</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong>₡78,000 / noche</strong>
+                      <button class="wf-btn wf-btn-secondary" style="height:32px;">Elegir suite</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="clean-panel ${before ? 'noisy-card' : ''}">
+                <div class="panel-title">Paso 3 · Confirme su estadía</div>
+                ${before
+                  ? '<p style="font-size:0.83rem;">Hab. 301 | 3 noches x ₡95,000 | Subtotal: ₡285,000 | IVA (13%): ₡37,050 | Total: ₡322,050 | Anticipo: ₡96,615</p>'
+                  : `<div class="quote-row"><span>Suite 301 (3 noches × ₡95,000)</span><span>₡285,000.00</span></div>
+                     <div class="quote-row"><span>IVA (13%)</span><span>₡37,050.00</span></div>
+                     <div class="quote-total"><span>Total estimado</span><span>₡322,050.00</span></div>
+                     <div style="font-size:0.82rem;color:var(--sem-texto-secundario);margin-bottom:14px;">Anticipo sugerido (30%): ₡96,615.00</div>`
+                }
+                <button class="wf-btn wf-btn-primary" style="width:100%;margin-top:10px;">Confirmar reservación</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        note.textContent = before
+          ? 'Antes: Filtros de menú, carrito, 5 filtros de comandas y 5 botones de estado con el mismo peso visual simultáneo.'
+          : 'Después: Separación nítida entre A. Armar y enviar pedido (1 CTA primario) y B. Seguimiento de comandas (filtros silenciosos y resaltado exclusivo del siguiente estado lógico: En cocina → En camino → Entregado).';
+        box.innerHTML = `
+          <div class="workspace">
+            <div class="split-2">
+              <div>
+                <div class="step-bar ${before ? 'noisy-card' : ''}">
+                  <span style="font-size:0.85rem;">Categoría: <strong>Platos fuertes</strong> · Buscar platillo...</span>
+                  <button class="wf-btn wf-btn-ghost" style="height:30px;">Refrescar menú</button>
+                </div>
+                <div class="suite-grid">
+                  <div class="suite-card">
+                    <div style="font-weight:600;">Pargo Rojo Playa Conchal</div>
+                    <div style="font-size:0.82rem;color:var(--sem-texto-secundario);margin:4px 0 10px;">Filete fresco al grill con mantequilla cítrica · ~18 min</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong>₡14,500.00</strong>
+                      <button class="wf-btn wf-btn-secondary" style="height:32px;">+ Agregar</button>
+                    </div>
+                  </div>
+                  <div class="suite-card">
+                    <div style="font-weight:600;">Ceviche Costeño</div>
+                    <div style="font-size:0.82rem;color:var(--sem-texto-secundario);margin:4px 0 10px;">Corvina fresca marinada en limón mandarina · ~10 min</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <strong>₡8,200.00</strong>
+                      <button class="wf-btn wf-btn-secondary" style="height:32px;">+ Agregar</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <div class="clean-panel ${before ? 'noisy-card' : ''}">
+                  <div class="panel-title">A. Armar y enviar pedido</div>
+                  <div style="font-size:0.83rem;color:var(--sem-texto-secundario);margin-bottom:8px;">Habitación 304 · Servicio a habitación (+10%) · ~18 min</div>
+                  <div class="quote-total"><span>Total del pedido</span><span>₡15,950.00</span></div>
+                  <div style="display:flex;gap:8px;">
+                    <button class="wf-btn wf-btn-primary" style="flex:1;">Pedir a habitación</button>
+                    <button class="wf-btn wf-btn-ghost">Vaciar</button>
+                  </div>
+                </div>
+                <div class="clean-panel ${before ? 'noisy-card' : ''}">
+                  <div class="panel-title">B. Comandas activas (Seleccionada: #202 · En cocina · Room Service)</div>
+                  <div class="btn-demo-row" style="margin-top:8px;">
+                    <button class="wf-btn wf-btn-ghost" disabled>En cocina</button>
+                    <button class="wf-btn ${before ? 'wf-btn-secondary' : 'wf-btn-primary'}">Siguiente: En camino</button>
+                    <button class="wf-btn wf-btn-secondary" disabled>Entregado</button>
+                    <button class="wf-btn wf-btn-danger">Cancelar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>

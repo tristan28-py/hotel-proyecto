@@ -12,7 +12,7 @@ Proyecto de Programación III desarrollado en C# (.NET 10) con Arquitectura Limp
 - `Hotel.Api`: API REST con autenticación JWT Bearer, Swagger y `HotelHub` (SignalR) para actualizar pantallas en tiempo real.
 - `Hotel.WindowsForms`: aplicación de escritorio que consume únicamente la API vía `HttpClient` y SignalR, sin referencias a base de datos ni a las capas internas.
 - `Hotel.Tests`: pruebas unitarias, de integración y de interfaz WinForms con xUnit.
-- `Documentacion/`: diagrama entidad-relación, diagrama de arquitectura, decisiones de diseño (`IEnumerable` vs `IQueryable`), manual de usuario y manual técnico.
+- `Documentacion/`: diagrama entidad-relación, diagrama de arquitectura, decisiones de diseño (`IEnumerable` vs `IQueryable`), manual de usuario, manual técnico, diagramas de flujo, guía de demostración y presentación de 10 diapositivas (`.pptx` y `.html`).
 
 ## Cómo ejecutar el proyecto
 
@@ -21,6 +21,7 @@ Proyecto de Programación III desarrollado en C# (.NET 10) con Arquitectura Limp
    - `02_hotel_db_tablas_y_datos.sql`
    - `03_migracion_integridad_y_indices.sql`
    - `04_migracion_precios_colones.sql` (solo si ya existía una versión previa con montos anteriores)
+   - `05_menu_playa_conchal.sql` (menú ampliado de 30 platillos inspirado en Playa Conchal con fotos locales)
 2. **Revisar la cadena de conexión** en `Hotel.Api/appsettings.Development.json`.
 3. **Levantar la API** en modo desarrollo:
    ```powershell
