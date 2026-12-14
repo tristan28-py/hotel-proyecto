@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hotel Costa Dorada · Playa Conchal</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- VISTA DE AUTENTICACIÓN -->
+  <section id="auth-view" class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-kicker">Playa Conchal · Guanacaste, Costa Rica</span>
+        <h1 class="brand-title">Hotel Costa Dorada</h1>
+        <p class="brand-subtitle">Portal web de reservaciones, restaurante y recepción en tiempo real</p>
+      </div>
+
+      <div class="tab-switch" role="tablist" aria-label="Acceso al portal">
+        <button type="button" class="tab-switch-btn active" data-auth-tab="login">Iniciar sesión</button>
+        <button type="button" class="tab-switch-btn" data-auth-tab="registro">Crear cuenta</button>
+      </div>
+
+      <!-- Formulario Login -->
+      <form id="login-form" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="login-username">Usuario</label>
+          <input id="login-username" name="username" type="text" autocomplete="username" placeholder="Ej. carlos.solis" required />
+          <small class="field-error" id="err-login-username"></small>
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Ingrese su contraseña" required />
+          <small class="field-error" id="err-login-password"></small>
+        </div>
+
+        <div id="login-alert" class="inline-alert hidden" role="alert"></div>
+
+        <button type="submit" id="btn-login" class="btn btn-primary btn-block">Ingresar al portal</button>
+
+        <div class="auth-footer-links">
+          <a href="./swagger" target="_blank" rel="noopener" class="ghost-link">Documentación API (Swagger)</a>
+        </div>
+      </form>
+
+      <!-- Formulario Registro de Huésped -->
+      <form id="registro-form" class="auth-form hidden" novalidate>
+        <p class="form-section-label">1. Credenciales de acceso</p>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="reg-username">Usuario *</label>
+            <input id="reg-username" type="text" autocomplete="username" placeholder="Ej. maria.rojas" required />
+            <small class="field-error" id="err-reg-username"></small>
+          </div>
+          <div class="form-group">
+            <label for="reg-password">Contraseña *</label>
+            <input id="reg-password" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required />
+            <small class="field-error" id="err-reg-password"></small>
+          </div>
+        </div>
+
+        <p class="form-section-label">2. Datos del huésped</p>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="reg-nombres">Nombres *</label>
+            <input id="reg-nombres" type="text" placeholder="Ej. María José" required />
+            <small class="field-error" id="err-reg-nombres"></small>
+          </div>
+          <div class="form-group">
+            <label for="reg-apellidos">Apellidos *</label>
+            <input id="reg-apellidos" type="text" placeholder="Ej. Rojas Mora" required />
+            <small class="field-error" id="err-reg-apellidos"></small>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="reg-tipo-doc">Tipo de documento *</label>
+            <select id="reg-tipo-doc">
+              <option value="Cedula">Cédula</option>
+              <option value="Pasaporte">Pasaporte</option>
+              <option value="DIMEX">DIMEX</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="reg-num-doc">Número de documento *</label>
+            <input id="reg-num-doc" type="text" placeholder="Ej. 1-1456-0890" required />
+            <small class="field-error" id="err-reg-num-doc"></small>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="reg-nacionalidad">Nacionalidad *</label>
+            <input id="reg-nacionalidad" type="text" value="Costarricense" required />
+            <small class="field-error" id="err-reg-nacionalidad"></small>
+          </div>
+          <div class="form-group">
+            <label for="reg-telefono">Teléfono *</label>
+            <input id="reg-telefono" type="tel" placeholder="Ej. 8888-9900" required />
+            <small class="field-error" id="err-reg-telefono"></small>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">Correo electrónico *</label>
+          <input id="reg-email" type="email" placeholder="correo@ejemplo.com" required />
+          <small class="field-error" id="err-reg-email"></small>
+        </div>
+
+        <div id="reg-alert" class="inline-alert hidden" role="alert"></div>
+
+        <button type="submit" id="btn-registro" class="btn btn-primary btn-block">Registrarme y entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- SHELL PRINCIPAL AUTENTICADO -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-brand">
+          <span class="topbar-title">Hotel Costa Dorada</span>
+          <span class="topbar-sub">Playa Conchal</span>
+        </div>
+
+        <nav class="topbar-nav" aria-label="Navegación principal">
+          <button type="button" class="nav-pill active" data-view="suites">Suites y Reservar</button>
+          <button type="button" class="nav-pill" data-view="reservas" id="nav-btn-reservas">Mis Reservaciones</button>
+          <button type="button" class="nav-pill" data-view="restaurante">Restaurante</button>
+          <button type="button" class="nav-pill hidden" data-view="panel" id="nav-btn-panel">Panel en Vivo</button>
+        </nav>
+
+        <div class="topbar-user">
+          <span id="live-status" class="live-badge offline" title="Estado de sincronización en tiempo real">
+            <span class="live-dot"></span> Conectando
+          </span>
+          <div class="user-chip">
+            <span id="user-display-name" class="user-name">Huésped</span>
+            <span id="user-role-badge" class="role-badge">Cliente</span>
+          </div>
+          <a href="./swagger" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Swagger API</a>
+          <button type="button" id="btn-logout" class="btn btn-secondary btn-sm">Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- TAB 1: SUITES Y RESERVAR -->
+      <section id="view-suites" class="view-panel">
+        <div class="page-header">
+          <div>
+            <h2>1 · Elija sus fechas y explore nuestras suites</h2>
+            <p>Seleccione su período de estadía para consultar disponibilidad y tarifa exacta en tiempo real.</p>
+          </div>
+        </div>
+
+        <form id="filter-suites-form" class="filter-bar">
+          <div class="filter-field">
+            <label for="filtro-inicio">Entrada</label>
+            <input id="filtro-inicio" type="date" required />
+          </div>
+          <div class="filter-field">
+            <label for="filtro-fin">Salida</label>
+            <input id="filtro-fin" type="date" required />
+          </div>
+          <div class="filter-field filter-field-sm">
+            <label for="filtro-huespedes">Huéspedes</label>
+            <input id="filtro-huespedes" type="number" min="1" max="10" value="2" required />
+          </div>
+          <button type="submit" class="btn btn-primary">Ver disponibilidad</button>
+        </form>
+
+        <div class="split-layout">
+          <div class="split-main">
+            <div id="suites-grid" class="cards-grid"></div>
+          </div>
+
+          <aside class="summary-card" aria-label="Resumen y confirmación de estadía">
+            <span class="step-kicker">Paso 3 · Confirmación</span>
+            <h3>Resumen de tu estadía</h3>
+
+            <div id="staff-client-picker" class="form-group hidden">
+              <label for="reserva-cliente-select">Huésped titular</label>
+              <select id="reserva-cliente-select"></select>
+            </div>
+
+            <div id="quote-empty" class="empty-state-box">
+              Seleccione una suite en el Paso 2 para calcular noches, impuestos (IVA) y anticipo requerido.
+            </div>
+
+            <div id="quote-details" class="hidden">
+              <div class="quote-suite-head">
+                <strong id="q-suite-title">Habitación —</strong>
+                <span id="q-temporada" class="soft-pill">Tarifa estándar</span>
+              </div>
+
+              <dl class="quote-breakdown">
+                <div><dt>Estadía</dt><dd id="q-fechas">—</dd></div>
+                <div><dt>Tarifa base / noche</dt><dd id="q-tarifa-base">—</dd></div>
+                <div><dt>Subtotal hospedaje</dt><dd id="q-subtotal">—</dd></div>
+                <div id="row-recargo-temp" class="hidden"><dt>Ajuste temporada</dt><dd id="q-recargo-temp">—</dd></div>
+                <div id="row-personas-extra" class="hidden"><dt>Huéspedes adicionales</dt><dd id="q-personas-extra">—</dd></div>
+                <div id="row-descuento" class="hidden"><dt>Descuento cliente frecuente</dt><dd id="q-descuento">—</dd></div>
+                <div><dt>IVA</dt><dd id="q-impuestos">—</dd></div>
+                <div class="quote-total"><dt>Total estadía</dt><dd id="q-total">—</dd></div>
+                <div class="quote-advance"><dt>Anticipo sugerido (30%)</dt><dd id="q-anticipo">—</dd></div>
+              </dl>
+
+              <div class="form-group checkbox-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="chk-pagar-anticipo" checked />
+                  <span>Pagar anticipo del 30% al reservar</span>
+                </label>
+              </div>
+
+              <div id="anticipo-pago-fields">
+                <div class="form-group">
+                  <label for="reserva-metodo-pago">Método de pago</label>
+                  <select id="reserva-metodo-pago">
+                    <option value="TarjetaCredito">Tarjeta de crédito</option>
+                    <option value="TarjetaDebito">Tarjeta de débito</option>
+                    <option value="SinpeMovil">SINPE Móvil</option>
+                    <option value="Transferencia">Transferencia bancaria</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="reserva-referencia">Referencia de pago (opcional)</label>
+                  <input id="reserva-referencia" type="text" placeholder="Ej. SINPE-89421" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="reserva-observaciones">Preferencias de llegada (opcional)</label>
+                <input id="reserva-observaciones" type="text" placeholder="Ej. Cuna, vista tranquila, hora estimada" />
+              </div>
+
+              <button type="button" id="btn-confirmar-reserva" class="btn btn-primary btn-block">Confirmar reservación</button>
+              <p class="helper-note">Al reservar quedará <strong>En espera de llegada</strong>. Recepción confirmará su ingreso al llegar al hotel.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 2: MIS RESERVACIONES / RECEPCIÓN -->
+      <section id="view-reservas" class="view-panel hidden">
+        <div class="page-header">
+          <div>
+            <h2 id="reservas-heading">Mis Reservaciones</h2>
+            <p id="reservas-subheading">Consulte el estado de sus estadías, desglose de folio y acciones disponibles.</p>
+          </div>
+          <div class="header-actions">
+            <select id="filtro-reserva-estado" class="select-compact" aria-label="Filtrar por estado">
+              <option value="">Todos los estados</option>
+              <option value="Confirmada">En espera de llegada</option>
+              <option value="PendientePago">Pendiente de pago</option>
+              <option value="EnCurso">En curso</option>
+              <option value="Completada">Completada</option>
+              <option value="Cancelada">Cancelada</option>
+            </select>
+            <button type="button" id="btn-refresh-reservas" class="btn btn-ghost">Actualizar</button>
+          </div>
+        </div>
+
+        <div id="reservas-list" class="reservas-stack"></div>
+      </section>
+
+      <!-- TAB 3: RESTAURANTE -->
+      <section id="view-restaurante" class="view-panel hidden">
+        <div class="page-header">
+          <div>
+            <h2>Restaurante La Costa Dorada</h2>
+            <p>Sabores de Guanacaste y Playa Conchal directo a su habitación o mesa en salón.</p>
+          </div>
+        </div>
+
+        <div class="split-layout">
+          <div class="split-main">
+            <div id="categorias-bar" class="category-pills"></div>
+            <div id="platillos-grid" class="cards-grid dishes-grid"></div>
+          </div>
+
+          <aside class="summary-card" aria-label="Armar pedido y seguimiento">
+            <span class="step-kicker">A · Armar y enviar pedido</span>
+            <h3>Su orden</h3>
+
+            <div id="no-active-stay-banner" class="inline-alert warn hidden">
+              Para ordenar del restaurante necesita una estadía <strong>En curso</strong> (Recepción debe confirmar su llegada primero).
+            </div>
+
+            <div class="form-group">
+              <label for="pedido-estadia-select">Estadía activa</label>
+              <select id="pedido-estadia-select"></select>
+            </div>
+
+            <div class="form-group">
+              <label>Entrega</label>
+              <div class="radio-row">
+                <label class="radio-pill">
+                  <input type="radio" name="modo-entrega" value="room" checked />
+                  <span>A mi habitación (+10%)</span>
+                </label>
+                <label class="radio-pill">
+                  <input type="radio" name="modo-entrega" value="mesa" />
+                  <span>En mesa del salón</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="campo-numero-mesa" class="form-group hidden">
+              <label for="pedido-mesa">Número de mesa (opcional)</label>
+              <input id="pedido-mesa" type="text" placeholder="Ej. Mesa 4 o Terraza" />
+            </div>
+
+            <div id="cart-items" class="cart-list"></div>
+
+            <div id="cart-totals" class="cart-totals hidden">
+              <div><span>Subtotal</span><strong id="c-subtotal">₡0</strong></div>
+              <div id="row-c-recargo"><span>Servicio a habitación (10%)</span><strong id="c-recargo">₡0</strong></div>
+              <div><span>Tiempo estimado</span><strong id="c-tiempo">—</strong></div>
+              <div class="cart-grand-total"><span>Total</span><strong id="c-total">₡0</strong></div>
+            </div>
+
+            <div class="form-group">
+              <label for="pedido-instrucciones">Indicaciones para cocina (opcional)</label>
+              <input id="pedido-instrucciones" type="text" placeholder="Ej. Sin cebolla, poco picante" />
+            </div>
+
+            <button type="button" id="btn-enviar-pedido" class="btn btn-primary btn-block" disabled>Enviar pedido</button>
+
+            <hr class="divider" />
+
+            <div class="orders-tracker-head">
+              <div>
+                <span class="step-kicker">B · Seguimiento en vivo</span>
+                <h4>Pedidos recientes</h4>
+              </div>
+              <button type="button" id="btn-refresh-pedidos" class="btn btn-ghost btn-sm">Actualizar</button>
+            </div>
+            <div id="pedidos-list" class="orders-stack"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 4: PANEL EN VIVO (SOLO STAFF) -->
+      <section id="view-panel" class="view-panel hidden">
+        <div class="page-header">
+          <div>
+            <h2>Operación del Hotel en Tiempo Real</h2>
+            <p>Indicadores en vivo, ocupación de habitaciones y control de limpieza sincronizado con Windows Forms.</p>
+          </div>
+          <button type="button" id="btn-refresh-panel" class="btn btn-ghost">Actualizar</button>
+        </div>
+
+        <div id="kpi-grid" class="kpi-grid"></div>
+
+        <h3 class="section-subtitle">Mapa de habitaciones</h3>
+        <div id="panel-rooms-grid" class="rooms-status-grid"></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -23,4 +23,11 @@
     <ProjectReference Include="..\Hotel.AccesoDatos\Hotel.AccesoDatos.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\Hotel.WindowsForms\Assets\**\*"
+             Link="wwwroot\assets\%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

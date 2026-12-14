@@ -266,6 +266,20 @@ app.UseExceptionHandler(errorApp =>
     });
 });
 
+// Redirigir /Hotel.Api -> /Hotel.Api/ para que rutas relativas (./styles.css, ./app.js, ./api/...) resuelvan bien en IIS
+app.Use(async (context, next) =>
+{
+    if (context.Request.PathBase.HasValue && !context.Request.Path.HasValue)
+    {
+        context.Response.Redirect(context.Request.PathBase.Value + "/" + context.Request.QueryString);
+        return;
+    }
+    await next();
+});
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
 app.UseSwagger();
 app.UseSwaggerUI(c =>
 {
