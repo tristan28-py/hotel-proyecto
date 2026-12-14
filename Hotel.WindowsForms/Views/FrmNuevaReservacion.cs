@@ -7,13 +7,19 @@ namespace Hotel.WindowsForms.Views
     public partial class FrmNuevaReservacion : Form
     {
         private const string ResumenCotizacionDefault =
-            "Seleccione fechas y una habitación disponible para calcular la cotización.";
+            "Seleccione una habitación disponible en la tabla izquierda para calcular tarifa, impuestos y anticipo.";
 
         private readonly HotelAppContext? _app;
         private readonly HabitacionesMvcController? _habCtrl;
         private readonly ClientesMvcController? _cliCtrl;
         private readonly ReservacionesMvcController? _resCtrl;
+        private readonly Font _fontAnclaReserva = new("Georgia", 13.75f, FontStyle.Regular);
         private readonly Font _fontMatrizCelda = new("Segoe UI", 8.25f, FontStyle.Bold);
+        private readonly Label _lblAnclaReserva;
+        private readonly Label _lblSeccionHuesped;
+        private readonly Label _lblSeccionTarifa;
+        private readonly Panel _pnlDivisorHuesped;
+        private readonly Panel _pnlDivisorTarifa;
 
         private HabitacionModel? _habSeleccionada;
         private CotizacionResponseModel? _cotizacionActual;
@@ -44,6 +50,7 @@ namespace Hotel.WindowsForms.Views
                 dtpMatrizDesde.Value = hoy;
                 dtpMatrizHasta.Value = hoy.AddDays(10);
                 cboMetodoPago.SelectedIndex = 0;
+            UiTheme.ConfigurarFormatoMetodoPago(cboMetodoPago);
             }
             finally
             {
@@ -69,19 +76,79 @@ namespace Hotel.WindowsForms.Views
             UiTheme.ConfigurarBarraFiltros(pnlBuscador);
             UiTheme.ConfigurarBarraFiltros(pnlMatrizTop);
 
-            UiTheme.EstilizarBotonPrimario(btnBuscarDisp);
-            UiTheme.EstilizarBotonPrimario(btnCrearReserva);
-            UiTheme.EstilizarBotonSecundario(btnRefrescarCli);
+            // Único encabezado Georgia ancla de la vista
+            _lblAnclaReserva = new Label
+            {
+                Name = "lblAnclaReserva",
+                Text = "Nueva reservación y disponibilidad",
+                Font = _fontAnclaReserva,
+                ForeColor = UiTheme.AccionPrimaria,
+                BackColor = UiTheme.SuperficieBase,
+                Dock = DockStyle.Top,
+                Height = LogicalToDeviceUnits(32),
+                Padding = new Padding(LogicalToDeviceUnits(10), LogicalToDeviceUnits(4), 0, LogicalToDeviceUnits(2)),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
+            Controls.Add(_lblAnclaReserva);
+            Controls.SetChildIndex(tabReservaciones, 0);
+            Controls.SetChildIndex(_lblAnclaReserva, 1);
+
+            // Secciones visuales limpias: 1. Estadía -> 2. Huésped -> 3. Tarifa y anticipo -> Crear reservación
+            lblPaso3.Font = UiTheme.FuenteSeccion;
+            lblPaso3.ForeColor = UiTheme.AccionPrimaria;
+            lblPaso3.Text = "1. Estadía y horario de llegada";
+            lblCalendario.Font = UiTheme.FuenteMetaFuerte;
+            lblCalendario.ForeColor = UiTheme.TextoSecundario;
+
+            _pnlDivisorHuesped = new Panel
+            {
+                Name = "pnlDivisorHuesped",
+                Height = 1,
+                BackColor = UiTheme.BordeSutil
+            };
+            _lblSeccionHuesped = new Label
+            {
+                Name = "lblSeccionHuesped",
+                Text = "2. Huésped y solicitudes",
+                Font = UiTheme.FuenteSeccion,
+                ForeColor = UiTheme.AccionPrimaria,
+                AutoSize = true
+            };
+            _pnlDivisorTarifa = new Panel
+            {
+                Name = "pnlDivisorTarifa",
+                Height = 1,
+                BackColor = UiTheme.BordeSutil
+            };
+            _lblSeccionTarifa = new Label
+            {
+                Name = "lblSeccionTarifa",
+                Text = "3. Tarifa y anticipo",
+                Font = UiTheme.FuenteSeccion,
+                ForeColor = UiTheme.AccionPrimaria,
+                AutoSize = true
+            };
+            pnlCotizacion.Controls.AddRange([_pnlDivisorHuesped, _lblSeccionHuesped, _pnlDivisorTarifa, _lblSeccionTarifa]);
+            UiTheme.EstilizarBloqueResumen(lblCotizacion);
+            lblCotizacion.Text = ResumenCotizacionDefault;
+
+            // Jerarquía estricta: «Crear reservación» es el único CTA primario
+            UiTheme.EstilizarBotonSecundario(btnBuscarDisp, IconKind.Compass);
+            UiTheme.EstilizarBotonPrimario(btnCrearReserva, IconKind.CheckCircle);
+            UiTheme.EstilizarBotonTerciario(btnRefrescarCli);
             UiTheme.EstilizarBotonSecundario(btnCargarMatriz);
 
             Resize += (_, _) => AjustarSplitAsistente();
             splitAsistente.SizeChanged += (_, _) => AjustarSplitAsistente();
+            pnlCotizacion.Resize += (_, _) => AcomodarControlesCotizacion();
             calRangoFechas.HandleCreated += (_, _) => AcomodarControlesCotizacion();
             calRangoFechas.Resize += (_, _) => AcomodarControlesCotizacion();
             calRangoFechas.DateSelected += calRangoFechas_DateSelected;
             Disposed += (_, _) =>
             {
                 DesuscribirTiempoReal();
+                _fontAnclaReserva.Dispose();
                 _fontMatrizCelda.Dispose();
             };
 
@@ -117,39 +184,57 @@ namespace Hotel.WindowsForms.Views
                 return;
 
             Point scrollOffset = pnlCotizacion.AutoScrollPosition;
+            int gapSeccion = LogicalToDeviceUnits(14);
             int gap = LogicalToDeviceUnits(10);
             int gapPequeno = LogicalToDeviceUnits(6);
-            int x = LogicalToDeviceUnits(14) + scrollOffset.X;
-            int y = calRangoFechas.Bottom + LogicalToDeviceUnits(12);
+            int padX = LogicalToDeviceUnits(14);
+            int x = padX + scrollOffset.X;
+            int anchoUtil = Math.Max(LogicalToDeviceUnits(280), pnlCotizacion.ClientSize.Width - padX * 2 - LogicalToDeviceUnits(6));
 
             pnlCotizacion.SuspendLayout();
             try
             {
+                // Sección 1: Estadía y horario
+                int y = calRangoFechas.Bottom + LogicalToDeviceUnits(10);
                 lblHoraLlegada.Location = new Point(x, y + LogicalToDeviceUnits(4));
                 int xHora = Math.Max(x + LogicalToDeviceUnits(112), lblHoraLlegada.Right + LogicalToDeviceUnits(8));
                 dtpHoraLlegada.Location = new Point(xHora, y);
-                y = Math.Max(lblHoraLlegada.Bottom, dtpHoraLlegada.Bottom) + gap;
+                y = Math.Max(lblHoraLlegada.Bottom, dtpHoraLlegada.Bottom) + gapSeccion;
+
+                // Sección 2: Huésped y acompañantes
+                _pnlDivisorHuesped.SetBounds(x, y, anchoUtil, 1);
+                y += LogicalToDeviceUnits(10);
+                _lblSeccionHuesped.Location = new Point(x, y);
+                y = _lblSeccionHuesped.Bottom + gapPequeno;
 
                 lblCliente.Location = new Point(x, y);
                 y = lblCliente.Bottom + LogicalToDeviceUnits(4);
 
-                cboClientes.Location = new Point(x, y);
+                int anchoBtnRef = btnRefrescarCli.Width;
+                int anchoComboCli = Math.Max(LogicalToDeviceUnits(160), anchoUtil - anchoBtnRef - LogicalToDeviceUnits(8));
+                cboClientes.SetBounds(x, y, anchoComboCli, cboClientes.Height);
                 btnRefrescarCli.Location = new Point(cboClientes.Right + LogicalToDeviceUnits(8), y - 1);
                 y = Math.Max(cboClientes.Bottom, btnRefrescarCli.Bottom) + gap;
 
-                lblCotizacion.Location = new Point(x, y);
-                y = lblCotizacion.Bottom + gap;
-
-                txtAcompanantes.Location = new Point(x, y);
+                txtAcompanantes.SetBounds(x, y, anchoUtil, txtAcompanantes.Height);
                 y = txtAcompanantes.Bottom + gapPequeno;
 
-                txtObservaciones.Location = new Point(x, y);
-                y = txtObservaciones.Bottom + gap;
+                txtObservaciones.SetBounds(x, y, anchoUtil, txtObservaciones.Height);
+                y = txtObservaciones.Bottom + gapSeccion;
 
-                grpAnticipo.Location = new Point(x, y);
-                y = grpAnticipo.Bottom + gap;
+                // Sección 3: Tarifa, anticipo y confirmación
+                _pnlDivisorTarifa.SetBounds(x, y, anchoUtil, 1);
+                y += LogicalToDeviceUnits(10);
+                _lblSeccionTarifa.Location = new Point(x, y);
+                y = _lblSeccionTarifa.Bottom + gapPequeno;
 
-                btnCrearReserva.Location = new Point(x, y);
+                lblCotizacion.SetBounds(x, y, anchoUtil, lblCotizacion.Height);
+                y = lblCotizacion.Bottom + gap;
+
+                grpAnticipo.SetBounds(x, y, anchoUtil, grpAnticipo.Height);
+                y = grpAnticipo.Bottom + gapSeccion;
+
+                btnCrearReserva.SetBounds(x, y, anchoUtil, Math.Max(LogicalToDeviceUnits(40), btnCrearReserva.Height));
             }
             finally
             {
@@ -657,16 +742,25 @@ namespace Hotel.WindowsForms.Views
         private void AplicarResumenCotizacion(CotizacionResponseModel c)
         {
             decimal pctIva = Math.Max(0m, c.PorcentajeIva) * 100m;
-            lblCotizacion.Text =
-                $"Habitación: {c.HabitacionNumero} ({c.TipoHabitacion})\r\n" +
-                $"Estadía: {c.Noches} noche(s) x {c.TarifaBasePorNoche:C2} = {c.SubtotalHospedaje:C2}\r\n" +
-                $"Temporada: {c.DetalleTemporada} (+{c.RecargoTemporada:C2})\r\n" +
-                $"Personas extra: +{c.RecargoPersonasExtra:C2}\r\n" +
-                $"Desc. cliente frecuente: -{c.DescuentoCliente:C2}\r\n" +
-                $"IVA ({pctIva:0.##}%): {c.Impuestos:C2}\r\n" +
-                $"TOTAL: {c.CostoTotal:C2}\r\n" +
-                $"Anticipo mínimo (30%): {c.MontoAnticipoRequerido:C2}";
+            var lineas = new List<string>
+            {
+                $"Habitación {c.HabitacionNumero} · {c.TipoHabitacion}",
+                $"Hospedaje ({c.Noches} noche(s) × {c.TarifaBasePorNoche:C2}):  {c.SubtotalHospedaje:C2}"
+            };
 
+            if (c.RecargoTemporada > 0m || !string.IsNullOrWhiteSpace(c.DetalleTemporada))
+                lineas.Add($"Temporada {c.DetalleTemporada}:  +{c.RecargoTemporada:C2}");
+            if (c.RecargoPersonasExtra > 0m)
+                lineas.Add($"Personas extra:  +{c.RecargoPersonasExtra:C2}");
+            if (c.DescuentoCliente > 0m)
+                lineas.Add($"Beneficio cliente frecuente:  -{c.DescuentoCliente:C2}");
+
+            lineas.Add($"IVA ({pctIva:0.##}%):  {c.Impuestos:C2}");
+            lineas.Add(string.Empty);
+            lineas.Add($"Total estadía:  {c.CostoTotal:C2}");
+            lineas.Add($"Anticipo mínimo (30%):  {c.MontoAnticipoRequerido:C2}");
+
+            lblCotizacion.Text = string.Join("\r\n", lineas);
             numAnticipo.Value = Math.Clamp(c.MontoAnticipoRequerido, numAnticipo.Minimum, numAnticipo.Maximum);
         }
 

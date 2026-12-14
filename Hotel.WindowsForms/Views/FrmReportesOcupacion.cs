@@ -167,8 +167,7 @@ namespace Hotel.WindowsForms.Views
 
         private void EstilizarBarraResumen(Label lbl)
         {
-            lbl.BackColor = UiTheme.SuperficieLino;
-            lbl.ForeColor = UiTheme.TextoOscuro;
+            UiTheme.EstilizarBloqueResumen(lbl);
             lbl.AutoEllipsis = true;
             _toolTip.SetToolTip(lbl, lbl.Text);
         }
@@ -774,7 +773,7 @@ namespace Hotel.WindowsForms.Views
                 return;
             }
 
-            using var fontTitulo = new Font("Georgia", 10.5f);
+            using var fontTitulo = new Font("Segoe UI", 10f, FontStyle.Bold);
             using var fontLabel = new Font("Segoe UI", 7.75f);
             using var fontValor = new Font("Segoe UI", 7.75f, FontStyle.Bold);
             using var fontLeyenda = new Font("Segoe UI", 8f);
@@ -955,7 +954,7 @@ namespace Hotel.WindowsForms.Views
             string titulo,
             List<(string Etiqueta, string ValorTexto, decimal Valor, Color ColorBarra)> barras)
         {
-            using var fontTitulo = new Font("Georgia", 10.5f);
+            using var fontTitulo = new Font("Segoe UI", 10f, FontStyle.Bold);
             using var fontLabel = new Font("Segoe UI", 8f);
             using var fontValor = new Font("Segoe UI", 8f, FontStyle.Bold);
             using var bOscuro = new SolidBrush(UiTheme.TextoOscuro);
@@ -1016,7 +1015,7 @@ namespace Hotel.WindowsForms.Views
 
         private void DibujarEstadoVacio(Graphics g, string titulo, string mensaje)
         {
-            using var fontTitulo = new Font("Georgia", 10.5f);
+            using var fontTitulo = new Font("Segoe UI", 10f, FontStyle.Bold);
             using var fontLabel = new Font("Segoe UI", 8.75f);
             using var bOscuro = new SolidBrush(UiTheme.TextoOscuro);
             using var bSuave = new SolidBrush(UiTheme.TextoSuave);

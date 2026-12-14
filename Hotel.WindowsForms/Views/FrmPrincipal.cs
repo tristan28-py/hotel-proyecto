@@ -16,6 +16,10 @@ namespace Hotel.WindowsForms.Views
         private readonly Image? _fotoSuiteDestacada;
         private readonly Font _fontNavActivo = new("Segoe UI", 9.25f, FontStyle.Bold);
         private readonly Font _fontNavNormal = new("Segoe UI", 9.25f, FontStyle.Regular);
+        private readonly Font _fontNavSeccion = new("Segoe UI", 7.5f, FontStyle.Bold);
+        private readonly Font _fontKpiOcupacion = new("Segoe UI", 16.5f, FontStyle.Bold);
+        private readonly ToolTip _toolTipNav = new();
+        private readonly List<(Panel Separador, Func<string> ObtenerTitulo, Button[] Botones)> _gruposNav = new();
 
         private Form? _formularioActivo;
         private Button? _botonNavActivo;
@@ -38,6 +42,15 @@ namespace Hotel.WindowsForms.Views
         private Panel? _pnlGraficoDonut;
         private Panel? _pnlSuiteDestacada;
 
+        // Notificación flotante en tiempo real (toast)
+        private Panel? _pnlToastRealtime;
+        private Label? _lblToastTitulo;
+        private Label? _lblToastResumen;
+        private System.Windows.Forms.Timer? _timerToast;
+        private readonly Font _fontToastTitulo = new("Segoe UI", 8.5f, FontStyle.Bold);
+        private readonly Font _fontToastResumen = new("Segoe UI", 9f, FontStyle.Regular);
+        private readonly Font _fontToastCerrar = new("Segoe UI", 10f, FontStyle.Bold);
+
         private Dictionary<Button, IconKind> _iconosNav = new();
         private readonly HashSet<Button> _botonesNavPermitidos = new();
         private readonly PanelAsistenteSoporte _panelAsistente;
@@ -50,6 +63,7 @@ namespace Hotel.WindowsForms.Views
             _fotoSuiteDestacada = ImagenPlatilloHelper.ObtenerFotoSuite("Suite Presidencial", "303", true, true);
             AplicarEstilosVisuales();
             ConstruirWorkspaceInferior();
+            ConstruirToastRealtime();
 
             _panelAsistente = new PanelAsistenteSoporte
             {
@@ -60,20 +74,34 @@ namespace Hotel.WindowsForms.Views
             _panelAsistente.CerrarSolicitado += () => AlternarPanelAsistente(false);
             _panelAsistente.NavegacionSolicitada += NavegarDesdeAsistente;
             _panelAsistente.EventosSinLeerCambiados += ActualizarBadgeAsistente;
+            _panelAsistente.EventoAceptadoEnVivo += MostrarToastRealtime;
             Controls.Add(_panelAsistente);
             Controls.SetChildIndex(_panelAsistente, 1);
 
             Resize += (_, _) => AjustarPanelAsistente();
             pnlSuperior.Resize += (_, _) => AjustarBarraSuperior();
+            pnlContenedor.Resize += (_, _) => PosicionarToastRealtime();
             pnlDashboard.Resize += (_, _) => AjustarLayoutDashboard();
             flpAccesos.SizeChanged += (_, _) => AjustarLayoutDashboard();
             Disposed += (_, _) =>
             {
                 _cerrando = true;
                 DesuscribirEventosRealtime();
+                if (_timerToast != null)
+                {
+                    _timerToast.Stop();
+                    _timerToast.Dispose();
+                    _timerToast = null;
+                }
                 CerrarFormularioActivo();
+                _toolTipNav.Dispose();
                 _fontNavActivo.Dispose();
                 _fontNavNormal.Dispose();
+                _fontNavSeccion.Dispose();
+                _fontKpiOcupacion.Dispose();
+                _fontToastTitulo.Dispose();
+                _fontToastResumen.Dispose();
+                _fontToastCerrar.Dispose();
             };
 
             AjustarBarraSuperior();
@@ -117,13 +145,17 @@ namespace Hotel.WindowsForms.Views
                 e.Graphics.DrawLine(pen, 0, pnlSuperior.Height - 1, pnlSuperior.Width, pnlSuperior.Height - 1);
             };
 
-            UiTheme.EstilizarBotonSecundario(btnMenuToggle, IconKind.Menu);
+            UiTheme.EstilizarBotonTerciario(btnMenuToggle, IconKind.Menu);
             btnMenuToggle.Text = string.Empty;
             btnMenuToggle.Size = new Size(38, 34);
 
+            lblTituloApp.Font = new Font("Segoe UI", 11.25f, FontStyle.Bold);
+            lblTituloApp.ForeColor = UiTheme.AccionPrimaria;
             lblTituloApp.AutoSize = false;
             lblTituloApp.AutoEllipsis = true;
             lblTituloApp.TextAlign = ContentAlignment.MiddleLeft;
+            lblUsuarioRol.BackColor = UiTheme.SuperficieBase;
+            lblUsuarioRol.ForeColor = UiTheme.TextoSecundario;
             lblUsuarioRol.AutoSize = false;
             lblUsuarioRol.AutoEllipsis = true;
             lblEstadoRealtime.AutoSize = false;
@@ -132,60 +164,69 @@ namespace Hotel.WindowsForms.Views
             UiTheme.EstilizarBotonPeligro(btnCerrarSesion, IconKind.LogOut);
             btnCerrarSesion.Size = new Size(LogicalToDeviceUnits(92), LogicalToDeviceUnits(32));
 
-            UiTheme.EstilizarBotonSecundario(btnAsistente, IconKind.MessageCircle);
+            UiTheme.EstilizarBotonTerciario(btnAsistente, IconKind.MessageCircle);
             btnAsistente.Text = "Asistente";
             btnAsistente.Size = new Size(LogicalToDeviceUnits(108), btnCerrarSesion.Height);
 
-            // Hero fotográfico redondeado con 14px de separación inferior limpia
-            pnlHero.Height = 180;
-            pnlHero.BackColor = UiTheme.FondoPrincipal;
-            pnlHero.Padding = new Padding(0, 0, 0, 14);
+            // Cabecera Hero compacta y serena: único encabezado Georgia ancla de la vista
+            pnlHero.Height = 134;
+            pnlHero.BackColor = UiTheme.SuperficieBase;
+            pnlHero.Padding = new Padding(0, 0, 0, 10);
             pnlLineaHero.Visible = false;
             lblHeroTitulo.BackColor = Color.Transparent;
             lblHeroTitulo.ForeColor = Color.White;
-            lblHeroTitulo.Font = new Font("Georgia", 21f);
-            lblHeroTitulo.Location = new Point(28, 34);
+            lblHeroTitulo.Font = UiTheme.FuenteAnclaVista;
+            lblHeroTitulo.Location = new Point(24, 20);
             lblHeroSubtitulo.BackColor = Color.Transparent;
-            lblHeroSubtitulo.ForeColor = Color.FromArgb(234, 229, 220);
-            lblHeroSubtitulo.Font = new Font("Segoe UI", 9.75f);
-            lblHeroSubtitulo.Location = new Point(30, 78);
+            lblHeroSubtitulo.ForeColor = Color.FromArgb(232, 227, 218);
+            lblHeroSubtitulo.Font = new Font("Segoe UI", 9.25f);
+            lblHeroSubtitulo.Location = new Point(26, 56);
             pnlHero.Paint += PnlHero_Paint;
             pnlHero.Resize += (_, _) =>
             {
-                lblHeroSubtitulo.MaximumSize = new Size(Math.Max(220, pnlHero.ClientSize.Width - 60), 0);
+                lblHeroSubtitulo.MaximumSize = new Size(Math.Max(220, pnlHero.ClientSize.Width - 52), 0);
                 pnlHero.Invalidate();
             };
 
-            // Tarjetas KPI con sombra sutil e ícono vectorial visible en la esquina superior derecha
-            tlpKpis.Height = 132;
-            tlpKpis.Padding = new Padding(0, 14, 0, 0);
+            // Tarjetas KPI limpias: dato numérico en Segoe UI Bold como protagonista, sin ruido decorativo
+            tlpKpis.Height = 114;
+            tlpKpis.Padding = new Padding(0, 10, 0, 0);
+            lblKpiOcupacion.Font = _fontKpiOcupacion;
+            lblKpiOcupacion.ForeColor = UiTheme.TextoPrimario;
+            lblKpiLlegadas.Font = UiTheme.FuenteKpiValor;
+            lblKpiLlegadas.ForeColor = UiTheme.TextoPrimario;
+            lblKpiSalidas.Font = UiTheme.FuenteKpiValor;
+            lblKpiSalidas.ForeColor = UiTheme.TextoPrimario;
+            lblKpiIngresos.Font = UiTheme.FuenteKpiValor;
+            lblKpiIngresos.ForeColor = UiTheme.AccionPrimaria;
             ConfigurarKpiCard(pnlCardOcupacion, lblTitOcupacion, IconKind.Bed, UiTheme.ColoresEstado("Reservada"));
             ConfigurarKpiCard(pnlCardLlegadas, lblTitLlegadas, IconKind.Calendar, UiTheme.ColoresEstado("Disponible"));
             ConfigurarKpiCard(pnlCardSalidas, lblTitSalidas, IconKind.Key, UiTheme.ColoresEstado("EnLimpieza"));
-            ConfigurarKpiCard(pnlCardIngresos, lblTitIngresos, IconKind.TrendingUp, (UiTheme.SuperficieLino, UiTheme.DoradoHotel, UiTheme.DoradoHotel));
+            ConfigurarKpiCard(pnlCardIngresos, lblTitIngresos, IconKind.TrendingUp, (UiTheme.SuperficieSuave, UiTheme.AcentoMarca, UiTheme.AcentoMarca));
 
-            // Barra de aviso operativo redondeada
-            pnlAlertaLimpieza.Height = 44;
-            pnlAlertaLimpieza.Padding = new Padding(4, 2, 4, 2);
-            UiTheme.EstilizarPanelTarjeta(pnlAlertaLimpieza);
-            lblAlertaLimpieza.BackColor = Color.White;
-            lblAlertaLimpieza.Padding = new Padding(30, 4, 14, 4);
+            // Franja operativa integrada en la superficie base (sin parecer otra tarjeta blanca pesada)
+            pnlAlertaLimpieza.Height = 36;
+            pnlAlertaLimpieza.Padding = new Padding(0, 0, 0, 2);
+            pnlAlertaLimpieza.BackColor = UiTheme.SuperficieBase;
+            lblAlertaLimpieza.BackColor = UiTheme.SuperficieBase;
+            lblAlertaLimpieza.ForeColor = UiTheme.TextoSecundario;
+            lblAlertaLimpieza.Font = UiTheme.FuenteCuerpo;
+            lblAlertaLimpieza.Padding = new Padding(22, 2, 12, 2);
             lblAlertaLimpieza.Paint += (_, e) =>
             {
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
                 using var brush = new SolidBrush(_colorPuntoAviso);
-                e.Graphics.FillEllipse(brush, 12, (lblAlertaLimpieza.Height - 8) / 2, 8, 8);
+                e.Graphics.FillEllipse(brush, 4, (lblAlertaLimpieza.Height - 8) / 2, 8, 8);
+                using var pen = new Pen(UiTheme.BordeSutil, 1f);
+                e.Graphics.DrawLine(pen, 0, lblAlertaLimpieza.Height - 1, lblAlertaLimpieza.Width, lblAlertaLimpieza.Height - 1);
             };
 
-            // Accesos rápidos jerarquizados con íconos vectoriales
+            // Accesos rápidos: 1 solo CTA primario por rol y el resto acciones secundarias/terciarias ligeras
             flpAccesos.AutoSize = true;
             flpAccesos.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             flpAccesos.WrapContents = true;
-            flpAccesos.Padding = new Padding(0, 14, 0, 6);
-            UiTheme.EstilizarBotonPrimario(btnAccesoReserva, IconKind.PlusCircle);
-            UiTheme.EstilizarBotonSecundario(btnAccesoMapa, IconKind.Bed);
-            UiTheme.EstilizarBotonSecundario(btnAccesoCheckIn, IconKind.Key);
-            UiTheme.EstilizarBotonSecundario(btnAccesoRestaurante, IconKind.Utensils);
+            flpAccesos.Padding = new Padding(0, 12, 0, 4);
+            AplicarJerarquiaAccesosPorRol("Administrador");
 
             // Mapa de íconos vectoriales del menú lateral
             _iconosNav = new Dictionary<Button, IconKind>
@@ -201,34 +242,180 @@ namespace Hotel.WindowsForms.Views
                 [btnRestaurante] = IconKind.Utensils,
                 [btnPlatillos] = IconKind.BookOpen,
                 [btnReportes] = IconKind.BarChart,
+                [btnAuditoria] = IconKind.Clock,
                 [btnUsuarios] = IconKind.Shield
             };
 
             foreach (var btn in _iconosNav.Keys)
             {
                 btn.Cursor = Cursors.Hand;
+                btn.Height = 40;
                 btn.Padding = new Padding(44, 0, 10, 0);
                 btn.FlatAppearance.MouseOverBackColor = UiTheme.SidebarHover;
                 btn.Paint += NavButton_Paint;
+                _toolTipNav.SetToolTip(btn, btn.Text);
+                _botonesNavPermitidos.Add(btn);
             }
 
+            InicializarAgrupacionMenuLateral();
             MarcarBotonActivo(btnInicio);
+        }
+
+        private void InicializarAgrupacionMenuLateral()
+        {
+            _gruposNav.Clear();
+
+            Panel CrearSeparadorSeccion(Func<string> obtenerTitulo, bool esPrimero)
+            {
+                var sep = new Panel
+                {
+                    Dock = DockStyle.Top,
+                    Height = _menuExpandido ? 28 : 14,
+                    BackColor = UiTheme.SidebarFondo,
+                    Tag = "NoAutoTheme"
+                };
+                UiTheme.HabilitarDoubleBuffer(sep);
+                sep.Paint += (_, e) =>
+                {
+                    var g = e.Graphics;
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                    if (!_menuExpandido)
+                    {
+                        if (!esPrimero)
+                        {
+                            using var penColapsado = new Pen(Color.FromArgb(52, 255, 255, 255), 1f);
+                            int midY = sep.Height / 2;
+                            g.DrawLine(penColapsado, 14, midY, Math.Max(16, sep.Width - 14), midY);
+                        }
+                        return;
+                    }
+
+                    if (!esPrimero)
+                    {
+                        using var penDiv = new Pen(Color.FromArgb(32, 255, 255, 255), 1f);
+                        g.DrawLine(penDiv, 18, 3, Math.Max(20, sep.Width - 18), 3);
+                    }
+
+                    TextRenderer.DrawText(
+                        g,
+                        obtenerTitulo(),
+                        _fontNavSeccion,
+                        new Rectangle(18, esPrimero ? 6 : 8, Math.Max(40, sep.Width - 26), 18),
+                        Color.FromArgb(144, 166, 157),
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                };
+                pnlMenuLateral.Controls.Add(sep);
+                return sep;
+            }
+
+            var botonesOperacion = new[] { btnInicio, btnExplorarSuites, btnMisReservas, btnCheckInOut, btnNuevaReserva, btnHabitaciones };
+            var botonesRestaurante = new[] { btnRestaurante, btnPlatillos };
+            var botonesAdministracion = new[] { btnClientes, btnTiposHabitacion, btnReportes, btnAuditoria, btnUsuarios };
+
+            var sepOperacion = CrearSeparadorSeccion(() => RolActual == "Cliente" ? "MI ESTADÍA" : "OPERACIÓN", esPrimero: true);
+            var sepRestaurante = CrearSeparadorSeccion(() => "RESTAURANTE", esPrimero: false);
+            var sepAdmin = CrearSeparadorSeccion(() => "ADMINISTRACIÓN", esPrimero: false);
+
+            _gruposNav.Add((sepOperacion, () => RolActual == "Cliente" ? "MI ESTADÍA" : "OPERACIÓN", botonesOperacion));
+            _gruposNav.Add((sepRestaurante, () => "RESTAURANTE", botonesRestaurante));
+            _gruposNav.Add((sepAdmin, () => "ADMINISTRACIÓN", botonesAdministracion));
+
+            ActualizarAgrupacionMenuLateral();
+        }
+
+        private void ActualizarAgrupacionMenuLateral()
+        {
+            if (pnlMenuLateral.IsDisposed || _gruposNav.Count == 0)
+                return;
+
+            pnlMenuLateral.SuspendLayout();
+            try
+            {
+                var ordenVisual = new List<Control>();
+                foreach (var grupo in _gruposNav)
+                {
+                    bool tieneVisibles = grupo.Botones.Any(b => _botonesNavPermitidos.Contains(b));
+                    grupo.Separador.Visible = tieneVisibles;
+                    grupo.Separador.Height = _menuExpandido ? 28 : 14;
+                    ordenVisual.Add(grupo.Separador);
+                    foreach (var btn in grupo.Botones)
+                        ordenVisual.Add(btn);
+                }
+
+                int total = ordenVisual.Count;
+                for (int i = 0; i < total; i++)
+                {
+                    pnlMenuLateral.Controls.SetChildIndex(ordenVisual[i], total - 1 - i);
+                }
+
+                foreach (var grupo in _gruposNav)
+                    grupo.Separador.Invalidate();
+            }
+            finally
+            {
+                pnlMenuLateral.ResumeLayout(true);
+            }
+        }
+
+        private void AplicarJerarquiaAccesosPorRol(string rol)
+        {
+            flpAccesos.SuspendLayout();
+            try
+            {
+                if (rol == "Cliente")
+                {
+                    UiTheme.EstilizarBotonPrimario(btnAccesoReserva, IconKind.Compass);
+                    UiTheme.EstilizarBotonSecundario(btnAccesoMapa, IconKind.Calendar);
+                    UiTheme.EstilizarBotonTerciario(btnAccesoRestaurante, IconKind.Utensils);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoReserva, 0);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoMapa, 1);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoRestaurante, 2);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoCheckIn, 3);
+                }
+                else if (rol == "Recepcionista")
+                {
+                    // Recepción tiene como tarea primaria las llegadas, salidas y cobros del día
+                    UiTheme.EstilizarBotonPrimario(btnAccesoCheckIn, IconKind.Key);
+                    UiTheme.EstilizarBotonSecundario(btnAccesoReserva, IconKind.PlusCircle);
+                    UiTheme.EstilizarBotonSecundario(btnAccesoMapa, IconKind.Bed);
+                    UiTheme.EstilizarBotonTerciario(btnAccesoRestaurante, IconKind.Utensils);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoCheckIn, 0);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoReserva, 1);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoMapa, 2);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoRestaurante, 3);
+                }
+                else
+                {
+                    UiTheme.EstilizarBotonPrimario(btnAccesoReserva, IconKind.PlusCircle);
+                    UiTheme.EstilizarBotonSecundario(btnAccesoCheckIn, IconKind.Key);
+                    UiTheme.EstilizarBotonSecundario(btnAccesoMapa, IconKind.Bed);
+                    UiTheme.EstilizarBotonTerciario(btnAccesoRestaurante, IconKind.Utensils);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoReserva, 0);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoCheckIn, 1);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoMapa, 2);
+                    flpAccesos.Controls.SetChildIndex(btnAccesoRestaurante, 3);
+                }
+            }
+            finally
+            {
+                flpAccesos.ResumeLayout(true);
+            }
         }
 
         private static void ConfigurarKpiCard(Panel card, Label lblTitulo, IconKind icon, (Color Fondo, Color Texto, Color Punto) tonos)
         {
             card.Padding = new Padding(4, 4, 4, 4);
             UiTheme.EstilizarPanelTarjeta(card);
-            lblTitulo.Height = 42;
-            lblTitulo.Padding = new Padding(14, 12, 46, 0);
+            lblTitulo.Height = 34;
+            lblTitulo.ForeColor = UiTheme.TextoSecundario;
+            lblTitulo.Padding = new Padding(14, 10, 36, 0);
             lblTitulo.Paint += (_, e) =>
             {
                 var g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                var badgeRect = new RectangleF(lblTitulo.Width - 42, 8, 30, 30);
-                using var bFill = new SolidBrush(tonos.Fondo);
-                g.FillEllipse(bFill, badgeRect);
-                VectorIcons.Draw(g, icon, new RectangleF(badgeRect.X + 7, badgeRect.Y + 7, 16, 16), tonos.Texto, 1.5f);
+                VectorIcons.Draw(g, icon, new RectangleF(lblTitulo.Width - 28, 11, 14, 14), Color.FromArgb(165, tonos.Texto), 1.45f);
             };
         }
 
@@ -261,10 +448,10 @@ namespace Hotel.WindowsForms.Views
             _lblTitReservasRecientes = new Label
             {
                 Text = "Reservaciones recientes",
-                Font = new Font("Georgia", 11.5f),
-                ForeColor = UiTheme.TextoOscuro,
+                Font = UiTheme.FuenteSeccion,
+                ForeColor = UiTheme.TextoPrimario,
                 AutoSize = true,
-                Location = new Point(0, 4)
+                Location = new Point(0, 5)
             };
             _btnVerTodas = new Button
             {
@@ -273,7 +460,7 @@ namespace Hotel.WindowsForms.Views
                 Size = new Size(138, 28),
                 Dock = DockStyle.Right
             };
-            UiTheme.EstilizarBotonSecundario(_btnVerTodas);
+            UiTheme.EstilizarBotonTerciario(_btnVerTodas);
             _btnVerTodas.Click += (_, _) =>
             {
                 if (_app == null) return;
@@ -313,8 +500,8 @@ namespace Hotel.WindowsForms.Views
             _lblTitEstadoDerecho = new Label
             {
                 Text = "Estado de habitaciones",
-                Font = new Font("Georgia", 11.5f),
-                ForeColor = UiTheme.TextoOscuro,
+                Font = UiTheme.FuenteSeccion,
+                ForeColor = UiTheme.TextoPrimario,
                 Dock = DockStyle.Top,
                 Height = 30
             };
@@ -488,9 +675,9 @@ namespace Hotel.WindowsForms.Views
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            int bannerH = Math.Max(80, pnlHero.Height - 14);
+            int bannerH = Math.Max(76, pnlHero.Height - 10);
             var rect = new Rectangle(0, 0, pnlHero.Width, bannerH);
-            using var path = UiTheme.CrearRutaRedondeada(new RectangleF(0, 0, rect.Width - 1, rect.Height - 1), 12f);
+            using var path = UiTheme.CrearRutaRedondeada(new RectangleF(0, 0, rect.Width - 1, rect.Height - 1), 10f);
 
             var state = g.Save();
             g.SetClip(path);
@@ -501,7 +688,7 @@ namespace Hotel.WindowsForms.Views
                 using var scrim = new LinearGradientBrush(
                     rect,
                     Color.FromArgb(228, 22, 37, 32),
-                    Color.FromArgb(45, 22, 37, 32),
+                    Color.FromArgb(52, 22, 37, 32),
                     0f);
                 scrim.WrapMode = WrapMode.TileFlipXY;
                 g.FillRectangle(scrim, rect);
@@ -513,11 +700,14 @@ namespace Hotel.WindowsForms.Views
                 g.FillRectangle(bg, rect);
             }
 
-            using var penAccent = new Pen(UiTheme.DoradoHotel, 2f);
-            g.DrawLine(penAccent, 30, 112, 68, 112);
-            using var fUbic = new Font("Segoe UI", 8.5f);
-            using var bUbic = new SolidBrush(Color.FromArgb(218, 214, 204));
-            g.DrawString("Playa Conchal · Guanacaste, Costa Rica", fUbic, bUbic, 30, 122);
+            if (bannerH >= 108)
+            {
+                using var penAccent = new Pen(UiTheme.DoradoHotel, 1.5f);
+                g.DrawLine(penAccent, 26, 86, 56, 86);
+                using var fUbic = new Font("Segoe UI", 8.25f);
+                using var bUbic = new SolidBrush(Color.FromArgb(218, 214, 204));
+                g.DrawString("Playa Conchal · Guanacaste, Costa Rica", fUbic, bUbic, 26, 94);
+            }
 
             g.Restore(state);
         }
@@ -612,10 +802,10 @@ namespace Hotel.WindowsForms.Views
                 startAngle += sweep;
             }
 
-            // Texto central de ocupación adaptado al diámetro del anillo
-            float pctFontSize = donutRect.Width >= 100 ? 16f : donutRect.Width >= 78 ? 12.5f : 10.5f;
+            // Texto central de ocupación en Segoe UI Bold (sin sobrecargar de serifas)
+            float pctFontSize = donutRect.Width >= 100 ? 15f : donutRect.Width >= 78 ? 12f : 10f;
             float capFontSize = donutRect.Width >= 100 ? 7.75f : 6.75f;
-            using var fPct = new Font("Georgia", pctFontSize);
+            using var fPct = new Font("Segoe UI", pctFontSize, FontStyle.Bold);
             using var fCap = new Font("Segoe UI", capFontSize);
             using var bDark = new SolidBrush(UiTheme.TextoOscuro);
             using var bMute = new SolidBrush(UiTheme.TextoSuave);
@@ -693,7 +883,7 @@ namespace Hotel.WindowsForms.Views
             }
 
             int ty = imgRect.Bottom + 8;
-            using var fTitle = new Font("Georgia", 11f);
+            using var fTitle = new Font("Segoe UI", 10.25f, FontStyle.Bold);
             using var fDesc = new Font("Segoe UI", 8.5f);
             using var fLink = new Font("Segoe UI", 8.5f, FontStyle.Bold);
 
@@ -794,8 +984,10 @@ namespace Hotel.WindowsForms.Views
             ConfigurarVisibilidadNav(btnRestaurante, esAdmin || esRecep || esCliente);
             ConfigurarVisibilidadNav(btnPlatillos, esAdmin);
             ConfigurarVisibilidadNav(btnReportes, esAdmin);
+            ConfigurarVisibilidadNav(btnAuditoria, esAdmin || esRecep);
             ConfigurarVisibilidadNav(btnUsuarios, esAdmin);
 
+            ActualizarAgrupacionMenuLateral();
             _panelAsistente.ActualizarPerfilSesion();
 
             string primerNombre = sesion.NombreCompleto.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? sesion.NombreCompleto;
@@ -812,11 +1004,10 @@ namespace Hotel.WindowsForms.Views
                 lblTitIngresos.Text = "Saldo pendiente";
 
                 btnAccesoReserva.Text = "Explorar suites";
-                UiTheme.EstilizarBotonPrimario(btnAccesoReserva, IconKind.Compass);
                 btnAccesoMapa.Text = "Mis reservaciones";
-                UiTheme.EstilizarBotonSecundario(btnAccesoMapa, IconKind.Calendar);
                 btnAccesoCheckIn.Visible = false;
-                btnAccesoRestaurante.Text = "Pedir Room Service";
+                btnAccesoRestaurante.Text = "Servicio a la habitación";
+                AplicarJerarquiaAccesosPorRol("Cliente");
 
                 if (_lblTitReservasRecientes != null) _lblTitReservasRecientes.Text = "Mis reservaciones recientes";
                 if (_btnVerTodas != null) _btnVerTodas.Text = "Mis reservaciones";
@@ -830,12 +1021,16 @@ namespace Hotel.WindowsForms.Views
                 lblHeroTitulo.Text = $"{SaludoSegunHora()}, {primerNombre}";
                 lblHeroSubtitulo.Text = $"{fechaHoy} · Recepción y habitaciones";
                 lblTitIngresos.Text = "Comandas en cocina";
+                btnAccesoCheckIn.Visible = true;
+                AplicarJerarquiaAccesosPorRol("Recepcionista");
             }
             else
             {
                 if (_btnVerTodas != null) _btnVerTodas.Text = "Abrir recepción";
                 lblHeroTitulo.Text = $"{SaludoSegunHora()}, {primerNombre}";
                 lblHeroSubtitulo.Text = $"{fechaHoy} · Dirección general";
+                btnAccesoCheckIn.Visible = true;
+                AplicarJerarquiaAccesosPorRol("Administrador");
             }
         }
 
@@ -854,6 +1049,8 @@ namespace Hotel.WindowsForms.Views
 
         private void DesuscribirEventosRealtime()
         {
+            if (!_panelAsistente.IsDisposed)
+                _panelAsistente.EventoAceptadoEnVivo -= MostrarToastRealtime;
             if (_app == null) return;
             _app.Realtime.EstadoConexionCambiado -= OnEstadoRealtime;
             _app.Realtime.DashboardActualizado -= OnDashboardRealtime;
@@ -980,6 +1177,11 @@ namespace Hotel.WindowsForms.Views
                 btn.Padding = _menuExpandido ? new Padding(44, 0, 10, 0) : new Padding(56, 0, 0, 0);
                 btn.Invalidate();
             }
+            foreach (var grupo in _gruposNav)
+            {
+                grupo.Separador.Height = _menuExpandido ? 28 : 14;
+                grupo.Separador.Invalidate();
+            }
             AjustarLayoutDashboard();
         }
 
@@ -1074,6 +1276,10 @@ namespace Hotel.WindowsForms.Views
         {
             if (_cerrando || IsDisposed || btnAsistente.IsDisposed) return;
             btnAsistente.Text = sinLeer > 0 ? $"Asistente ({sinLeer})" : "Asistente";
+            if (sinLeer > 0)
+                UiTheme.EstilizarBotonSecundario(btnAsistente, IconKind.MessageCircle);
+            else
+                UiTheme.EstilizarBotonTerciario(btnAsistente, IconKind.MessageCircle);
             AjustarBarraSuperior();
             btnAsistente.Invalidate();
         }
@@ -1185,6 +1391,11 @@ namespace Hotel.WindowsForms.Views
             if (_app != null) AbrirFormulario(new FrmReportesOcupacion(_app), btnReportes);
         }
 
+        private void btnAuditoria_Click(object? sender, EventArgs e)
+        {
+            if (_app != null) AbrirFormulario(new FrmAuditoriaOperativa(_app), btnAuditoria);
+        }
+
         private void btnUsuarios_Click(object? sender, EventArgs e)
         {
             if (_app != null) AbrirFormulario(new FrmUsuarios(_app), btnUsuarios);
@@ -1239,6 +1450,149 @@ namespace Hotel.WindowsForms.Views
 
             pnlContenedor.PerformLayout();
             hijo.PerformLayout();
+            if (_pnlToastRealtime is { IsDisposed: false, Visible: true })
+            {
+                PosicionarToastRealtime();
+                _pnlToastRealtime.BringToFront();
+            }
+        }
+
+        private void ConstruirToastRealtime()
+        {
+            int anchoToast = LogicalToDeviceUnits(340);
+            int altoToast = LogicalToDeviceUnits(72);
+
+            _pnlToastRealtime = new Panel
+            {
+                Name = "pnlToastRealtime",
+                Visible = false,
+                Dock = DockStyle.None,
+                Size = new Size(anchoToast, altoToast),
+                BackColor = Color.FromArgb(24, 42, 36),
+                Cursor = Cursors.Hand
+            };
+            UiTheme.HabilitarDoubleBuffer(_pnlToastRealtime);
+            _pnlToastRealtime.Paint += (_, e) =>
+            {
+                using var pen = new Pen(Color.FromArgb(62, 92, 82), 1f);
+                e.Graphics.DrawRectangle(pen, 0, 0, _pnlToastRealtime.Width - 1, _pnlToastRealtime.Height - 1);
+            };
+
+            var pnlFranja = new Panel
+            {
+                Dock = DockStyle.Left,
+                Width = LogicalToDeviceUnits(4),
+                BackColor = UiTheme.DoradoHotel,
+                Cursor = Cursors.Hand
+            };
+
+            _lblToastTitulo = new Label
+            {
+                Name = "lblToastTitulo",
+                Text = "Actividad en tiempo real",
+                ForeColor = Color.FromArgb(218, 190, 130),
+                Font = _fontToastTitulo,
+                AutoSize = true,
+                Location = new Point(LogicalToDeviceUnits(14), LogicalToDeviceUnits(10)),
+                Cursor = Cursors.Hand
+            };
+
+            var btnCerrarToast = new Button
+            {
+                Name = "btnCerrarToastRealtime",
+                Text = "×",
+                Size = new Size(LogicalToDeviceUnits(24), LogicalToDeviceUnits(22)),
+                Location = new Point(anchoToast - LogicalToDeviceUnits(30), LogicalToDeviceUnits(6)),
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(24, 42, 36),
+                ForeColor = Color.FromArgb(200, 210, 204),
+                Font = _fontToastCerrar,
+                Cursor = Cursors.Hand,
+                TabStop = false
+            };
+            btnCerrarToast.FlatAppearance.BorderSize = 0;
+            btnCerrarToast.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 70, 61);
+            btnCerrarToast.Click += (_, _) => OcultarToastRealtime();
+
+            _lblToastResumen = new Label
+            {
+                Name = "lblToastResumen",
+                AutoSize = false,
+                AutoEllipsis = true,
+                ForeColor = Color.White,
+                Font = _fontToastResumen,
+                Location = new Point(LogicalToDeviceUnits(14), LogicalToDeviceUnits(30)),
+                Size = new Size(anchoToast - LogicalToDeviceUnits(26), LogicalToDeviceUnits(34)),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Cursor = Cursors.Hand
+            };
+
+            EventHandler alHacerClicToast = (_, _) =>
+            {
+                OcultarToastRealtime();
+                AlternarPanelAsistente(true);
+            };
+            _pnlToastRealtime.Click += alHacerClicToast;
+            pnlFranja.Click += alHacerClicToast;
+            _lblToastTitulo.Click += alHacerClicToast;
+            _lblToastResumen.Click += alHacerClicToast;
+
+            _pnlToastRealtime.Controls.Add(_lblToastResumen);
+            _pnlToastRealtime.Controls.Add(btnCerrarToast);
+            _pnlToastRealtime.Controls.Add(_lblToastTitulo);
+            _pnlToastRealtime.Controls.Add(pnlFranja);
+
+            pnlContenedor.Controls.Add(_pnlToastRealtime);
+            PosicionarToastRealtime();
+
+            _timerToast = new System.Windows.Forms.Timer { Interval = 5000 };
+            _timerToast.Tick += (_, _) => OcultarToastRealtime();
+        }
+
+        private void PosicionarToastRealtime()
+        {
+            if (_cerrando || IsDisposed || _pnlToastRealtime == null || _pnlToastRealtime.IsDisposed || pnlContenedor.IsDisposed)
+                return;
+
+            int anchoDisponible = pnlContenedor.ClientSize.Width;
+            if (anchoDisponible <= 0)
+                return;
+
+            int x = Math.Max(
+                LogicalToDeviceUnits(12),
+                anchoDisponible - _pnlToastRealtime.Width - LogicalToDeviceUnits(20));
+            int y = LogicalToDeviceUnits(14);
+            _pnlToastRealtime.Location = new Point(x, y);
+        }
+
+        private void MostrarToastRealtime(EventoOperativoModel evento)
+        {
+            if (_cerrando || IsDisposed || _pnlToastRealtime == null || _pnlToastRealtime.IsDisposed || _lblToastResumen == null)
+                return;
+
+            _lblToastResumen.Text = string.IsNullOrWhiteSpace(evento.Resumen)
+                ? $"{evento.Modulo}: {evento.Accion}"
+                : evento.Resumen;
+
+            PosicionarToastRealtime();
+            _pnlToastRealtime.Visible = true;
+            _pnlToastRealtime.BringToFront();
+
+            if (_timerToast != null)
+            {
+                _timerToast.Stop();
+                _timerToast.Start();
+            }
+        }
+
+        private void OcultarToastRealtime()
+        {
+            _timerToast?.Stop();
+            if (_pnlToastRealtime != null && !_pnlToastRealtime.IsDisposed)
+            {
+                _pnlToastRealtime.Visible = false;
+            }
         }
 
         private async Task ConectarYRefrescarAsync()
@@ -1259,7 +1613,7 @@ namespace Hotel.WindowsForms.Views
             else
             {
                 ActualizarBadgeConexion(false);
-                MostrarErrorDashboard($"No se pudo establecer conexión con el servidor ({_app.Api.BaseUrl}).");
+                MostrarErrorDashboard("No se pudo establecer conexión con el servicio del hotel.");
             }
         }
 

@@ -6,29 +6,111 @@ namespace Hotel.WindowsForms.Helpers
 {
     public static class UiTheme
     {
-        // Paleta de colores base del sistema hotelero
-        public static readonly Color FondoPrincipal = Color.FromArgb(245, 242, 236);   // #F5F2EC Arena suave
-        public static readonly Color SuperficieLino = Color.FromArgb(239, 236, 229);   // #EFECE5 Lino / encabezados
-        public static readonly Color SidebarFondo = Color.FromArgb(26, 44, 38);        // #1A2C26 Ciprés profundo
-        public static readonly Color SidebarHover = Color.FromArgb(37, 61, 53);        // #253D35 Ciprés hover
-        public static readonly Color SidebarActivo = Color.FromArgb(46, 76, 66);       // #2E4C42 Ciprés activo
-        public static readonly Color DoradoHotel = Color.FromArgb(166, 124, 82);       // #A67C52 Teca / bronce cálido
-        public static readonly Color Primario = Color.FromArgb(31, 53, 46);            // #1F352E Acción principal
-        public static readonly Color PrimarioHover = Color.FromArgb(42, 70, 61);       // #2A463D
-        public static readonly Color BordeSuave = Color.FromArgb(228, 223, 214);       // #E4DFD6 Piedra fina
-        public static readonly Color BordeControl = Color.FromArgb(212, 204, 192);     // #D4CCC0 Borde control
-        public static readonly Color TextoOscuro = Color.FromArgb(35, 33, 30);         // #23211E Carbón cálido
-        public static readonly Color TextoSuave = Color.FromArgb(109, 103, 94);        // #6D675E Piedra media
-        public static readonly Color TextoSobreOscuro = Color.FromArgb(247, 244, 238); // #F7F4EE
-        public static readonly Color TextoSuaveOscuro = Color.FromArgb(182, 196, 189); // #B6C4BD
-        public static readonly Color Blanco = Color.White;
+        // =====================================================================
+        // CAPA 1: TOKENS PRIMITIVOS (Paleta Costa Dorada — valores crudos)
+        // =====================================================================
+        public static class Primitivos
+        {
+            public static readonly Color Arena100 = Color.FromArgb(246, 244, 239);      // #F6F4EF Arena serena
+            public static readonly Color Lino200 = Color.FromArgb(243, 241, 236);       // #F3F1EC Lino sutil integrado
+            public static readonly Color Piedra300 = Color.FromArgb(228, 223, 214);     // #E4DFD6 Piedra fina
+            public static readonly Color Piedra400 = Color.FromArgb(208, 200, 188);     // #D0C8BC Piedra control
+            public static readonly Color Piedra600 = Color.FromArgb(101, 95, 86);       // #655F56 Piedra texto (>= 5.7:1 WCAG AA)
+            public static readonly Color Carbon900 = Color.FromArgb(35, 33, 30);        // #23211E Carbón cálido
+            public static readonly Color Blanco = Color.White;                          // #FFFFFF
 
-        public static readonly Color PeligroTexto = Color.FromArgb(146, 52, 46);       // #92342E Terracota oscuro
-        public static readonly Color PeligroFondo = Color.FromArgb(249, 232, 230);     // #F9E8E6
-        public static readonly Color PeligroBorde = Color.FromArgb(224, 194, 190);     // #E0C2BE
+            public static readonly Color Cipres900 = Color.FromArgb(26, 44, 38);        // #1A2C26 Ciprés profundo
+            public static readonly Color Cipres800 = Color.FromArgb(31, 53, 46);        // #1F352E Ciprés primario
+            public static readonly Color Cipres700 = Color.FromArgb(42, 70, 61);        // #2A463D Ciprés hover
+            public static readonly Color Cipres600 = Color.FromArgb(46, 76, 66);        // #2E4C42 Ciprés activo
+            public static readonly Color Cipres950 = Color.FromArgb(20, 36, 31);        // #14241F Ciprés presionado
+            public static readonly Color TecaBronce500 = Color.FromArgb(166, 124, 82);  // #A67C52 Teca / bronce
 
+            public static readonly Color CremaClara = Color.FromArgb(247, 244, 238);    // #F7F4EE Texto sobre oscuro
+            public static readonly Color SalviaSuave = Color.FromArgb(182, 196, 189);   // #B6C4BD Texto secundario oscuro
+
+            // Semánticos suaves (baja saturación, legibilidad alta)
+            public static readonly Color ExitoFondo = Color.FromArgb(230, 242, 236);
+            public static readonly Color ExitoTexto = Color.FromArgb(26, 84, 60);
+            public static readonly Color ExitoPunto = Color.FromArgb(45, 122, 89);
+
+            public static readonly Color AvisoFondo = Color.FromArgb(251, 241, 220);
+            public static readonly Color AvisoTexto = Color.FromArgb(132, 85, 22);
+            public static readonly Color AvisoPunto = Color.FromArgb(192, 125, 36);
+
+            public static readonly Color InfoFondo = Color.FromArgb(230, 238, 242);
+            public static readonly Color InfoTexto = Color.FromArgb(38, 75, 94);
+            public static readonly Color InfoPunto = Color.FromArgb(58, 111, 138);
+
+            public static readonly Color TerracotaFondo = Color.FromArgb(249, 232, 230); // #F9E8E6
+            public static readonly Color TerracotaBorde = Color.FromArgb(224, 194, 190); // #E0C2BE
+            public static readonly Color TerracotaTexto = Color.FromArgb(146, 52, 46);   // #92342E
+            public static readonly Color TerracotaPunto = Color.FromArgb(184, 71, 63);
+        }
+
+        // =====================================================================
+        // CAPA 2: TOKENS SEMÁNTICOS (Superficies, texto, bordes, escala 4/8px)
+        // =====================================================================
+        public static readonly Color SuperficieBase = Primitivos.Arena100;
+        public static readonly Color SuperficieElevada = Primitivos.Blanco;
+        public static readonly Color SuperficieSuave = Primitivos.Lino200;
+        public static readonly Color SuperficieBarraFiltros = SuperficieSuave; // Plana e integrada, sin tarjeta pesada
+        public static readonly Color SuperficieSeleccion = Color.FromArgb(241, 246, 243);
+
+        public static readonly Color BordeSutil = Primitivos.Piedra300;
+        public static readonly Color BordeControl = Primitivos.Piedra400;
+
+        public static readonly Color TextoPrimario = Primitivos.Carbon900;
+        public static readonly Color TextoSecundario = Primitivos.Piedra600;
+        public static readonly Color AccionPrimaria = Primitivos.Cipres800;
+        public static readonly Color AccionPrimariaHover = Primitivos.Cipres700;
+        public static readonly Color AcentoMarca = Primitivos.TecaBronce500;
+
+        public static class Espaciado
+        {
+            public const int XSmall = 4;
+            public const int Small = 8;
+            public const int Medium = 12;
+            public const int Base = 16;
+            public const int Large = 24;
+            public const int XLarge = 32;
+        }
+
+        // Alias compatibles con vistas existentes
+        public static readonly Color FondoPrincipal = SuperficieBase;
+        public static readonly Color SuperficieLino = SuperficieSuave;
+        public static readonly Color SidebarFondo = Primitivos.Cipres900;
+        public static readonly Color SidebarHover = Color.FromArgb(37, 61, 53);
+        public static readonly Color SidebarActivo = Primitivos.Cipres600;
+        public static readonly Color DoradoHotel = AcentoMarca;
+        public static readonly Color Primario = AccionPrimaria;
+        public static readonly Color PrimarioHover = AccionPrimariaHover;
+        public static readonly Color BordeSuave = BordeSutil;
+        public static readonly Color TextoOscuro = TextoPrimario;
+        public static readonly Color TextoSuave = TextoSecundario;
+        public static readonly Color TextoSobreOscuro = Primitivos.CremaClara;
+        public static readonly Color TextoSuaveOscuro = Primitivos.SalviaSuave;
+        public static readonly Color Blanco = Primitivos.Blanco;
+
+        public static readonly Color PeligroTexto = Primitivos.TerracotaTexto;
+        public static readonly Color PeligroFondo = Primitivos.TerracotaFondo;
+        public static readonly Color PeligroBorde = Primitivos.TerracotaBorde;
+
+        // Escala tipográfica disciplinada: Georgia solo para 1 encabezado ancla; Segoe UI para operación
+        public static readonly Font FuenteAnclaVista = new("Georgia", 19f, FontStyle.Regular);
+        public static readonly Font FuenteSeccion = new("Segoe UI", 10.25f, FontStyle.Bold);
+        public static readonly Font FuenteKpiValor = new("Segoe UI", 18.5f, FontStyle.Bold);
+        public static readonly Font FuenteCuerpo = new("Segoe UI", 9f, FontStyle.Regular);
+        public static readonly Font FuenteCuerpoFuerte = new("Segoe UI", 9f, FontStyle.Bold);
+        public static readonly Font FuenteMeta = new("Segoe UI", 8.25f, FontStyle.Regular);
+        public static readonly Font FuenteMetaFuerte = new("Segoe UI", 8.25f, FontStyle.Bold);
+
+        // =====================================================================
+        // CAPA 3: TOKENS DE COMPONENTE (Botones en 4 niveles, tarjetas, barras)
+        // =====================================================================
         private static readonly Font _fontBotonPrimario = new("Segoe UI", 9f, FontStyle.Bold);
         private static readonly Font _fontBotonSecundario = new("Segoe UI", 9f, FontStyle.Regular);
+        private static readonly Font _fontBotonTerciario = new("Segoe UI", 8.75f, FontStyle.Regular);
 
         private sealed class ButtonVisualState
         {
@@ -71,6 +153,26 @@ namespace Hotel.WindowsForms.Helpers
             "Info" => "Info",
             _ => estado ?? string.Empty
         };
+
+        public static string EtiquetaMetodoPagoLegible(string? metodo) => (metodo?.Trim() ?? string.Empty) switch
+        {
+            "TarjetaCredito" => "Tarjeta de crédito",
+            "TarjetaDebito" => "Tarjeta de débito",
+            "Transferencia" or "TransferenciaBancaria" => "Transferencia bancaria",
+            "Efectivo" => "Efectivo",
+            var otro => otro
+        };
+
+        public static void ConfigurarFormatoMetodoPago(ComboBox cbo)
+        {
+            ArgumentNullException.ThrowIfNull(cbo);
+            cbo.FormattingEnabled = true;
+            cbo.Format += (_, e) =>
+            {
+                if (e.ListItem is string s)
+                    e.Value = EtiquetaMetodoPagoLegible(s);
+            };
+        }
 
         public static Color ColorEstadoHabitacion(string estado) => ColoresEstado(estado).Punto;
 
@@ -168,6 +270,12 @@ namespace Hotel.WindowsForms.Helpers
         public static void EstilizarBotonSecundario(Button btn, IconKind icon = IconKind.None) =>
             ConfigurarBotonRedondeado(btn, "Secondary", icon);
 
+        public static void EstilizarBotonTerciario(Button btn, IconKind icon = IconKind.None) =>
+            ConfigurarBotonRedondeado(btn, "Tertiary", icon);
+
+        public static void EstilizarBotonGhost(Button btn, IconKind icon = IconKind.None) =>
+            ConfigurarBotonRedondeado(btn, "Tertiary", icon);
+
         public static void EstilizarBotonPeligro(Button btn, IconKind icon = IconKind.None) =>
             ConfigurarBotonRedondeado(btn, "Danger", icon);
 
@@ -182,7 +290,12 @@ namespace Hotel.WindowsForms.Helpers
             btn.FlatAppearance.BorderSize = 0;
             btn.Cursor = Cursors.Hand;
             btn.UseVisualStyleBackColor = false;
-            Font fuente = variant == "Primary" ? _fontBotonPrimario : _fontBotonSecundario;
+            Font fuente = variant switch
+            {
+                "Primary" => _fontBotonPrimario,
+                "Tertiary" => _fontBotonTerciario,
+                _ => _fontBotonSecundario
+            };
             if (!ReferenceEquals(btn.Font, fuente))
                 btn.Font = fuente;
             HabilitarDoubleBuffer(btn);
@@ -233,29 +346,40 @@ namespace Hotel.WindowsForms.Helpers
             g.Clear(parentBg);
 
             Color fill, border, text;
+            bool dibujarBorde = true;
             if (!btn.Enabled)
             {
-                fill = SuperficieLino;
-                border = BordeSuave;
-                text = Color.FromArgb(160, TextoSuave);
+                fill = st.Variant == "Tertiary" ? parentBg : SuperficieSuave;
+                border = st.Variant == "Tertiary" ? Color.Transparent : BordeSutil;
+                dibujarBorde = st.Variant != "Tertiary";
+                text = Color.FromArgb(148, TextoSecundario);
             }
             else if (st.Variant == "Primary")
             {
-                fill = st.Pressed ? Color.FromArgb(20, 36, 31) : st.Hovered ? PrimarioHover : Primario;
+                fill = st.Pressed ? Primitivos.Cipres950 : st.Hovered ? AccionPrimariaHover : AccionPrimaria;
                 border = fill;
+                dibujarBorde = false;
                 text = TextoSobreOscuro;
+            }
+            else if (st.Variant == "Tertiary")
+            {
+                fill = st.Pressed ? BordeSutil : st.Hovered ? SuperficieSuave : parentBg;
+                border = st.Hovered ? BordeSutil : Color.Transparent;
+                dibujarBorde = st.Hovered || st.Pressed;
+                text = st.Hovered || st.Pressed ? TextoPrimario : TextoSecundario;
             }
             else if (st.Variant == "Danger")
             {
-                fill = st.Pressed ? Color.FromArgb(241, 212, 209) : st.Hovered ? PeligroFondo : Blanco;
-                border = PeligroBorde;
+                // Discreto en reposo, explícito al pasar el cursor o presionar
+                fill = st.Pressed ? Color.FromArgb(241, 212, 209) : st.Hovered ? PeligroFondo : parentBg;
+                border = st.Hovered || st.Pressed ? PeligroBorde : Color.FromArgb(228, 208, 205);
                 text = PeligroTexto;
             }
             else
             {
-                fill = st.Pressed ? BordeSuave : st.Hovered ? SuperficieLino : Blanco;
-                border = st.Hovered ? Color.FromArgb(190, 181, 168) : BordeControl;
-                text = TextoOscuro;
+                fill = st.Pressed ? BordeSutil : st.Hovered ? SuperficieSuave : SuperficieElevada;
+                border = st.Hovered ? Color.FromArgb(186, 177, 164) : BordeControl;
+                text = TextoPrimario;
             }
 
             var rect = new RectangleF(0.5f, 0.5f, btn.Width - 2f, btn.Height - 2f);
@@ -263,7 +387,7 @@ namespace Hotel.WindowsForms.Helpers
             using var bFill = new SolidBrush(fill);
             g.FillPath(bFill, path);
 
-            if (st.Variant != "Primary" || !btn.Enabled)
+            if (dibujarBorde)
             {
                 using var pBorder = new Pen(border, 1f);
                 g.DrawPath(pBorder, path);
@@ -319,10 +443,10 @@ namespace Hotel.WindowsForms.Helpers
             Color parentBg = ctrl.Parent?.BackColor ?? FondoPrincipal;
             if (parentBg == Color.Transparent) parentBg = FondoPrincipal;
 
-            // Pintar esquinas redondeadas limpiamente con sombra sutil
-            const float radio = 10f;
+            // Esquinas redondeadas limpias y silenciosas (sin sombras pesadas en cada caja)
+            const float radio = 8f;
             var fullRect = new RectangleF(0, 0, ctrl.Width, ctrl.Height);
-            var cardRect = new RectangleF(0.5f, 0.5f, Math.Max(1f, ctrl.Width - 2.5f), Math.Max(1f, ctrl.Height - 2.5f));
+            var cardRect = new RectangleF(0.5f, 0.5f, Math.Max(1f, ctrl.Width - 2f), Math.Max(1f, ctrl.Height - 2f));
 
             using var outerPath = new GraphicsPath();
             outerPath.AddRectangle(fullRect);
@@ -332,14 +456,16 @@ namespace Hotel.WindowsForms.Helpers
             using var cornerBrush = new SolidBrush(parentBg);
             g.FillPath(cornerBrush, outerPath);
 
-            // Sombra sutil inferior derecha
-            var shadowRect = new RectangleF(1.5f, 2f, Math.Max(1f, ctrl.Width - 2.5f), Math.Max(1f, ctrl.Height - 2.5f));
-            using var shadowPath = CrearRutaRedondeada(shadowRect, radio);
-            using var shadowPen = new Pen(Color.FromArgb(18, 35, 33, 30), 1.5f);
-            g.DrawPath(shadowPen, shadowPath);
-
             bool sel = Equals(ctrl.Tag, "CardSelected");
-            using var borderPen = new Pen(sel ? Primario : BordeSuave, sel ? 1.8f : 1f);
+            if (sel)
+            {
+                var shadowRect = new RectangleF(1f, 1.5f, Math.Max(1f, ctrl.Width - 2.5f), Math.Max(1f, ctrl.Height - 2.5f));
+                using var shadowPath = CrearRutaRedondeada(shadowRect, radio);
+                using var shadowPen = new Pen(Color.FromArgb(26, 31, 53, 46), 2f);
+                g.DrawPath(shadowPen, shadowPath);
+            }
+
+            using var borderPen = new Pen(sel ? AccionPrimaria : BordeSutil, sel ? 2f : 1f);
             g.DrawPath(borderPen, cardPath);
         }
 
@@ -556,21 +682,16 @@ namespace Hotel.WindowsForms.Helpers
                     case Label lbl:
                         if (lbl.BorderStyle == BorderStyle.FixedSingle)
                         {
-                            lbl.BorderStyle = BorderStyle.None;
-                            lbl.BackColor = SuperficieLino;
-                            lbl.ForeColor = TextoOscuro;
-                            lbl.Font = new Font("Segoe UI", 9f);
-                            lbl.Tag = "CardHairline";
-                            lbl.Paint -= PanelTarjeta_Paint;
-                            lbl.Paint += PanelTarjeta_Paint;
+                            // Evitar tarjeta anidada dentro de otra tarjeta: bloque plano y limpio
+                            EstilizarBloqueResumen(lbl);
                         }
                         else if (lbl.ForeColor == Color.FromArgb(15, 30, 54) || lbl.ForeColor == Color.FromArgb(30, 41, 59))
                         {
-                            lbl.ForeColor = TextoOscuro;
+                            lbl.ForeColor = TextoPrimario;
                         }
                         else if (lbl.ForeColor == Color.FromArgb(100, 116, 139))
                         {
-                            lbl.ForeColor = TextoSuave;
+                            lbl.ForeColor = TextoSecundario;
                         }
                         break;
 
@@ -588,14 +709,44 @@ namespace Hotel.WindowsForms.Helpers
             }
         }
 
+        public static void EstilizarBloqueResumen(Label lbl)
+        {
+            lbl.BorderStyle = BorderStyle.None;
+            lbl.BackColor = SuperficieBase;
+            lbl.ForeColor = TextoPrimario;
+            lbl.Font = FuenteCuerpo;
+            lbl.Padding = new Padding(Espaciado.Medium, Espaciado.Small, Espaciado.Medium, Espaciado.Small);
+            lbl.Paint -= PanelTarjeta_Paint;
+            lbl.Paint -= BloqueResumen_Paint;
+            lbl.Paint += BloqueResumen_Paint;
+        }
+
+        private static void BloqueResumen_Paint(object? sender, PaintEventArgs e)
+        {
+            if (sender is not Control ctrl || ctrl.Width <= 2 || ctrl.Height <= 2) return;
+            using var pen = new Pen(BordeSutil, 1f);
+            e.Graphics.DrawLine(pen, 0, 0, ctrl.Width, 0);
+            e.Graphics.DrawLine(pen, 0, ctrl.Height - 1, ctrl.Width, ctrl.Height - 1);
+        }
+
         private static void NormalizarBoton(Button btn)
         {
             if (btn.Tag is ButtonVisualState) return;
             Color c = btn.BackColor;
+            string txt = (btn.Text ?? string.Empty).Trim();
 
             if (c == Color.FromArgb(220, 38, 38) || c == Color.FromArgb(185, 28, 28))
             {
                 EstilizarBotonPeligro(btn);
+                return;
+            }
+
+            if (txt.StartsWith("Limpiar", StringComparison.OrdinalIgnoreCase) ||
+                txt.StartsWith("Refrescar", StringComparison.OrdinalIgnoreCase) ||
+                txt.StartsWith("Actualizar", StringComparison.OrdinalIgnoreCase) ||
+                txt.StartsWith("Vaciar", StringComparison.OrdinalIgnoreCase))
+            {
+                EstilizarBotonTerciario(btn);
                 return;
             }
 
@@ -703,11 +854,20 @@ namespace Hotel.WindowsForms.Helpers
             flp.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             flp.WrapContents = true;
             flp.FlowDirection = FlowDirection.LeftToRight;
-            flp.BackColor = SuperficieLino;
-            flp.Padding = new Padding(12, 8, 12, 8);
+            flp.BackColor = SuperficieBarraFiltros;
+            flp.Padding = new Padding(Espaciado.Medium, Espaciado.Small, Espaciado.Medium, Espaciado.Small);
+            flp.Paint -= BarraFiltros_Paint;
+            flp.Paint += BarraFiltros_Paint;
 
             var binding = _barrasFiltros.GetValue(flp, panel => new BarraFiltrosBinding(panel));
             binding.ActualizarMaximo();
+        }
+
+        private static void BarraFiltros_Paint(object? sender, PaintEventArgs e)
+        {
+            if (sender is not Control ctrl || ctrl.Width <= 0 || ctrl.Height <= 0) return;
+            using var pen = new Pen(BordeSutil, 1f);
+            e.Graphics.DrawLine(pen, 0, ctrl.Height - 1, ctrl.Width, ctrl.Height - 1);
         }
 
         public static void LimpiarControlesConDispose(Control contenedor)

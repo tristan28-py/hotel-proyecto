@@ -471,7 +471,7 @@ namespace Hotel.WindowsForms.Views
             grpCheckOut.Size = new Size(358, 148);
             grpCheckOut.TabIndex = 3;
             grpCheckOut.TabStop = false;
-            grpCheckOut.Text = "3. Check-out y factura";
+            grpCheckOut.Text = "3. Salida y facturación";
             // 
             // btnCheckOut
             // 
@@ -484,7 +484,7 @@ namespace Hotel.WindowsForms.Views
             btnCheckOut.Name = "btnCheckOut";
             btnCheckOut.Size = new Size(336, 32);
             btnCheckOut.TabIndex = 6;
-            btnCheckOut.Text = "Finalizar check-out y emitir factura";
+            btnCheckOut.Text = "Finalizar salida y emitir factura";
             btnCheckOut.UseVisualStyleBackColor = false;
             btnCheckOut.Click += btnCheckOut_Click;
             // 
@@ -641,7 +641,7 @@ namespace Hotel.WindowsForms.Views
             grpCheckIn.Size = new Size(358, 148);
             grpCheckIn.TabIndex = 1;
             grpCheckIn.TabStop = false;
-            grpCheckIn.Text = "1. Check-in y estado de reserva";
+            grpCheckIn.Text = "1. Registro de llegada y reserva";
             // 
             // btnEditarReserva
             // 
@@ -684,7 +684,7 @@ namespace Hotel.WindowsForms.Views
             btnCheckIn.Name = "btnCheckIn";
             btnCheckIn.Size = new Size(124, 28);
             btnCheckIn.TabIndex = 3;
-            btnCheckIn.Text = "Hacer check-in";
+            btnCheckIn.Text = "Confirmar llegada";
             btnCheckIn.UseVisualStyleBackColor = false;
             btnCheckIn.Click += btnCheckIn_Click;
             // 
@@ -741,7 +741,7 @@ namespace Hotel.WindowsForms.Views
             Controls.Add(pnlBusqueda);
             Name = "FrmCheckInOut";
             Padding = new Padding(10);
-            Text = "Check-in, Check-out, Pagos y Folio";
+            Text = "Recepción, Salidas, Pagos y Folio";
             FormClosed += FrmCheckInOut_FormClosed;
             Load += FrmCheckInOut_Load;
             pnlBusqueda.ResumeLayout(false);

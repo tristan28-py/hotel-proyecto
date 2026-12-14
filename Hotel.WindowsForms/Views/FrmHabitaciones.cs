@@ -14,7 +14,7 @@ namespace Hotel.WindowsForms.Views
         private readonly HotelAppContext? _app;
         private readonly HabitacionesMvcController? _ctrl;
         private readonly Dictionary<int, Panel> _tarjetasPorId = new();
-        private readonly Font _fontCardNum = new("Georgia", 12f);
+        private readonly Font _fontCardNum = new("Segoe UI", 10.5f, FontStyle.Bold);
         private readonly Font _fontCardTipo = new("Segoe UI", 8.5f);
         private readonly Font _fontCardTarifa = new("Segoe UI", 9.5f, FontStyle.Bold);
         private readonly Font _fontCardExtras = new("Segoe UI", 8f);
@@ -61,15 +61,19 @@ namespace Hotel.WindowsForms.Views
             UiTheme.AplicarEstiloFormulario(this);
 
             lblTitulo.Text = "Habitaciones";
+            lblTitulo.ForeColor = UiTheme.AccionPrimaria;
             tabMapa.Text = "Mapa visual";
             tabListado.Text = "Listado detallado";
+            lblSeleccion.Font = UiTheme.FuenteSeccion;
+            lblSeleccion.ForeColor = UiTheme.TextoPrimario;
             lblSeleccion.Text = "Nueva habitación";
             lblNumero.Text = "Número:";
             chkActiva.Text = "Habitación activa";
 
+            // Leyenda discreta integrada con puntos de estado (sin pastillas brillantes compitiendo con las tarjetas)
             UiTheme.ConfigurarBarraFiltros(flpLeyenda);
-            flpLeyenda.BackColor = UiTheme.Blanco;
-            flpLeyenda.Padding = new Padding(10, 6, 10, 6);
+            flpLeyenda.BackColor = UiTheme.SuperficieBase;
+            flpLeyenda.Padding = new Padding(12, 4, 12, 4);
             UiTheme.ConfigurarBarraFiltros(flpFiltros);
 
             EstilizarLeyenda(lblLegDisponible, "Disponible");
@@ -79,11 +83,12 @@ namespace Hotel.WindowsForms.Views
             EstilizarLeyenda(lblLegMantenimiento, "EnMantenimiento");
             EstilizarLeyenda(lblLegBloqueada, "Bloqueada");
 
-            UiTheme.EstilizarBotonSecundario(btnActualizar);
-            UiTheme.EstilizarBotonPrimario(btnAplicarFiltros);
-            UiTheme.EstilizarBotonSecundario(btnLimpiarFiltros);
-            UiTheme.EstilizarBotonSecundario(btnNuevo);
-            UiTheme.EstilizarBotonPrimario(btnGuardar);
+            // Jerarquía estricta: Guardar es el único CTA primario; filtros y refresco son secundarios/terciarios
+            UiTheme.EstilizarBotonTerciario(btnActualizar);
+            UiTheme.EstilizarBotonSecundario(btnAplicarFiltros);
+            UiTheme.EstilizarBotonTerciario(btnLimpiarFiltros);
+            UiTheme.EstilizarBotonTerciario(btnNuevo);
+            UiTheme.EstilizarBotonPrimario(btnGuardar, IconKind.CheckCircle);
             UiTheme.EstilizarBotonSecundario(btnEstadoRapido);
             UiTheme.EstilizarBotonPeligro(btnDesactivar);
 
@@ -113,11 +118,19 @@ namespace Hotel.WindowsForms.Views
 
         private static void EstilizarLeyenda(Label lbl, string estado)
         {
-            var (fondo, texto, _) = UiTheme.ColoresEstado(estado);
-            lbl.BackColor = fondo;
-            lbl.ForeColor = texto;
+            var (_, _, punto) = UiTheme.ColoresEstado(estado);
+            lbl.BackColor = UiTheme.SuperficieBase;
+            lbl.ForeColor = UiTheme.TextoSecundario;
+            lbl.Font = UiTheme.FuenteMeta;
             lbl.Text = UiTheme.EtiquetaEstadoLegible(estado);
-            lbl.Padding = new Padding(10, 4, 10, 4);
+            lbl.Padding = new Padding(16, 3, 10, 3);
+            lbl.Margin = new Padding(0, 1, 8, 1);
+            lbl.Paint += (_, e) =>
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var brush = new SolidBrush(punto);
+                e.Graphics.FillEllipse(brush, 4, (lbl.Height - 7) / 2f, 7f, 7f);
+            };
         }
 
         private void AjustarSplitPrincipal()
@@ -543,15 +556,17 @@ namespace Hotel.WindowsForms.Views
                     Image fotoHab = ImagenPlatilloHelper.ObtenerFotoSuite(
                         h.TipoHabitacionNombre, h.Numero, h.TieneVistaMar, h.TieneJacuzzi);
 
+                    bool sel = h.Id == _idSeleccionado;
                     var card = new Panel
                     {
                         Width = 220,
                         Height = 196,
                         Margin = new Padding(8),
-                        BackColor = Color.White,
+                        BackColor = sel ? UiTheme.SuperficieSeleccion : UiTheme.SuperficieElevada,
                         Cursor = Cursors.Hand
                     };
-                    UiTheme.EstilizarPanelTarjeta(card, h.Id == _idSeleccionado);
+                    UiTheme.EstilizarPanelTarjeta(card, sel);
+                    card.BackColor = sel ? UiTheme.SuperficieSeleccion : UiTheme.SuperficieElevada;
 
                     var pnlHeaderFoto = new Panel
                     {
@@ -645,7 +660,11 @@ namespace Hotel.WindowsForms.Views
             foreach (var (id, card) in _tarjetasPorId)
             {
                 if (!card.IsDisposed)
-                    UiTheme.EstilizarPanelTarjeta(card, id == _idSeleccionado);
+                {
+                    bool sel = id == _idSeleccionado;
+                    UiTheme.EstilizarPanelTarjeta(card, sel);
+                    card.BackColor = sel ? UiTheme.SuperficieSeleccion : UiTheme.SuperficieElevada;
+                }
             }
         }
 

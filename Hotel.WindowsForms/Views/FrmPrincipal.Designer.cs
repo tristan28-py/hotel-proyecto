@@ -26,6 +26,7 @@ namespace Hotel.WindowsForms.Views
             btnMenuToggle = new Button();
             pnlMenuLateral = new Panel();
             btnUsuarios = new Button();
+            btnAuditoria = new Button();
             btnReportes = new Button();
             btnPlatillos = new Button();
             btnRestaurante = new Button();
@@ -190,6 +191,7 @@ namespace Hotel.WindowsForms.Views
             pnlMenuLateral.AutoScroll = true;
             pnlMenuLateral.BackColor = Color.FromArgb(31, 53, 46);
             pnlMenuLateral.Controls.Add(btnUsuarios);
+            pnlMenuLateral.Controls.Add(btnAuditoria);
             pnlMenuLateral.Controls.Add(btnReportes);
             pnlMenuLateral.Controls.Add(btnPlatillos);
             pnlMenuLateral.Controls.Add(btnRestaurante);
@@ -225,6 +227,25 @@ namespace Hotel.WindowsForms.Views
             btnUsuarios.TextAlign = ContentAlignment.MiddleLeft;
             btnUsuarios.UseVisualStyleBackColor = false;
             btnUsuarios.Click += btnUsuarios_Click;
+            // 
+            // btnAuditoria
+            // 
+            btnAuditoria.BackColor = Color.FromArgb(31, 53, 46);
+            btnAuditoria.Dock = DockStyle.Top;
+            btnAuditoria.FlatAppearance.BorderSize = 0;
+            btnAuditoria.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 70, 61);
+            btnAuditoria.FlatStyle = FlatStyle.Flat;
+            btnAuditoria.Font = new Font("Segoe UI", 9.25F);
+            btnAuditoria.ForeColor = Color.FromArgb(228, 223, 214);
+            btnAuditoria.Location = new Point(0, 484);
+            btnAuditoria.Name = "btnAuditoria";
+            btnAuditoria.Padding = new Padding(18, 0, 8, 0);
+            btnAuditoria.Size = new Size(236, 44);
+            btnAuditoria.TabIndex = 12;
+            btnAuditoria.Text = "Auditoría en vivo";
+            btnAuditoria.TextAlign = ContentAlignment.MiddleLeft;
+            btnAuditoria.UseVisualStyleBackColor = false;
+            btnAuditoria.Click += btnAuditoria_Click;
             // 
             // btnReportes
             // 
@@ -278,7 +299,7 @@ namespace Hotel.WindowsForms.Views
             btnRestaurante.Padding = new Padding(18, 0, 8, 0);
             btnRestaurante.Size = new Size(236, 44);
             btnRestaurante.TabIndex = 8;
-            btnRestaurante.Text = "Restaurante y Room Service";
+            btnRestaurante.Text = "Restaurante y servicio a habitación";
             btnRestaurante.TextAlign = ContentAlignment.MiddleLeft;
             btnRestaurante.UseVisualStyleBackColor = false;
             btnRestaurante.Click += btnRestaurante_Click;
@@ -316,7 +337,7 @@ namespace Hotel.WindowsForms.Views
             btnCheckInOut.Padding = new Padding(18, 0, 8, 0);
             btnCheckInOut.Size = new Size(236, 44);
             btnCheckInOut.TabIndex = 6;
-            btnCheckInOut.Text = "Check-in, salida y pagos";
+            btnCheckInOut.Text = "Recepción y salidas";
             btnCheckInOut.TextAlign = ContentAlignment.MiddleLeft;
             btnCheckInOut.UseVisualStyleBackColor = false;
             btnCheckInOut.Click += btnCheckInOut_Click;
@@ -521,7 +542,7 @@ namespace Hotel.WindowsForms.Views
             btnAccesoCheckIn.Name = "btnAccesoCheckIn";
             btnAccesoCheckIn.Size = new Size(192, 42);
             btnAccesoCheckIn.TabIndex = 2;
-            btnAccesoCheckIn.Text = "Check-in y pagos";
+            btnAccesoCheckIn.Text = "Recepción y pagos";
             btnAccesoCheckIn.UseVisualStyleBackColor = false;
             btnAccesoCheckIn.Click += btnAccesoCheckIn_Click;
             // 
@@ -538,7 +559,7 @@ namespace Hotel.WindowsForms.Views
             btnAccesoRestaurante.Name = "btnAccesoRestaurante";
             btnAccesoRestaurante.Size = new Size(216, 42);
             btnAccesoRestaurante.TabIndex = 3;
-            btnAccesoRestaurante.Text = "Restaurante y Room Service";
+            btnAccesoRestaurante.Text = "Restaurante y servicio a habitación";
             btnAccesoRestaurante.UseVisualStyleBackColor = false;
             btnAccesoRestaurante.Click += btnAccesoRestaurante_Click;
             // 
@@ -876,6 +897,7 @@ namespace Hotel.WindowsForms.Views
         private Button btnMenuToggle;
         private Panel pnlMenuLateral;
         private Button btnUsuarios;
+        private Button btnAuditoria;
         private Button btnReportes;
         private Button btnPlatillos;
         private Button btnRestaurante;

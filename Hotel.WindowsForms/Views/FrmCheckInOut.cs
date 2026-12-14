@@ -6,7 +6,9 @@ namespace Hotel.WindowsForms.Views
 {
     public partial class FrmCheckInOut : Form
     {
-        private const string ResumenFolioDefault = "Seleccione una reservación para consultar su folio.";
+        private const string ResumenFolioDefault =
+            "Estado de cuenta del huésped\r\n" +
+            "Seleccione una reservación en la tabla izquierda para gestionar llegada, cobros o salida.";
 
         private sealed record OpcionHabitacion(int Id, string Texto)
         {
@@ -28,6 +30,17 @@ namespace Hotel.WindowsForms.Views
         private readonly HabitacionesMvcController? _habCtrl;
 
         private ReservacionModel? _reservaSel;
+        private readonly Font _fontAnclaRecepcion = new("Georgia", 13.75f, FontStyle.Regular);
+        private readonly Font _fontPasoRecepcion = new("Segoe UI", 8.75f, FontStyle.Bold);
+        private readonly Label _lblAnclaRecepcion;
+        private readonly Label _lblPasoRecepcion;
+        private readonly Rectangle _boundsGrpCheckIn;
+        private readonly Rectangle _boundsBtnConfirmar;
+        private readonly Rectangle _boundsBtnCheckIn;
+        private readonly Rectangle _boundsBtnCancelar;
+        private readonly Rectangle _boundsBtnEditarReserva;
+        private readonly Rectangle _boundsGrpPago;
+        private readonly Rectangle _boundsGrpCheckOut;
         private bool _suscritoTiempoReal;
         private bool _actualizandoReservas;
         private bool _operacionEnCurso;
@@ -85,28 +98,79 @@ namespace Hotel.WindowsForms.Views
                 ("Detalle", "Detalle", 26, 140, null));
 
             UiTheme.AplicarEstiloFormulario(this);
+            UiTheme.ConfigurarFormatoMetodoPago(cboMetodo);
             UiTheme.ConfigurarBarraFiltros(pnlBusqueda);
             UiTheme.EstilizarTabControl(tabDetalleCuenta, 190);
             tabPagos.BackColor = UiTheme.Blanco;
             tabConsumos.BackColor = UiTheme.Blanco;
 
-            UiTheme.EstilizarBotonPrimario(btnBuscar);
-            UiTheme.EstilizarBotonSecundario(btnLimpiar);
+            // Único encabezado Georgia ancla de la vista
+            _lblAnclaRecepcion = new Label
+            {
+                Name = "lblAnclaRecepcion",
+                Text = "Recepción, llegadas, salidas y folio",
+                Font = _fontAnclaRecepcion,
+                ForeColor = UiTheme.AccionPrimaria,
+                BackColor = UiTheme.SuperficieBase,
+                Dock = DockStyle.Top,
+                Height = LogicalToDeviceUnits(32),
+                Padding = new Padding(LogicalToDeviceUnits(10), LogicalToDeviceUnits(4), 0, LogicalToDeviceUnits(2)),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
+            Controls.Add(_lblAnclaRecepcion);
+            Controls.SetChildIndex(splitPrincipal, 0);
+            Controls.SetChildIndex(pnlBusqueda, 1);
+            Controls.SetChildIndex(_lblAnclaRecepcion, 2);
+
+            UiTheme.EstilizarBloqueResumen(lblResumenFolio);
+
+            // Filtros y acciones auxiliares silenciosos; el botón primario activo lo dicta la etapa del folio
+            UiTheme.EstilizarBotonSecundario(btnBuscar);
+            UiTheme.EstilizarBotonTerciario(btnLimpiar);
             UiTheme.EstilizarBotonSecundario(btnImprimirComprobante);
             UiTheme.EstilizarBotonSecundario(btnConfirmar);
-            UiTheme.EstilizarBotonPrimario(btnCheckIn);
+            UiTheme.EstilizarBotonPrimario(btnCheckIn, IconKind.Key);
             UiTheme.EstilizarBotonPeligro(btnCancelar);
-            UiTheme.EstilizarBotonSecundario(btnEditarReserva);
-            UiTheme.EstilizarBotonPrimario(btnPagar);
-            UiTheme.EstilizarBotonPrimario(btnCheckOut);
+            UiTheme.EstilizarBotonTerciario(btnEditarReserva);
+            UiTheme.EstilizarBotonSecundario(btnPagar);
+            UiTheme.EstilizarBotonSecundario(btnCheckOut);
 
-            btnCheckOut.Text = "Finalizar check-out y emitir factura";
+            btnCheckOut.Text = "Finalizar salida y emitir factura";
             lblResumenFolio.Text = ResumenFolioDefault;
+
+            _boundsGrpCheckIn = grpCheckIn.Bounds;
+            _boundsBtnConfirmar = btnConfirmar.Bounds;
+            _boundsBtnCheckIn = btnCheckIn.Bounds;
+            _boundsBtnCancelar = btnCancelar.Bounds;
+            _boundsBtnEditarReserva = btnEditarReserva.Bounds;
+            _boundsGrpPago = grpPago.Bounds;
+            _boundsGrpCheckOut = grpCheckOut.Bounds;
+
+            _lblPasoRecepcion = new Label
+            {
+                Name = "lblPasoRecepcion",
+                Location = new Point(lblResumenFolio.Left, lblResumenFolio.Bottom + LogicalToDeviceUnits(8)),
+                Size = new Size(lblResumenFolio.Width, LogicalToDeviceUnits(38)),
+                Padding = new Padding(LogicalToDeviceUnits(10), LogicalToDeviceUnits(4), LogicalToDeviceUnits(10), LogicalToDeviceUnits(4)),
+                Font = _fontPasoRecepcion,
+                AutoSize = false,
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Visible = false
+            };
+            pnlOperaciones.Controls.Add(_lblPasoRecepcion);
+            ActualizarPanelesSegunEstado(null);
 
             Resize += (_, _) => AjustarSplits();
             splitPrincipal.SizeChanged += (_, _) => AjustarSplits();
             splitIzquierdo.SizeChanged += (_, _) => AjustarSplitIzquierdo();
-            Disposed += (_, _) => DesuscribirTiempoReal();
+            Disposed += (_, _) =>
+            {
+                DesuscribirTiempoReal();
+                _fontAnclaRecepcion.Dispose();
+                _fontPasoRecepcion.Dispose();
+            };
 
             AjustarSplits();
         }
@@ -476,8 +540,8 @@ namespace Hotel.WindowsForms.Views
                     }
 
                     NotificarUsuario(
-                        ObtenerMensajeError(res.Error, "El check-in fue rechazado."),
-                        "Check-in rechazado",
+                        ObtenerMensajeError(res.Error, "El registro de llegada fue rechazado."),
+                        "Llegada rechazada",
                         MessageBoxIcon.Warning);
                     return;
                 }
@@ -485,14 +549,14 @@ namespace Hotel.WindowsForms.Views
                 txtLlaves.Clear();
                 txtAcompanantes.Clear();
                 NotificarUsuario(
-                    "Check-in completado. La habitación fue marcada como Ocupada.",
-                    "Check-in",
+                    "Llegada confirmada. La habitación fue marcada como Ocupada.",
+                    "Registro de llegada",
                     MessageBoxIcon.Information);
                 await BuscarAsync(mostrarErrores: true);
             }
             catch (Exception ex)
             {
-                MostrarErrorSiActivo($"Error al realizar el check-in: {ex.Message}");
+                MostrarErrorSiActivo($"Error al realizar el registro de llegada: {ex.Message}");
             }
             finally
             {
@@ -659,8 +723,8 @@ namespace Hotel.WindowsForms.Views
                 if (!folio.Success || folio.Data == null)
                 {
                     NotificarUsuario(
-                        ObtenerMensajeError(folio.Error, "No se pudo consultar el estado de cuenta antes del check-out."),
-                        "Error en check-out",
+                        ObtenerMensajeError(folio.Error, "No se pudo consultar el estado de cuenta antes del registro de salida."),
+                        "Error en registro de salida",
                         MessageBoxIcon.Warning);
                     return;
                 }
@@ -669,7 +733,7 @@ namespace Hotel.WindowsForms.Views
                 {
                     NotificarUsuario(
                         "El estado de cuenta recibido no coincide con la reservación seleccionada. Recargue e intente de nuevo.",
-                        "Error en check-out",
+                        "Error en registro de salida",
                         MessageBoxIcon.Warning);
                     return;
                 }
@@ -699,8 +763,8 @@ namespace Hotel.WindowsForms.Views
                     }
 
                     NotificarUsuario(
-                        ObtenerMensajeError(res.Error, "No se pudo completar el check-out."),
-                        "Error en check-out",
+                        ObtenerMensajeError(res.Error, "No se pudo completar el registro de salida."),
+                        "Error en registro de salida",
                         MessageBoxIcon.Warning);
                     return;
                 }
@@ -715,7 +779,7 @@ namespace Hotel.WindowsForms.Views
                     catch (Exception exPdf)
                     {
                         NotificarUsuario(
-                            $"El check-out se completó, pero no se pudo guardar la factura PDF: {exPdf.Message}",
+                            $"La salida se completó, pero no se pudo guardar la factura PDF: {exPdf.Message}",
                             "Error al exportar factura PDF",
                             MessageBoxIcon.Warning);
                     }
@@ -725,8 +789,8 @@ namespace Hotel.WindowsForms.Views
                     ? string.Empty
                     : $"\nFactura final: {res.Data.NumeroFacturaFinal}";
                 NotificarUsuario(
-                    $"Check-out completado. La habitación pasó a En limpieza.{infoFactura}",
-                    "Check-out",
+                    $"Salida completada. La habitación pasó a En limpieza.{infoFactura}",
+                    "Registro de salida",
                     MessageBoxIcon.Information);
 
                 numAjustes.Value = 0m;
@@ -736,7 +800,7 @@ namespace Hotel.WindowsForms.Views
             }
             catch (Exception ex)
             {
-                MostrarErrorSiActivo($"Error durante el check-out: {ex.Message}");
+                MostrarErrorSiActivo($"Error durante el registro de salida: {ex.Message}");
             }
             finally
             {
@@ -928,24 +992,28 @@ namespace Hotel.WindowsForms.Views
             dgvPagos.DataSource = pagos;
             dgvConsumos.DataSource = ConstruirFilasConsumos(pedidos);
 
+            // Bloque financiero escaneable y libre de barras '|'
             var lineas = new List<string>
             {
-                $"Reserva: {f.Codigo} | Hab.: {f.HabitacionNumero} | Estado: {UiTheme.EtiquetaEstadoLegible(f.Estado)}",
-                $"Huésped: {f.ClienteNombre}"
+                $"Reserva {f.Codigo}  ·  Hab. {f.HabitacionNumero}  ·  {UiTheme.EtiquetaEstadoLegible(f.Estado)}",
+                $"Huésped:  {f.ClienteNombre}"
             };
 
             if (!string.IsNullOrWhiteSpace(f.NumeroFacturaFinal))
                 lineas.Add($"Factura final: {f.NumeroFacturaFinal}");
 
-            lineas.Add($"Hospedaje: {f.CostoHospedaje:C2} | Rest.: {f.TotalRestaurante:C2} | Ajustes: {f.AjustesCheckOut:C2}");
-            lineas.Add($"TOTAL: {f.TotalGeneral:C2} | PAGADO: {f.TotalPagado:C2}");
-            lineas.Add($"SALDO PENDIENTE: {f.SaldoPendiente:C2}");
+            string detalleAjustes = f.AjustesCheckOut != 0m ? $"   ·   Ajustes: {f.AjustesCheckOut:C2}" : string.Empty;
+            lineas.Add($"Hospedaje: {f.CostoHospedaje:C2}   ·   Restaurante: {f.TotalRestaurante:C2}{detalleAjustes}");
+            lineas.Add($"Total general: {f.TotalGeneral:C2}   ·   Pagado: {f.TotalPagado:C2}");
+            lineas.Add($"Saldo pendiente:  {f.SaldoPendiente:C2}");
 
             lblResumenFolio.Text = string.Join("\r\n", lineas);
 
             decimal saldoSugerido = Math.Clamp(Math.Max(0m, f.SaldoPendiente), numPago.Minimum, numPago.Maximum);
             if (actualizarMontoPago || numPago.Value == 0m || numPago.Value > saldoSugerido)
                 numPago.Value = saldoSugerido;
+
+            ActualizarPanelesSegunEstado(f);
         }
 
         private void LimpiarFolio()
@@ -955,17 +1023,218 @@ namespace Hotel.WindowsForms.Views
             dgvConsumos.DataSource = null;
             lblResumenFolio.Text = ResumenFolioDefault;
             numPago.Value = 0m;
+            ActualizarPanelesSegunEstado(null);
+        }
+
+        private void ActualizarPanelesSegunEstado(EstadoCuentaModel? f)
+        {
+            if (IsDisposed || pnlOperaciones.IsDisposed || _lblPasoRecepcion == null)
+                return;
+
+            pnlOperaciones.SuspendLayout();
+            try
+            {
+                pnlOperaciones.AutoScrollPosition = Point.Empty;
+
+                int x = lblResumenFolio.Left;
+                int w = lblResumenFolio.Width;
+                int gap = LogicalToDeviceUnits(8);
+
+                if (f == null)
+                {
+                    _lblPasoRecepcion.Visible = false;
+
+                    UiTheme.EstilizarBotonSecundario(btnConfirmar);
+                    UiTheme.EstilizarBotonPrimario(btnCheckIn, IconKind.Key);
+                    UiTheme.EstilizarBotonSecundario(btnPagar);
+                    UiTheme.EstilizarBotonSecundario(btnCheckOut);
+                    UiTheme.EstilizarBotonTerciario(btnEditarReserva);
+                    UiTheme.EstilizarBotonPeligro(btnCancelar);
+
+                    txtLlaves.Visible = true;
+                    txtAcompanantes.Visible = true;
+                    btnConfirmar.Visible = true;
+                    btnConfirmar.Bounds = _boundsBtnConfirmar;
+                    btnCheckIn.Visible = true;
+                    btnCheckIn.Bounds = _boundsBtnCheckIn;
+                    btnCancelar.Visible = true;
+                    btnCancelar.Bounds = _boundsBtnCancelar;
+                    btnEditarReserva.Visible = true;
+                    btnEditarReserva.Bounds = _boundsBtnEditarReserva;
+
+                    grpCheckIn.Text = "1. Registro de llegada y reserva";
+                    grpPago.Text = "2. Registrar abono / pago";
+                    grpCheckOut.Text = "3. Salida y facturación";
+
+                    grpCheckIn.Bounds = new Rectangle(x, lblResumenFolio.Bottom + gap, w, _boundsGrpCheckIn.Height);
+                    grpPago.Bounds = new Rectangle(x, grpCheckIn.Bottom + gap, w, _boundsGrpPago.Height);
+                    grpCheckOut.Bounds = new Rectangle(x, grpPago.Bottom + gap, w, _boundsGrpCheckOut.Height);
+
+                    grpCheckIn.Visible = true;
+                    grpPago.Visible = true;
+                    grpCheckOut.Visible = true;
+                    return;
+                }
+
+                var (fondoBanner, textoBanner, _) = UiTheme.ColoresEstado(f.Estado);
+                _lblPasoRecepcion.BackColor = fondoBanner;
+                _lblPasoRecepcion.ForeColor = textoBanner;
+                _lblPasoRecepcion.Location = new Point(x, lblResumenFolio.Bottom + gap);
+                _lblPasoRecepcion.Size = new Size(w, LogicalToDeviceUnits(38));
+                _lblPasoRecepcion.Visible = true;
+
+                int y = _lblPasoRecepcion.Bottom + gap;
+                string estado = (f.Estado ?? string.Empty).Trim();
+
+                if (string.Equals(estado, "PendientePago", StringComparison.OrdinalIgnoreCase))
+                {
+                    _lblPasoRecepcion.Text = "Pendiente de anticipo → Registrar pago (30%) o confirmar reserva";
+
+                    // Único CTA primario activo: Registrar abono (btnPagar)
+                    UiTheme.EstilizarBotonPrimario(btnPagar, IconKind.CheckCircle);
+                    UiTheme.EstilizarBotonSecundario(btnConfirmar);
+                    UiTheme.EstilizarBotonTerciario(btnEditarReserva);
+                    UiTheme.EstilizarBotonPeligro(btnCancelar);
+
+                    grpPago.Text = "1. Registrar anticipo o abono";
+                    grpPago.Location = new Point(x, y);
+                    grpPago.Size = new Size(w, _boundsGrpPago.Height);
+                    grpPago.Visible = true;
+                    y = grpPago.Bottom + gap;
+
+                    grpCheckIn.Text = "2. Gestión de la reserva";
+                    txtLlaves.Visible = false;
+                    txtAcompanantes.Visible = false;
+                    btnCheckIn.Visible = false;
+
+                    int yBtnCompact = LogicalToDeviceUnits(22);
+                    int mitadW = Math.Max(LogicalToDeviceUnits(80), (w - LogicalToDeviceUnits(28)) / 2);
+                    btnConfirmar.Visible = true;
+                    btnConfirmar.Bounds = new Rectangle(LogicalToDeviceUnits(10), yBtnCompact, mitadW, _boundsBtnConfirmar.Height);
+                    btnCancelar.Visible = true;
+                    btnCancelar.Bounds = new Rectangle(btnConfirmar.Right + LogicalToDeviceUnits(8), yBtnCompact, w - LogicalToDeviceUnits(28) - mitadW, _boundsBtnCancelar.Height);
+                    btnEditarReserva.Visible = true;
+                    btnEditarReserva.Bounds = new Rectangle(LogicalToDeviceUnits(10), btnConfirmar.Bottom + LogicalToDeviceUnits(6), _boundsBtnEditarReserva.Width, _boundsBtnEditarReserva.Height);
+
+                    grpCheckIn.Location = new Point(x, y);
+                    grpCheckIn.Size = new Size(w, btnEditarReserva.Bottom + LogicalToDeviceUnits(10));
+                    grpCheckIn.Visible = true;
+
+                    grpCheckOut.Visible = false;
+                }
+                else if (string.Equals(estado, "Confirmada", StringComparison.OrdinalIgnoreCase))
+                {
+                    _lblPasoRecepcion.Text = "Llegada pendiente → Asignar llaves y confirmar llegada";
+
+                    // Único CTA primario activo: Confirmar llegada (btnCheckIn)
+                    UiTheme.EstilizarBotonPrimario(btnCheckIn, IconKind.Key);
+                    UiTheme.EstilizarBotonSecundario(btnPagar);
+                    UiTheme.EstilizarBotonTerciario(btnEditarReserva);
+                    UiTheme.EstilizarBotonPeligro(btnCancelar);
+
+                    grpCheckIn.Text = "1. Registro de llegada";
+                    txtLlaves.Visible = true;
+                    txtAcompanantes.Visible = true;
+                    btnConfirmar.Visible = false;
+
+                    btnCancelar.Visible = true;
+                    btnCancelar.Bounds = _boundsBtnCancelar;
+                    btnCheckIn.Visible = true;
+                    btnCheckIn.Bounds = new Rectangle(
+                        _boundsBtnConfirmar.Left,
+                        _boundsBtnCheckIn.Top,
+                        Math.Max(LogicalToDeviceUnits(120), _boundsBtnCancelar.Left - _boundsBtnConfirmar.Left - LogicalToDeviceUnits(8)),
+                        _boundsBtnCheckIn.Height);
+                    btnEditarReserva.Visible = true;
+                    btnEditarReserva.Bounds = _boundsBtnEditarReserva;
+
+                    grpCheckIn.Location = new Point(x, y);
+                    grpCheckIn.Size = new Size(w, _boundsGrpCheckIn.Height);
+                    grpCheckIn.Visible = true;
+                    y = grpCheckIn.Bottom + gap;
+
+                    if (f.SaldoPendiente > 0m)
+                    {
+                        grpPago.Text = "2. Registrar abono opcional";
+                        grpPago.Location = new Point(x, y);
+                        grpPago.Size = new Size(w, _boundsGrpPago.Height);
+                        grpPago.Visible = true;
+                    }
+                    else
+                    {
+                        grpPago.Visible = false;
+                    }
+
+                    grpCheckOut.Visible = false;
+                }
+                else if (string.Equals(estado, "EnCurso", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool tieneSaldo = f.SaldoPendiente > 0m;
+                    _lblPasoRecepcion.Text = tieneSaldo
+                        ? $"Estadía en curso con saldo ({f.SaldoPendiente:C2}) → Liquidar saldo pendiente"
+                        : "Estadía con saldo al día → Finalizar salida y emitir factura";
+
+                    grpCheckIn.Visible = false;
+
+                    if (tieneSaldo)
+                    {
+                        // Único CTA primario activo cuando hay saldo: Registrar abono (btnPagar)
+                        UiTheme.EstilizarBotonPrimario(btnPagar, IconKind.CheckCircle);
+                        UiTheme.EstilizarBotonSecundario(btnCheckOut);
+
+                        grpPago.Text = "1. Liquidar saldo pendiente";
+                        grpPago.Location = new Point(x, y);
+                        grpPago.Size = new Size(w, _boundsGrpPago.Height);
+                        grpPago.Visible = true;
+                        y = grpPago.Bottom + gap;
+
+                        grpCheckOut.Text = "2. Salida y facturación";
+                    }
+                    else
+                    {
+                        // Único CTA primario activo cuando el saldo es cero: Finalizar salida (btnCheckOut)
+                        UiTheme.EstilizarBotonSecundario(btnPagar);
+                        UiTheme.EstilizarBotonPrimario(btnCheckOut, IconKind.CheckCircle);
+
+                        grpPago.Visible = false;
+                        grpCheckOut.Text = "1. Salida y facturación";
+                    }
+
+                    grpCheckOut.Location = new Point(x, y);
+                    grpCheckOut.Size = new Size(w, _boundsGrpCheckOut.Height);
+                    grpCheckOut.Visible = true;
+                }
+                else
+                {
+                    _lblPasoRecepcion.Text = string.Equals(estado, "Cancelada", StringComparison.OrdinalIgnoreCase)
+                        ? "Reservación cancelada · Solo consulta"
+                        : "Estadía completada → Consultar o imprimir comprobante PDF";
+
+                    grpCheckIn.Visible = false;
+                    grpPago.Visible = false;
+                    grpCheckOut.Visible = false;
+                }
+            }
+            finally
+            {
+                pnlOperaciones.ResumeLayout(true);
+            }
         }
 
         private static void GridPagos_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (sender is DataGridView grid &&
-                e.RowIndex >= 0 &&
-                e.ColumnIndex >= 0 &&
-                grid.Columns[e.ColumnIndex].DataPropertyName == "FechaPago" &&
-                e.Value is DateTime dt)
+            if (sender is not DataGridView grid || e.RowIndex < 0 || e.ColumnIndex < 0)
+                return;
+
+            string colName = grid.Columns[e.ColumnIndex].DataPropertyName;
+            if (colName == "FechaPago" && e.Value is DateTime dt)
             {
                 e.Value = dt == DateTime.MinValue ? "-" : dt.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+                e.FormattingApplied = true;
+            }
+            else if (colName == "MetodoPago" && e.Value is string mp)
+            {
+                e.Value = UiTheme.EtiquetaMetodoPagoLegible(mp);
                 e.FormattingApplied = true;
             }
         }
@@ -1045,7 +1314,7 @@ namespace Hotel.WindowsForms.Views
         private static string ObtenerMensajeError(string? error, string respaldo) =>
             string.IsNullOrWhiteSpace(error) ? respaldo : error;
 
-        private void MostrarErrorSiActivo(string mensaje, string titulo = "Recepción y Check-in/Check-out")
+        private void MostrarErrorSiActivo(string mensaje, string titulo = "Recepción y salidas")
         {
             if (IsDisposed || !IsHandleCreated)
                 return;

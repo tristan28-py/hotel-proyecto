@@ -192,6 +192,7 @@ namespace Hotel.WindowsForms.Views
             txtApiUrl.Size = new Size(408, 24);
             txtApiUrl.TabIndex = 7;
             txtApiUrl.Text = "http://localhost:5295";
+            txtApiUrl.Visible = false;
             // 
             // lblApiUrl
             // 
@@ -203,6 +204,7 @@ namespace Hotel.WindowsForms.Views
             lblApiUrl.Size = new Size(132, 15);
             lblApiUrl.TabIndex = 6;
             lblApiUrl.Text = "Dirección del servidor";
+            lblApiUrl.Visible = false;
             // 
             // btnIngresar
             // 
@@ -316,9 +318,9 @@ namespace Hotel.WindowsForms.Views
             btnRegistrar.FlatStyle = FlatStyle.Flat;
             btnRegistrar.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             btnRegistrar.ForeColor = Color.FromArgb(245, 242, 236);
-            btnRegistrar.Location = new Point(16, 338);
+            btnRegistrar.Location = new Point(16, 336);
             btnRegistrar.Name = "btnRegistrar";
-            btnRegistrar.Size = new Size(408, 44);
+            btnRegistrar.Size = new Size(396, 44);
             btnRegistrar.TabIndex = 15;
             btnRegistrar.Text = "Crear cuenta de huésped";
             btnRegistrar.UseVisualStyleBackColor = false;
@@ -327,58 +329,72 @@ namespace Hotel.WindowsForms.Views
             // txtRegPass
             // 
             txtRegPass.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtRegPass.Location = new Point(128, 284);
+            txtRegPass.Location = new Point(128, 290);
+            txtRegPass.MaxLength = 100;
             txtRegPass.Name = "txtRegPass";
             txtRegPass.PasswordChar = '•';
-            txtRegPass.Size = new Size(296, 24);
+            txtRegPass.PlaceholderText = "Mínimo 6 caracteres";
+            txtRegPass.Size = new Size(284, 24);
             txtRegPass.TabIndex = 14;
             // 
             // txtRegUser
             // 
             txtRegUser.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtRegUser.Location = new Point(128, 240);
+            txtRegUser.Location = new Point(128, 248);
+            txtRegUser.MaxLength = 50;
             txtRegUser.Name = "txtRegUser";
-            txtRegUser.Size = new Size(296, 24);
+            txtRegUser.PlaceholderText = "Mín. 3 caracteres (sin espacios)";
+            txtRegUser.Size = new Size(284, 24);
             txtRegUser.TabIndex = 13;
             // 
             // txtRegTel
             // 
             txtRegTel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtRegTel.Location = new Point(128, 196);
+            txtRegTel.Location = new Point(128, 206);
+            txtRegTel.MaxLength = 30;
             txtRegTel.Name = "txtRegTel";
-            txtRegTel.Size = new Size(296, 24);
+            txtRegTel.PlaceholderText = "Ej. 8888-9999";
+            txtRegTel.Size = new Size(284, 24);
             txtRegTel.TabIndex = 12;
             // 
             // txtRegEmail
             // 
             txtRegEmail.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtRegEmail.Location = new Point(128, 152);
+            txtRegEmail.Location = new Point(128, 164);
+            txtRegEmail.MaxLength = 150;
             txtRegEmail.Name = "txtRegEmail";
-            txtRegEmail.Size = new Size(296, 24);
+            txtRegEmail.PlaceholderText = "correo@ejemplo.com";
+            txtRegEmail.Size = new Size(284, 24);
             txtRegEmail.TabIndex = 11;
             // 
             // txtRegApellidos
             // 
             txtRegApellidos.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtRegApellidos.Location = new Point(128, 108);
+            txtRegApellidos.Location = new Point(128, 122);
+            txtRegApellidos.MaxLength = 100;
             txtRegApellidos.Name = "txtRegApellidos";
-            txtRegApellidos.Size = new Size(296, 24);
+            txtRegApellidos.PlaceholderText = "Ej. Solís Vega";
+            txtRegApellidos.Size = new Size(284, 24);
             txtRegApellidos.TabIndex = 10;
             // 
             // txtRegNombres
             // 
             txtRegNombres.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtRegNombres.Location = new Point(128, 64);
+            txtRegNombres.Location = new Point(128, 80);
+            txtRegNombres.MaxLength = 100;
             txtRegNombres.Name = "txtRegNombres";
-            txtRegNombres.Size = new Size(296, 24);
+            txtRegNombres.PlaceholderText = "Ej. María José";
+            txtRegNombres.Size = new Size(284, 24);
             txtRegNombres.TabIndex = 9;
             // 
             // txtRegNumDoc
             // 
             txtRegNumDoc.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtRegNumDoc.Location = new Point(240, 20);
+            txtRegNumDoc.Location = new Point(240, 38);
+            txtRegNumDoc.MaxLength = 30;
             txtRegNumDoc.Name = "txtRegNumDoc";
-            txtRegNumDoc.Size = new Size(184, 24);
+            txtRegNumDoc.PlaceholderText = "Ej. 1-1234-5678";
+            txtRegNumDoc.Size = new Size(172, 24);
             txtRegNumDoc.TabIndex = 8;
             // 
             // cboRegTipoDoc
@@ -386,7 +402,7 @@ namespace Hotel.WindowsForms.Views
             cboRegTipoDoc.DropDownStyle = ComboBoxStyle.DropDownList;
             cboRegTipoDoc.FormattingEnabled = true;
             cboRegTipoDoc.Items.AddRange(new object[] { "Cedula", "DNI", "Pasaporte" });
-            cboRegTipoDoc.Location = new Point(128, 20);
+            cboRegTipoDoc.Location = new Point(128, 38);
             cboRegTipoDoc.Name = "cboRegTipoDoc";
             cboRegTipoDoc.Size = new Size(104, 24);
             cboRegTipoDoc.TabIndex = 7;
@@ -395,71 +411,71 @@ namespace Hotel.WindowsForms.Views
             // 
             lblRegPass.AutoSize = true;
             lblRegPass.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegPass.Location = new Point(16, 287);
+            lblRegPass.Location = new Point(16, 293);
             lblRegPass.Name = "lblRegPass";
-            lblRegPass.Size = new Size(76, 15);
+            lblRegPass.Size = new Size(88, 15);
             lblRegPass.TabIndex = 6;
-            lblRegPass.Text = "Contraseña:";
+            lblRegPass.Text = "Contraseña *:";
             // 
             // lblRegUser
             // 
             lblRegUser.AutoSize = true;
             lblRegUser.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegUser.Location = new Point(16, 243);
+            lblRegUser.Location = new Point(16, 251);
             lblRegUser.Name = "lblRegUser";
-            lblRegUser.Size = new Size(54, 15);
+            lblRegUser.Size = new Size(66, 15);
             lblRegUser.TabIndex = 5;
-            lblRegUser.Text = "Usuario:";
+            lblRegUser.Text = "Usuario *:";
             // 
             // lblRegTel
             // 
             lblRegTel.AutoSize = true;
             lblRegTel.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegTel.Location = new Point(16, 199);
+            lblRegTel.Location = new Point(16, 209);
             lblRegTel.Name = "lblRegTel";
-            lblRegTel.Size = new Size(61, 15);
+            lblRegTel.Size = new Size(73, 15);
             lblRegTel.TabIndex = 4;
-            lblRegTel.Text = "Teléfono:";
+            lblRegTel.Text = "Teléfono *:";
             // 
             // lblRegEmail
             // 
             lblRegEmail.AutoSize = true;
             lblRegEmail.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegEmail.Location = new Point(16, 155);
+            lblRegEmail.Location = new Point(16, 167);
             lblRegEmail.Name = "lblRegEmail";
-            lblRegEmail.Size = new Size(49, 15);
+            lblRegEmail.Size = new Size(61, 15);
             lblRegEmail.TabIndex = 3;
-            lblRegEmail.Text = "Correo:";
+            lblRegEmail.Text = "Correo *:";
             // 
             // lblRegApellidos
             // 
             lblRegApellidos.AutoSize = true;
             lblRegApellidos.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegApellidos.Location = new Point(16, 111);
+            lblRegApellidos.Location = new Point(16, 125);
             lblRegApellidos.Name = "lblRegApellidos";
-            lblRegApellidos.Size = new Size(64, 15);
+            lblRegApellidos.Size = new Size(76, 15);
             lblRegApellidos.TabIndex = 2;
-            lblRegApellidos.Text = "Apellidos:";
+            lblRegApellidos.Text = "Apellidos *:";
             // 
             // lblRegNombres
             // 
             lblRegNombres.AutoSize = true;
             lblRegNombres.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegNombres.Location = new Point(16, 67);
+            lblRegNombres.Location = new Point(16, 83);
             lblRegNombres.Name = "lblRegNombres";
-            lblRegNombres.Size = new Size(64, 15);
+            lblRegNombres.Size = new Size(76, 15);
             lblRegNombres.TabIndex = 1;
-            lblRegNombres.Text = "Nombres:";
+            lblRegNombres.Text = "Nombres *:";
             // 
             // lblRegDoc
             // 
             lblRegDoc.AutoSize = true;
             lblRegDoc.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-            lblRegDoc.Location = new Point(16, 23);
+            lblRegDoc.Location = new Point(16, 41);
             lblRegDoc.Name = "lblRegDoc";
-            lblRegDoc.Size = new Size(76, 15);
+            lblRegDoc.Size = new Size(88, 15);
             lblRegDoc.TabIndex = 0;
-            lblRegDoc.Text = "Documento:";
+            lblRegDoc.Text = "Documento *:";
             // 
             // FrmLogin
             // 
@@ -470,6 +486,7 @@ namespace Hotel.WindowsForms.Views
             Controls.Add(pnlDerecho);
             Controls.Add(pnlMarca);
             FormBorderStyle = FormBorderStyle.Sizable;
+            KeyPreview = true;
             MaximizeBox = true;
             MinimizeBox = true;
             MinimumSize = new Size(900, 600);

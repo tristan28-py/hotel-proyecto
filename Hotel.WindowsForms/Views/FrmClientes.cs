@@ -9,6 +9,8 @@ namespace Hotel.WindowsForms.Views
         private const string ResumenHistorialDefault = "Historial de estadías del huésped";
 
         private readonly ClientesMvcController? _ctrl;
+        private readonly Font _fontAnclaClientes = new("Georgia", 13.75f, FontStyle.Regular);
+        private readonly Label _lblAnclaClientes;
         private int _idSeleccionado;
 
         public FrmClientes()
@@ -38,11 +40,36 @@ namespace Hotel.WindowsForms.Views
             UiTheme.AplicarEstiloFormulario(this);
             UiTheme.ConfigurarBarraFiltros(flpBusqueda);
 
+            // Único encabezado Georgia ancla de la vista; título interno del formulario en Segoe UI Bold
+            _lblAnclaClientes = new Label
+            {
+                Name = "lblAnclaClientes",
+                Text = "Clientes e historial de estadías",
+                Font = _fontAnclaClientes,
+                ForeColor = UiTheme.AccionPrimaria,
+                BackColor = UiTheme.SuperficieBase,
+                Dock = DockStyle.Top,
+                Height = LogicalToDeviceUnits(32),
+                Padding = new Padding(LogicalToDeviceUnits(10), LogicalToDeviceUnits(4), 0, LogicalToDeviceUnits(2)),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
+            Controls.Add(_lblAnclaClientes);
+            Controls.SetChildIndex(splitPrincipal, 0);
+            Controls.SetChildIndex(flpBusqueda, 1);
+            Controls.SetChildIndex(_lblAnclaClientes, 2);
+
+            lblTituloForm.Font = UiTheme.FuenteSeccion;
+            lblTituloForm.ForeColor = UiTheme.TextoPrimario;
             lblResumenHist.Text = ResumenHistorialDefault;
-            UiTheme.EstilizarBotonPrimario(btnBuscar);
-            UiTheme.EstilizarBotonSecundario(btnLimpiarBusqueda);
-            UiTheme.EstilizarBotonSecundario(btnNuevo);
-            UiTheme.EstilizarBotonPrimario(btnGuardar);
+
+            // Jerarquía estricta: Guardar es el único CTA primario; búsqueda y limpieza son secundarios/terciarios
+            UiTheme.EstilizarBotonSecundario(btnBuscar);
+            UiTheme.EstilizarBotonTerciario(btnLimpiarBusqueda);
+            UiTheme.EstilizarBotonTerciario(btnNuevo);
+            UiTheme.EstilizarBotonPrimario(btnGuardar, IconKind.CheckCircle);
+
+            Disposed += (_, _) => _fontAnclaClientes.Dispose();
 
             Resize += (_, _) => AjustarSplits();
             splitPrincipal.SizeChanged += (_, _) => AjustarSplits();

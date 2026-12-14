@@ -25,7 +25,10 @@ namespace Hotel.WindowsForms.Views
                 ("FechaCreacion", "Creado", 13, 90, "dd/MM/yyyy"));
 
             UiTheme.AplicarEstiloFormulario(this);
-            UiTheme.EstilizarBotonPrimario(btnCrear);
+            lblTitulo.ForeColor = UiTheme.AccionPrimaria;
+            lblSubtitulo.Font = UiTheme.FuenteSeccion;
+            lblSubtitulo.ForeColor = UiTheme.TextoPrimario;
+            UiTheme.EstilizarBotonPrimario(btnCrear, IconKind.CheckCircle);
             UiTheme.EstilizarBotonSecundario(btnActivar);
             UiTheme.EstilizarBotonPeligro(btnDesactivar);
 

@@ -18,8 +18,8 @@ namespace Hotel.WindowsForms.Views
         private readonly List<EventoOperativoModel> _eventosEnVivo = new();
         private readonly HashSet<string> _eventosIds = new(StringComparer.OrdinalIgnoreCase);
 
-        // Fuentes en caché (todas liberadas en Dispose)
-        private readonly Font _fontTitulo = new("Georgia", 10.5f, FontStyle.Bold);
+        // Fuentes en caché (todas liberadas en Dispose) — Segoe UI disciplinado sin serifas competidoras
+        private readonly Font _fontTitulo = new("Segoe UI", 10f, FontStyle.Bold);
         private readonly Font _fontRol = new("Segoe UI", 7.75f, FontStyle.Bold);
         private readonly Font _fontHeaderBtn = new("Segoe UI", 9.5f, FontStyle.Bold);
         private readonly Font _fontVivo = new("Segoe UI", 8.25f, FontStyle.Regular);
@@ -61,6 +61,7 @@ namespace Hotel.WindowsForms.Views
         public event Action<ModuloDestinoAsistente>? NavegacionSolicitada;
         public event Action? CerrarSolicitado;
         public event Action<int>? EventosSinLeerCambiados;
+        public event Action<EventoOperativoModel>? EventoAceptadoEnVivo;
 
         public int EventosSinLeer { get; private set; }
 
@@ -156,13 +157,13 @@ namespace Hotel.WindowsForms.Views
             _pnlCabecera.Controls.Add(_btnCerrar);
             _pnlCabecera.Resize += (_, _) => AjustarCabecera();
 
-            // 2. Franja de actividad en vivo (SuperficieLino)
+            // 2. Franja de actividad en vivo (integrada en SuperficieBase)
             _pnlVivo = new Panel
             {
                 Name = "pnlVivoAsistente",
                 Dock = DockStyle.Top,
                 Height = LogicalToDeviceUnits(32),
-                BackColor = UiTheme.SuperficieLino
+                BackColor = UiTheme.SuperficieBase
             };
             UiTheme.HabilitarDoubleBuffer(_pnlVivo);
             _pnlVivo.Paint += (_, e) =>
@@ -207,19 +208,19 @@ namespace Hotel.WindowsForms.Views
             UiTheme.HabilitarDoubleBuffer(_flpMensajes);
             _flpMensajes.Resize += (_, _) => AjustarAnchoMensajes();
 
-            // 4. Franja de sugerencias rápidas
+            // 4. Franja de sugerencias rápidas (silenciosa, sin competir con el área de mensajes)
             _pnlSugerenciasWrap = new Panel
             {
                 Name = "pnlSugerenciasAsistente",
                 Dock = DockStyle.Bottom,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                BackColor = UiTheme.SuperficieLino,
+                BackColor = UiTheme.SuperficieBase,
                 Padding = new Padding(LogicalToDeviceUnits(8), LogicalToDeviceUnits(6), LogicalToDeviceUnits(8), LogicalToDeviceUnits(6))
             };
             _pnlSugerenciasWrap.Paint += (_, e) =>
             {
-                using var pen = new Pen(UiTheme.BordeSuave, 1f);
+                using var pen = new Pen(UiTheme.BordeSutil, 1f);
                 e.Graphics.DrawLine(pen, 0, 0, _pnlSugerenciasWrap.Width, 0);
             };
 
@@ -231,7 +232,7 @@ namespace Hotel.WindowsForms.Views
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = true,
-                BackColor = UiTheme.SuperficieLino,
+                BackColor = UiTheme.SuperficieBase,
                 Margin = Padding.Empty
             };
             UiTheme.HabilitarDoubleBuffer(_flpSugerencias);
@@ -405,6 +406,8 @@ namespace Hotel.WindowsForms.Views
                 AgregarPillEventoVivo(hora, textoResumen);
                 _ = RefrescarContextoSilenciosoAsync();
             }
+
+            EventoAceptadoEnVivo?.Invoke(evento);
         }
 
         private static string ObtenerClaveEvento(EventoOperativoModel evento) =>
@@ -557,7 +560,7 @@ namespace Hotel.WindowsForms.Views
 
             foreach (string texto in sugerencias)
             {
-                var chip = CrearBotonChip(texto, _fontChip, UiTheme.Blanco, UiTheme.BordeControl, UiTheme.TextoOscuro);
+                var chip = CrearBotonChip(texto, _fontChip, UiTheme.SuperficieElevada, UiTheme.BordeSutil, UiTheme.TextoSecundario);
                 chip.Click += (_, _) => EnviarPregunta(texto);
                 _flpSugerencias.Controls.Add(chip);
             }
@@ -696,9 +699,9 @@ namespace Hotel.WindowsForms.Views
                     var btnAccion = CrearBotonChip(
                         accion.Etiqueta,
                         _fontAccion,
-                        UiTheme.SuperficieLino,
-                        UiTheme.DoradoHotel,
-                        UiTheme.Primario);
+                        UiTheme.SuperficieSuave,
+                        UiTheme.BordeControl,
+                        UiTheme.AccionPrimaria);
                     btnAccion.Click += (_, _) => NavegacionSolicitada?.Invoke(moduloDestino);
                     flpAcciones.Controls.Add(btnAccion);
                 }
@@ -718,7 +721,7 @@ namespace Hotel.WindowsForms.Views
             int maxBurbuja = Math.Max(LogicalToDeviceUnits(180), (int)(anchoFila * 0.94));
             int pad = LogicalToDeviceUnits(8);
 
-            var pill = CrearPanelBurbuja(UiTheme.SuperficieLino, UiTheme.BordeControl);
+            var pill = CrearPanelBurbuja(UiTheme.SuperficieSuave, UiTheme.BordeSutil);
             var lbl = new Label
             {
                 Text = $"En vivo [{hora}] · {resumen}",

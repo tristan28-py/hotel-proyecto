@@ -23,9 +23,11 @@ namespace Hotel.WindowsForms.Views
         {
             InitializeComponent();
             UiTheme.AplicarEstiloFormulario(this);
-            UiTheme.EstilizarBotonSecundario(btnCancelar);
-            UiTheme.EstilizarBotonSecundario(btnRecotizar);
-            UiTheme.EstilizarBotonPrimario(btnGuardar);
+            lblTitulo.ForeColor = UiTheme.AccionPrimaria;
+            UiTheme.EstilizarBloqueResumen(lblCotizacion);
+            UiTheme.EstilizarBotonTerciario(btnCancelar);
+            UiTheme.EstilizarBotonTerciario(btnRecotizar);
+            UiTheme.EstilizarBotonPrimario(btnGuardar, IconKind.CheckCircle);
         }
 
         public FrmEditarReservacion(HotelAppContext app) : this()
@@ -54,7 +56,7 @@ namespace Hotel.WindowsForms.Views
             {
                 lblTitulo.Text = $"Editar reservación {_reserva.Codigo}";
                 lblSubtitulo.Text =
-                    $"Huésped: {_reserva.ClienteNombreCompleto} | Estado: {UiTheme.EtiquetaEstadoLegible(_reserva.Estado)} | Pagado: {_reserva.TotalPagado:C2}";
+                    $"Huésped: {_reserva.ClienteNombreCompleto}  ·  Estado: {UiTheme.EtiquetaEstadoLegible(_reserva.Estado)}  ·  Abonado: {_reserva.TotalPagado:C2}";
 
                 var habsRes = await _habCtrl.ListarHabitacionesAsync(soloActivas: true);
                 if (IsDisposed)

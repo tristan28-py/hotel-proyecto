@@ -8,6 +8,8 @@ namespace Hotel.WindowsForms.Views
     {
         private readonly RestauranteMvcController? _ctrl;
         private readonly List<CategoriaPlatilloModel> _categoriasCache = new();
+        private readonly Font _fontAnclaCatalogo = new("Georgia", 13.75f, FontStyle.Regular);
+        private readonly Label _lblAnclaCatalogo;
         private int _platilloId;
         private int _categoriaId;
         private int _versionCarga;
@@ -42,12 +44,45 @@ namespace Hotel.WindowsForms.Views
             UiTheme.AplicarEstiloFormulario(this);
             UiTheme.EstilizarTabControl(tabCatalogo, 180);
 
-            UiTheme.EstilizarBotonSecundario(btnNuevo);
-            UiTheme.EstilizarBotonPrimario(btnGuardar);
+            // Único encabezado Georgia ancla de la vista; títulos internos de formulario en Segoe UI Bold
+            _lblAnclaCatalogo = new Label
+            {
+                Name = "lblAnclaCatalogo",
+                Text = "Catálogo gastronómico y tiempos de cocina",
+                Font = _fontAnclaCatalogo,
+                ForeColor = UiTheme.AccionPrimaria,
+                BackColor = UiTheme.SuperficieBase,
+                Dock = DockStyle.Top,
+                Height = LogicalToDeviceUnits(34),
+                Padding = new Padding(LogicalToDeviceUnits(14), LogicalToDeviceUnits(4), 0, LogicalToDeviceUnits(4)),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
+            Controls.Add(_lblAnclaCatalogo);
+            Controls.SetChildIndex(tabCatalogo, 0);
+            Controls.SetChildIndex(_lblAnclaCatalogo, 1);
+
+            lblTituloPlatillo.Font = UiTheme.FuenteSeccion;
+            lblTituloPlatillo.ForeColor = UiTheme.TextoPrimario;
+            lblTituloCategoria.Font = UiTheme.FuenteSeccion;
+            lblTituloCategoria.ForeColor = UiTheme.TextoPrimario;
+
+            // Jerarquía estricta: Guardar (1 CTA primario primero), Nuevo/Limpiar (terciario), Desactivar (peligro discreto)
+            UiTheme.EstilizarBotonPrimario(btnGuardar, IconKind.CheckCircle);
+            UiTheme.EstilizarBotonTerciario(btnNuevo);
             UiTheme.EstilizarBotonPeligro(btnDesactivar);
-            UiTheme.EstilizarBotonSecundario(btnNuevaCategoria);
-            UiTheme.EstilizarBotonPrimario(btnGuardarCategoria);
+            flpAccionesPlatillo.Controls.SetChildIndex(btnGuardar, 0);
+            flpAccionesPlatillo.Controls.SetChildIndex(btnNuevo, 1);
+            flpAccionesPlatillo.Controls.SetChildIndex(btnDesactivar, 2);
+
+            UiTheme.EstilizarBotonPrimario(btnGuardarCategoria, IconKind.CheckCircle);
+            UiTheme.EstilizarBotonTerciario(btnNuevaCategoria);
             UiTheme.EstilizarBotonPeligro(btnDesactivarCategoria);
+            flpAccionesCategoria.Controls.SetChildIndex(btnGuardarCategoria, 0);
+            flpAccionesCategoria.Controls.SetChildIndex(btnNuevaCategoria, 1);
+            flpAccionesCategoria.Controls.SetChildIndex(btnDesactivarCategoria, 2);
+
+            Disposed += (_, _) => _fontAnclaCatalogo.Dispose();
 
             Resize += (_, _) => AjustarSplits();
             splitPlatillos.SizeChanged += (_, _) => AjustarSplit(splitPlatillos);

@@ -20,8 +20,11 @@ namespace Hotel.WindowsForms.Views
                 ("Descripcion", "Descripción", 32, 160, null));
 
             UiTheme.AplicarEstiloFormulario(this);
-            UiTheme.EstilizarBotonSecundario(btnNuevo);
-            UiTheme.EstilizarBotonPrimario(btnGuardar);
+            lblTitulo.ForeColor = UiTheme.AccionPrimaria;
+            lblSubtitulo.Font = UiTheme.FuenteSeccion;
+            lblSubtitulo.ForeColor = UiTheme.TextoPrimario;
+            UiTheme.EstilizarBotonTerciario(btnNuevo);
+            UiTheme.EstilizarBotonPrimario(btnGuardar, IconKind.CheckCircle);
             UiTheme.EstilizarBotonPeligro(btnEliminar);
 
             Resize += (_, _) => AjustarSplitPrincipal();

@@ -24,17 +24,27 @@ namespace Hotel.WindowsForms.Views
         private readonly Dictionary<int, PlatilloModel> _platillosCache = new();
         private readonly List<PlatilloModel> _platillosCategoriaActual = new();
 
-        private readonly Font _fontCardNombre = new("Georgia", 10.25f);
-        private readonly Font _fontCardCategoria = new("Segoe UI", 8f, FontStyle.Bold);
+        private readonly Font _fontAnclaRestaurante = new("Georgia", 13.75f, FontStyle.Regular);
+        private readonly Font _fontCardNombre = new("Segoe UI", 9.75f, FontStyle.Bold);
+        private readonly Font _fontCardCategoria = new("Segoe UI", 7.75f, FontStyle.Bold);
         private readonly Font _fontCardDesc = new("Segoe UI", 8.25f);
-        private readonly Font _fontCardPrecio = new("Georgia", 11f);
+        private readonly Font _fontCardPrecio = new("Segoe UI", 10f, FontStyle.Bold);
         private readonly Font _fontCardTag = new("Segoe UI", 7.75f, FontStyle.Bold);
+        private readonly Font _fontGuiaPedido = new("Segoe UI", 8.5f, FontStyle.Regular);
+        private readonly Font _fontTiempoEstimado = new("Segoe UI", 8.5f, FontStyle.Bold);
+        private readonly Label _lblAnclaRestaurante;
+        private readonly Label _lblTituloSeccionPedido;
+        private readonly Label _lblGuiaPedido;
+        private readonly Label _lblTiempoEstimado;
+        private List<PedidoRestauranteModel> _comandasActuales = new();
 
         private int? _pedidoEnEdicionId;
         private bool _suscritoTiempoReal;
         private bool _actualizandoFiltros;
         private bool _actualizandoEstadias;
         private bool _actualizandoComandas;
+        private bool _actualizandoHoraInterna;
+        private bool _horaDeseadaPersonalizada;
         private bool _operacionEnCurso;
         private bool _refrescoEnCurso;
         private bool _refrescoPendiente;
@@ -56,7 +66,26 @@ namespace Hotel.WindowsForms.Views
             InitializeComponent();
 
             cboFiltroEstadoCmd.SelectedIndex = 0;
-            dtpFechaHoraDeseada.Value = ClampFechaPicker(DateTime.Now.AddMinutes(20), dtpFechaHoraDeseada);
+            _actualizandoHoraInterna = true;
+            try
+            {
+                dtpFechaHoraDeseada.Value = ClampFechaPicker(DateTime.Now.AddMinutes(20), dtpFechaHoraDeseada);
+            }
+            finally
+            {
+                _actualizandoHoraInterna = false;
+            }
+            dtpFechaHoraDeseada.ValueChanged += (_, _) =>
+            {
+                if (!_actualizandoHoraInterna)
+                    _horaDeseadaPersonalizada = true;
+            };
+            txtMesa.TextChanged += (_, _) =>
+            {
+                if (!_pedidoEnEdicionId.HasValue && rdoMesa.Checked)
+                    ActualizarTextoAccionYGuia();
+            };
+
             dtpCmdDesde.Value = DateTime.Today.AddDays(-7);
             dtpCmdDesde.Checked = false;
             dtpCmdHasta.Value = DateTime.Today;
@@ -84,30 +113,122 @@ namespace Hotel.WindowsForms.Views
 
             UiTheme.ConfigurarBarraFiltros(flpFiltroMenu);
             UiTheme.ConfigurarBarraFiltros(flpFiltrosComandas);
-            flpFiltrosComandas.Padding = new Padding(6, 4, 6, 4);
+            flpFiltrosComandas.Padding = new Padding(6, 3, 6, 3);
             UiTheme.ConfigurarBarraFiltros(flpAccionesComandas);
-            flpAccionesComandas.BackColor = UiTheme.Blanco;
+            flpAccionesComandas.BackColor = UiTheme.SuperficieElevada;
             flpAccionesComandas.Padding = new Padding(2, 2, 2, 2);
 
-            UiTheme.EstilizarBotonSecundario(btnActualizarMenu);
-            UiTheme.EstilizarBotonPrimario(btnEnviarPedido);
-            UiTheme.EstilizarBotonSecundario(btnLimpiarCarrito);
-            UiTheme.EstilizarBotonPrimario(btnFiltrarCmd);
-            UiTheme.EstilizarBotonSecundario(btnLimpiarCmd);
+            // Único encabezado Georgia ancla de la vista en el panel de menú
+            _lblAnclaRestaurante = new Label
+            {
+                Name = "lblAnclaRestaurante",
+                Text = "Restaurante y operación de comandas",
+                Font = _fontAnclaRestaurante,
+                ForeColor = UiTheme.AccionPrimaria,
+                BackColor = UiTheme.SuperficieBase,
+                Dock = DockStyle.Top,
+                Height = LogicalToDeviceUnits(32),
+                Padding = new Padding(LogicalToDeviceUnits(4), LogicalToDeviceUnits(2), 0, LogicalToDeviceUnits(4)),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
+            splitPrincipal.Panel1.Controls.Add(_lblAnclaRestaurante);
+            splitPrincipal.Panel1.Controls.SetChildIndex(flpMenu, 0);
+            splitPrincipal.Panel1.Controls.SetChildIndex(flpFiltroMenu, 1);
+            splitPrincipal.Panel1.Controls.SetChildIndex(_lblAnclaRestaurante, 2);
+
+            // Jerarquía estricta: 1 CTA primario para enviar pedido; auxiliares y filtros en secundario/terciario
+            UiTheme.EstilizarBotonTerciario(btnActualizarMenu);
+            UiTheme.EstilizarBotonPrimario(btnEnviarPedido, IconKind.Utensils);
+            UiTheme.EstilizarBotonTerciario(btnLimpiarCarrito);
+            flpAccionesPedido.Controls.SetChildIndex(btnEnviarPedido, 0);
+            flpAccionesPedido.Controls.SetChildIndex(btnLimpiarCarrito, 1);
+            btnEnviarPedido.Margin = new Padding(0, 3, LogicalToDeviceUnits(8), 3);
+            btnLimpiarCarrito.Margin = new Padding(0, 3, 0, 3);
+
+            UiTheme.EstilizarBotonSecundario(btnFiltrarCmd);
+            UiTheme.EstilizarBotonTerciario(btnLimpiarCmd);
+
+            int altoBtnCmd = LogicalToDeviceUnits(26);
+            btnCocina.Size = new Size(LogicalToDeviceUnits(72), altoBtnCmd);
+            btnCamino.Size = new Size(LogicalToDeviceUnits(74), altoBtnCmd);
+            btnEntregado.Size = new Size(LogicalToDeviceUnits(74), altoBtnCmd);
+            btnEditarCmd.Size = new Size(LogicalToDeviceUnits(64), altoBtnCmd);
+            btnCancelarCmd.Size = new Size(LogicalToDeviceUnits(68), altoBtnCmd);
+            foreach (Button bCmd in new[] { btnCocina, btnCamino, btnEntregado, btnEditarCmd, btnCancelarCmd })
+                bCmd.Margin = new Padding(0, 1, LogicalToDeviceUnits(4), 1);
+
             UiTheme.EstilizarBotonSecundario(btnCocina);
             UiTheme.EstilizarBotonSecundario(btnCamino);
             UiTheme.EstilizarBotonSecundario(btnEntregado);
-            UiTheme.EstilizarBotonSecundario(btnEditarCmd);
+            UiTheme.EstilizarBotonTerciario(btnEditarCmd);
             UiTheme.EstilizarBotonPeligro(btnCancelarCmd);
 
-            btnEnviarPedido.Text = "Cargar a habitación";
-            rdoMesa.Text = "Mesa salón";
+            btnEnviarPedido.Text = "Pedir a habitación";
+            rdoRoomService.Text = "A mi habitación (+10%)";
+            rdoMesa.Text = "Mesa en salón (auto)";
             btnCocina.Text = "En cocina";
             btnCamino.Text = "En camino";
             btnEntregado.Text = "Entregado";
-            lblComandas.Text = "Comandas activas";
-            lblHuesped.Text = "Huésped con estadía activa:";
+            lblComandas.Font = UiTheme.FuenteSeccion;
+            lblComandas.ForeColor = UiTheme.TextoPrimario;
+            lblComandas.Text = "B. Comandas activas y seguimiento";
+            lblHuesped.Text = "Estadía activa:";
             lblCategoria.Text = "Categoría:";
+
+            _lblTituloSeccionPedido = new Label
+            {
+                Name = "lblTituloSeccionPedido",
+                Text = "A. Armar y enviar pedido",
+                Font = UiTheme.FuenteSeccion,
+                ForeColor = UiTheme.TextoPrimario,
+                AutoSize = true,
+                Location = new Point(LogicalToDeviceUnits(12), LogicalToDeviceUnits(8))
+            };
+            _lblGuiaPedido = new Label
+            {
+                Name = "lblGuiaPedido",
+                Location = new Point(LogicalToDeviceUnits(12), LogicalToDeviceUnits(30)),
+                Size = new Size(Math.Max(LogicalToDeviceUnits(220), pnlPedido.ClientSize.Width - LogicalToDeviceUnits(24)), LogicalToDeviceUnits(26)),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                BackColor = UiTheme.SuperficieBase,
+                ForeColor = UiTheme.AccionPrimaria,
+                Font = _fontGuiaPedido,
+                Padding = new Padding(LogicalToDeviceUnits(8), LogicalToDeviceUnits(3), LogicalToDeviceUnits(8), LogicalToDeviceUnits(3)),
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
+
+            // Reacomodar controles de la sección A con respiración limpia debajo del título y guía
+            int dy = LogicalToDeviceUnits(16);
+            lblHuesped.Location = new Point(lblHuesped.Left, LogicalToDeviceUnits(48) + dy);
+            cboEstadiaActiva.Location = new Point(cboEstadiaActiva.Left, LogicalToDeviceUnits(70) + dy);
+            rdoRoomService.Location = new Point(rdoRoomService.Left, LogicalToDeviceUnits(99) + dy);
+            rdoMesa.Location = new Point(rdoMesa.Left, LogicalToDeviceUnits(99) + dy);
+            lblMesa.Location = new Point(lblMesa.Left, LogicalToDeviceUnits(128) + dy);
+            txtMesa.Location = new Point(txtMesa.Left, LogicalToDeviceUnits(124) + dy);
+            lblFechaHoraDeseada.Location = new Point(lblFechaHoraDeseada.Left, LogicalToDeviceUnits(157) + dy);
+            dtpFechaHoraDeseada.Location = new Point(dtpFechaHoraDeseada.Left, LogicalToDeviceUnits(153) + dy);
+            txtInstrucciones.Location = new Point(txtInstrucciones.Left, LogicalToDeviceUnits(184) + dy);
+            dgvCarrito.Location = new Point(dgvCarrito.Left, LogicalToDeviceUnits(214) + dy);
+
+            _lblTiempoEstimado = new Label
+            {
+                Name = "lblTiempoEstimado",
+                Location = new Point(LogicalToDeviceUnits(12), LogicalToDeviceUnits(314) + dy),
+                Size = new Size(Math.Max(LogicalToDeviceUnits(220), pnlPedido.ClientSize.Width - LogicalToDeviceUnits(24)), LogicalToDeviceUnits(19)),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                ForeColor = UiTheme.AccionPrimaria,
+                Font = _fontTiempoEstimado,
+                TextAlign = ContentAlignment.MiddleLeft,
+                AutoEllipsis = true
+            };
+            lblTotalPedido.Location = new Point(lblTotalPedido.Left, LogicalToDeviceUnits(336) + dy);
+            flpAccionesPedido.Location = new Point(flpAccionesPedido.Left, LogicalToDeviceUnits(360) + dy);
+
+            pnlPedido.Controls.Add(_lblTituloSeccionPedido);
+            pnlPedido.Controls.Add(_lblTiempoEstimado);
+            pnlPedido.Controls.Add(_lblGuiaPedido);
 
             Resize += (_, _) => AjustarSplits();
             splitPrincipal.SizeChanged += (_, _) => AjustarSplits();
@@ -118,15 +239,20 @@ namespace Hotel.WindowsForms.Views
             {
                 DesuscribirTiempoReal();
                 UiTheme.LimpiarControlesConDispose(flpMenu);
+                _fontAnclaRestaurante.Dispose();
                 _fontCardNombre.Dispose();
                 _fontCardCategoria.Dispose();
                 _fontCardDesc.Dispose();
                 _fontCardPrecio.Dispose();
                 _fontCardTag.Dispose();
+                _fontGuiaPedido.Dispose();
+                _fontTiempoEstimado.Dispose();
             };
 
             AjustarSplits();
             ActualizarAnchoAccionesPedido();
+            ActualizarModoEntregaUI(asignarMesaSiVacio: false);
+            ActualizarTotalCarrito();
             ActualizarBotonesComanda();
         }
 
@@ -140,12 +266,24 @@ namespace Hotel.WindowsForms.Views
 
             if (EsCliente)
             {
+                _lblAnclaRestaurante.Text = "Gastronomía y servicio a la habitación";
+                _lblTituloSeccionPedido.Text = "A. Armar y enviar su pedido";
+                lblHuesped.Text = "Su estadía activa:";
                 btnCocina.Visible = false;
                 btnCamino.Visible = false;
                 btnEntregado.Visible = false;
                 lblFiltroHabCmd.Visible = false;
                 cboFiltroHabCmd.Visible = false;
-                lblComandas.Text = "Mis pedidos realizados";
+                lblCmdDesde.Visible = false;
+                dtpCmdDesde.Visible = false;
+                lblCmdHasta.Visible = false;
+                dtpCmdHasta.Visible = false;
+                btnLimpiarCmd.Visible = false;
+                btnFiltrarCmd.Text = "Actualizar";
+                UiTheme.EstilizarBotonTerciario(btnFiltrarCmd);
+                lblComandas.Text = "B. Seguimiento de mis pedidos";
+                ActualizarModoEntregaUI(asignarMesaSiVacio: false);
+                ActualizarBotonesComanda();
             }
 
             _app.Realtime.RestauranteActualizado += OnTiempoReal;
@@ -174,9 +312,9 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed || splitDerecho.IsDisposed)
                 return;
 
-            int minTop = LogicalToDeviceUnits(165);
-            int minBottom = LogicalToDeviceUnits(245);
-            int distancia = Math.Max(minTop, (int)(splitDerecho.Height * 0.42));
+            int minTop = LogicalToDeviceUnits(160);
+            int minBottom = LogicalToDeviceUnits(260);
+            int distancia = Math.Max(minTop, (int)(splitDerecho.Height * 0.39));
             UiTheme.AjustarSplitSeguro(splitDerecho, distancia, minTop, minBottom);
         }
 
@@ -330,8 +468,97 @@ namespace Hotel.WindowsForms.Views
 
         private void rdoRoomService_CheckedChanged(object? sender, EventArgs e)
         {
-            txtMesa.Enabled = !rdoRoomService.Checked;
+            ActualizarModoEntregaUI(asignarMesaSiVacio: !_pedidoEnEdicionId.HasValue);
             ActualizarTotalCarrito();
+        }
+
+        private void ActualizarModoEntregaUI(bool asignarMesaSiVacio)
+        {
+            bool enMesa = rdoMesa.Checked;
+            txtMesa.Enabled = enMesa;
+            txtMesa.ReadOnly = enMesa && EsCliente;
+            lblMesa.Text = enMesa ? "Mesa asignada:" : "Número de mesa:";
+
+            if (enMesa)
+            {
+                if (asignarMesaSiVacio && string.IsNullOrWhiteSpace(txtMesa.Text))
+                    txtMesa.Text = ObtenerSiguienteMesaDisponible();
+            }
+            else if (!_pedidoEnEdicionId.HasValue)
+            {
+                txtMesa.Clear();
+            }
+
+            ActualizarTextoAccionYGuia();
+        }
+
+        internal string ObtenerSiguienteMesaDisponible()
+        {
+            var ocupadas = _comandasActuales
+                .Where(p => !p.EsRoomService &&
+                            !string.IsNullOrWhiteSpace(p.NumeroMesa) &&
+                            (string.Equals(p.EstadoPedido, "Recibido", StringComparison.OrdinalIgnoreCase) ||
+                             string.Equals(p.EstadoPedido, "EnCocina", StringComparison.OrdinalIgnoreCase)))
+                .Select(p => p.NumeroMesa!.Trim())
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            for (int n = 1; n <= 15; n++)
+            {
+                string candidata = $"M-{n:00}";
+                if (!ocupadas.Contains(candidata))
+                    return candidata;
+            }
+
+            return "M-01";
+        }
+
+        internal int CalcularMinutosEstimadosCarrito()
+        {
+            if (_carrito.Count == 0)
+                return 0;
+
+            int maxPrep = _carrito.Max(x => Math.Max(4, x.Platillo.TiempoPreparacionMinutos > 0 ? x.Platillo.TiempoPreparacionMinutos : 12));
+            int unidadesExtra = Math.Max(0, _carrito.Sum(x => x.Cantidad) - 1);
+            int extraVolumen = Math.Min(12, unidadesExtra * 2);
+            int traslado = rdoRoomService.Checked ? 5 : 0;
+            return maxPrep + extraVolumen + traslado;
+        }
+
+        private void ActualizarTextoAccionYGuia()
+        {
+            if (_lblGuiaPedido == null || btnEnviarPedido.IsDisposed)
+                return;
+
+            if (_pedidoEnEdicionId.HasValue)
+            {
+                _lblGuiaPedido.Text = $"Editando pedido #{_pedidoEnEdicionId.Value}. Ajuste sus platillos o entrega y guarde los cambios.";
+                return;
+            }
+
+            string mesaMostrar = string.IsNullOrWhiteSpace(txtMesa.Text)
+                ? "salón"
+                : txtMesa.Text.Trim();
+
+            btnEnviarPedido.Text = rdoRoomService.Checked
+                ? "Pedir a habitación"
+                : $"Pedir en mesa {mesaMostrar}";
+
+            if (_app != null && cboEstadiaActiva.Items.Count == 0)
+            {
+                _lblGuiaPedido.Text = EsCliente
+                    ? "Requiere una estadía activa (llegada confirmada en Recepción) para ordenar."
+                    : "No hay huéspedes con estadía en curso actualmente.";
+            }
+            else if (_carrito.Count == 0)
+            {
+                _lblGuiaPedido.Text = "Paso 1 de 2: elija platillos o bebidas del menú con '+ Agregar'.";
+            }
+            else
+            {
+                _lblGuiaPedido.Text = rdoRoomService.Checked
+                    ? "Paso 2 de 2: confirme el envío directo a la habitación."
+                    : $"Paso 2 de 2: mesa {mesaMostrar} asignada automáticamente en salón.";
+            }
         }
 
         private void btnLimpiarCarrito_Click(object? sender, EventArgs e)
@@ -614,6 +841,7 @@ namespace Hotel.WindowsForms.Views
 
             await CargarMenuAsync(mostrarErrores);
             await CargarComandasAsync(mostrarErrores, desdeTiempoReal);
+            ActualizarTextoAccionYGuia();
         }
 
         internal async Task CargarMenuAsync(bool mostrarErrores = true)
@@ -662,13 +890,13 @@ namespace Hotel.WindowsForms.Views
                     (p.Nombre?.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ?? false) ||
                     (p.Descripcion?.Contains(filtroTexto, StringComparison.OrdinalIgnoreCase) ?? false));
 
-            int cardW = LogicalToDeviceUnits(246);
-            int cardH = LogicalToDeviceUnits(250);
-            int cardMargin = LogicalToDeviceUnits(6);
+            int cardW = LogicalToDeviceUnits(266);
+            int cardH = LogicalToDeviceUnits(258);
+            int cardMargin = LogicalToDeviceUnits(8);
             int fotoInset = LogicalToDeviceUnits(1);
             int fotoW = cardW - (fotoInset * 2);
             int fotoH = LogicalToDeviceUnits(108);
-            int padX = LogicalToDeviceUnits(12);
+            int padX = LogicalToDeviceUnits(14);
             int contentW = cardW - (padX * 2);
             int badgeRightMargin = LogicalToDeviceUnits(20);
             int badgeTop = LogicalToDeviceUnits(8);
@@ -676,18 +904,18 @@ namespace Hotel.WindowsForms.Views
             int badgePadY = LogicalToDeviceUnits(4);
             int badgeMinH = LogicalToDeviceUnits(20);
             float badgeRadius = LogicalToDeviceUnits(10);
-            float fotoRadius = LogicalToDeviceUnits(9);
-            int yNombre = LogicalToDeviceUnits(116);
-            int hNombre = LogicalToDeviceUnits(22);
-            int yCat = LogicalToDeviceUnits(139);
-            int hCat = LogicalToDeviceUnits(17);
+            float fotoRadius = LogicalToDeviceUnits(7);
+            int yNombre = LogicalToDeviceUnits(118);
+            int hNombre = LogicalToDeviceUnits(21);
+            int yCat = LogicalToDeviceUnits(140);
+            int hCat = LogicalToDeviceUnits(16);
             int yDesc = LogicalToDeviceUnits(158);
-            int hDesc = LogicalToDeviceUnits(36);
-            int yPrecio = LogicalToDeviceUnits(206);
-            int wPrecio = LogicalToDeviceUnits(92);
+            int hDesc = LogicalToDeviceUnits(38);
+            int yPrecio = LogicalToDeviceUnits(212);
+            int wPrecio = LogicalToDeviceUnits(122);
             int hPrecio = LogicalToDeviceUnits(26);
-            int xBtn = padX + wPrecio + LogicalToDeviceUnits(4);
-            int yBtn = LogicalToDeviceUnits(202);
+            int xBtn = padX + wPrecio + LogicalToDeviceUnits(6);
+            int yBtn = LogicalToDeviceUnits(208);
             int wBtn = cardW - xBtn - padX;
             int hBtn = LogicalToDeviceUnits(34);
 
@@ -699,7 +927,7 @@ namespace Hotel.WindowsForms.Views
             {
                 foreach (var p in visibles)
                 {
-                    Image fotoActual = ImagenPlatilloHelper.ObtenerImagenPorCategoria(p.CategoriaNombre);
+                    Image fotoActual = ImagenPlatilloHelper.ObtenerImagenInicialPlatillo(p.ImagenUrl, p.CategoriaNombre);
 
                     var card = new Panel
                     {
@@ -753,7 +981,7 @@ namespace Hotel.WindowsForms.Views
                     var lblCat = new Label
                     {
                         Text = p.CategoriaNombre ?? "Cocina",
-                        ForeColor = UiTheme.DoradoHotel,
+                        ForeColor = UiTheme.TextoSecundario,
                         Font = _fontCardCategoria,
                         Location = new Point(padX, yCat),
                         Size = new Size(contentW, hCat),
@@ -789,7 +1017,7 @@ namespace Hotel.WindowsForms.Views
                     card.Controls.AddRange([btnAgregar, lblPrecio, lblDesc, lblCat, lblNombre, pnlFoto]);
                     flpMenu.Controls.Add(card);
 
-                    if (!string.IsNullOrWhiteSpace(p.ImagenUrl))
+                    if (ImagenPlatilloHelper.RequiereCargaAsincrona(p.ImagenUrl))
                         fotosPendientes.Add((p, pnlFoto, img => { fotoActual = img; }));
                 }
             }
@@ -847,7 +1075,36 @@ namespace Hotel.WindowsForms.Views
 
             decimal sub = _carrito.Sum(x => x.Platillo.Precio * x.Cantidad);
             decimal recargo = rdoRoomService.Checked ? Math.Round(sub * 0.10m, 2) : 0m;
-            lblTotalPedido.Text = $"Subtotal: {sub:C2} | Recargo: {recargo:C2} | Total: {(sub + recargo):C2}";
+            lblTotalPedido.Text = $"Subtotal: {sub:C2}   ·   Servicio: {recargo:C2}   ·   Total: {(sub + recargo):C2}";
+
+            if (_carrito.Count == 0)
+            {
+                _lblTiempoEstimado.Text = "Tiempo estimado: seleccione sus platillos o bebidas del menú.";
+            }
+            else
+            {
+                int minEst = CalcularMinutosEstimadosCarrito();
+                if (!_pedidoEnEdicionId.HasValue && !_horaDeseadaPersonalizada)
+                {
+                    _actualizandoHoraInterna = true;
+                    try
+                    {
+                        dtpFechaHoraDeseada.Value = ClampFechaPicker(DateTime.Now.AddMinutes(minEst), dtpFechaHoraDeseada);
+                    }
+                    finally
+                    {
+                        _actualizandoHoraInterna = false;
+                    }
+                }
+
+                string mesaDestino = string.IsNullOrWhiteSpace(txtMesa.Text)
+                    ? ObtenerSiguienteMesaDisponible()
+                    : txtMesa.Text.Trim();
+                string destino = rdoRoomService.Checked ? "en su habitación" : $"en mesa {mesaDestino}";
+                _lblTiempoEstimado.Text = $"Entrega estimada: ~{minEst} min {destino} ({DateTime.Now.AddMinutes(minEst):HH:mm})";
+            }
+
+            ActualizarTextoAccionYGuia();
         }
 
         internal void EditarComandaSeleccionada()
@@ -908,7 +1165,15 @@ namespace Hotel.WindowsForms.Views
                 : ped.FechaHoraDeseada.Kind == DateTimeKind.Unspecified
                     ? DateTime.SpecifyKind(ped.FechaHoraDeseada, DateTimeKind.Utc).ToLocalTime()
                     : ped.FechaHoraDeseada.ToLocalTime();
-            dtpFechaHoraDeseada.Value = ClampFechaPicker(fechaLocal, dtpFechaHoraDeseada);
+            _actualizandoHoraInterna = true;
+            try
+            {
+                dtpFechaHoraDeseada.Value = ClampFechaPicker(fechaLocal, dtpFechaHoraDeseada);
+            }
+            finally
+            {
+                _actualizandoHoraInterna = false;
+            }
 
             btnEnviarPedido.Text = $"Guardar pedido #{ped.Id}";
             btnLimpiarCarrito.Text = "Cancelar ed.";
@@ -928,16 +1193,17 @@ namespace Hotel.WindowsForms.Views
 
             if (rdoMesa.Checked && string.IsNullOrWhiteSpace(txtMesa.Text))
             {
-                NotificarUsuario("Debe indicar el número de mesa para pedidos en salón.", "Validación", MessageBoxIcon.Warning);
-                return;
+                txtMesa.Text = ObtenerSiguienteMesaDisponible();
             }
 
+            int minEstEnvio = CalcularMinutosEstimadosCarrito();
             var itemsReq = _carrito
                 .Select(x => new CrearPedidoItemModel { PlatilloId = x.Platillo.Id, Cantidad = x.Cantidad })
                 .ToList();
 
             bool esRoomService = rdoRoomService.Checked;
             string? numeroMesa = rdoMesa.Checked ? txtMesa.Text.Trim() : null;
+            string destinoEnvio = esRoomService ? "su habitación" : $"la mesa {numeroMesa}";
             string? instrucciones = string.IsNullOrWhiteSpace(txtInstrucciones.Text) ? null : txtInstrucciones.Text.Trim();
             DateTime fechaDeseadaUtc = dtpFechaHoraDeseada.Value.ToUniversalTime();
             int? pedidoEnEdicion = _pedidoEnEdicionId;
@@ -983,7 +1249,10 @@ namespace Hotel.WindowsForms.Views
 
             if (cboEstadiaActiva.SelectedValue is not int reservaId || reservaId <= 0)
             {
-                NotificarUsuario("No hay ninguna habitación con estadía 'EnCurso' seleccionada.", "Validación", MessageBoxIcon.Warning);
+                NotificarUsuario(
+                    "Para solicitar platillos o bebidas con cargo a su folio, primero debe registrar su llegada en Recepción.",
+                    "Estadía requerida",
+                    MessageBoxIcon.Warning);
                 return;
             }
 
@@ -1015,7 +1284,10 @@ namespace Hotel.WindowsForms.Views
 
                 SalirModoEdicion(limpiarCarrito: true);
                 await CargarComandasAsync(mostrarErrores: true);
-                NotificarUsuario("Pedido enviado a cocina y cargado al folio de la habitación.", "Éxito", MessageBoxIcon.Information);
+                NotificarUsuario(
+                    $"¡Pedido confirmado para {destinoEnvio}!\nTiempo estimado de entrega: ~{minEstEnvio} minutos.\nEl cargo quedó registrado en el folio de la estadía.",
+                    "Pedido en preparación",
+                    MessageBoxIcon.Information);
             }
             finally
             {
@@ -1027,15 +1299,24 @@ namespace Hotel.WindowsForms.Views
         {
             _pedidoEnEdicionId = null;
             cboEstadiaActiva.Enabled = true;
-            btnEnviarPedido.Text = "Cargar a habitación";
             btnLimpiarCarrito.Text = "Vaciar";
             if (limpiarCarrito)
             {
                 _carrito.Clear();
                 txtInstrucciones.Clear();
                 txtMesa.Clear();
-                dtpFechaHoraDeseada.Value = ClampFechaPicker(DateTime.Now.AddMinutes(20), dtpFechaHoraDeseada);
+                _horaDeseadaPersonalizada = false;
+                _actualizandoHoraInterna = true;
+                try
+                {
+                    dtpFechaHoraDeseada.Value = ClampFechaPicker(DateTime.Now.AddMinutes(20), dtpFechaHoraDeseada);
+                }
+                finally
+                {
+                    _actualizandoHoraInterna = false;
+                }
             }
+            ActualizarModoEntregaUI(asignarMesaSiVacio: rdoMesa.Checked);
             ActualizarTotalCarrito();
         }
 
@@ -1113,12 +1394,13 @@ namespace Hotel.WindowsForms.Views
 
         private void EnlazarComandas(List<PedidoRestauranteModel> pedidos)
         {
+            _comandasActuales = pedidos?.ToList() ?? new List<PedidoRestauranteModel>();
             int? pedidoPrevioId = ObtenerComandaSeleccionada()?.Id;
 
             _actualizandoComandas = true;
             try
             {
-                dgvComandas.DataSource = pedidos.ToList();
+                dgvComandas.DataSource = _comandasActuales;
 
                 if (dgvComandas.Rows.Count > 0)
                 {
@@ -1261,6 +1543,13 @@ namespace Hotel.WindowsForms.Views
             if (IsDisposed)
                 return;
 
+            void ResetearEstilosTransicion()
+            {
+                UiTheme.EstilizarBotonSecundario(btnCocina);
+                UiTheme.EstilizarBotonSecundario(btnCamino);
+                UiTheme.EstilizarBotonSecundario(btnEntregado);
+            }
+
             if (_operacionEnCurso)
             {
                 btnCocina.Enabled = false;
@@ -1268,6 +1557,7 @@ namespace Hotel.WindowsForms.Views
                 btnEntregado.Enabled = false;
                 btnEditarCmd.Enabled = false;
                 btnCancelarCmd.Enabled = false;
+                ResetearEstilosTransicion();
                 return;
             }
 
@@ -1279,6 +1569,9 @@ namespace Hotel.WindowsForms.Views
                 btnEntregado.Enabled = false;
                 btnEditarCmd.Enabled = false;
                 btnCancelarCmd.Enabled = false;
+                if (EsCliente)
+                    flpAccionesComandas.Visible = false;
+                ResetearEstilosTransicion();
                 return;
             }
 
@@ -1286,11 +1579,49 @@ namespace Hotel.WindowsForms.Views
             bool esEnCocina = string.Equals(ped.EstadoPedido, "EnCocina", StringComparison.OrdinalIgnoreCase);
             bool esEnCamino = string.Equals(ped.EstadoPedido, "EnCamino", StringComparison.OrdinalIgnoreCase);
 
-            btnCocina.Enabled = esRecibido;
-            btnCamino.Enabled = esEnCocina && ped.EsRoomService;
-            btnEntregado.Enabled = esEnCamino || (esEnCocina && !ped.EsRoomService);
+            bool puedeCocina = esRecibido;
+            bool puedeCamino = esEnCocina && ped.EsRoomService;
+            bool puedeEntregado = esEnCamino || (esEnCocina && !ped.EsRoomService);
+
+            btnCocina.Enabled = puedeCocina;
+            btnCamino.Enabled = puedeCamino;
+            btnEntregado.Enabled = puedeEntregado;
             btnEditarCmd.Enabled = esRecibido;
             btnCancelarCmd.Enabled = esRecibido;
+
+            if (EsCliente)
+            {
+                // Para el huésped, ocultar la barra de acciones cuando el pedido ya está en cocina/entregado
+                flpAccionesComandas.Visible = esRecibido;
+                UiTheme.EstilizarBotonSecundario(btnEditarCmd);
+            }
+            else
+            {
+                // Para Recepción/Administración, resaltar únicamente el siguiente paso lógico de cocina
+                flpAccionesComandas.Visible = true;
+                if (puedeCocina)
+                {
+                    UiTheme.EstilizarBotonPrimario(btnCocina);
+                    UiTheme.EstilizarBotonSecundario(btnCamino);
+                    UiTheme.EstilizarBotonSecundario(btnEntregado);
+                }
+                else if (puedeCamino)
+                {
+                    UiTheme.EstilizarBotonSecundario(btnCocina);
+                    UiTheme.EstilizarBotonPrimario(btnCamino);
+                    UiTheme.EstilizarBotonSecundario(btnEntregado);
+                }
+                else if (puedeEntregado)
+                {
+                    UiTheme.EstilizarBotonSecundario(btnCocina);
+                    UiTheme.EstilizarBotonSecundario(btnCamino);
+                    UiTheme.EstilizarBotonPrimario(btnEntregado);
+                }
+                else
+                {
+                    ResetearEstilosTransicion();
+                }
+            }
         }
 
         private void EstablecerOperacionEnCurso(bool enCurso)
