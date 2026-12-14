@@ -12,7 +12,7 @@ Proyecto de Programación III desarrollado en C# (.NET 10) con Arquitectura Limp
 - `Hotel.Api`: API REST con autenticación JWT Bearer, Swagger y `HotelHub` (SignalR) para actualizar pantallas en tiempo real.
 - `Hotel.WindowsForms`: aplicación de escritorio que consume únicamente la API vía `HttpClient` y SignalR, sin referencias a base de datos ni a las capas internas.
 - `Hotel.Tests`: pruebas unitarias, de integración y de interfaz WinForms con xUnit.
-- `Documentacion/`: diagrama entidad-relación, diagrama de arquitectura, decisiones de diseño (`IEnumerable` vs `IQueryable`), manual de usuario, manual técnico, diagramas de flujo, guía de demostración y presentación de 10 diapositivas (`.pptx` y `.html`).
+- `Documentacion/`: diagrama entidad-relación, diagrama de arquitectura, decisiones de diseño (`IEnumerable` vs `IQueryable`), manual de usuario, manual técnico, diagramas de flujo, guía de demostración, diagramas de flujos de comunicación en PowerPoint (`Diagrama_Flujos_Comunicacion_Sistema.pptx`) y presentación para exposición en clase (`Presentacion_Hotel_Costa_Dorada.pptx`).
 
 ## Cómo ejecutar el proyecto
 

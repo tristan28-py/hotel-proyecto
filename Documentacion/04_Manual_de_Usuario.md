@@ -1,7 +1,7 @@
 # Manual de Usuario — Sistema de Reservaciones y Gestión Hotelera
 
 **Sistema:** Hotel Costa Dorada — Gestión Integral Hotelera y Restaurante  
-**Versión del documento:** 2.0 (Edición Final)  
+**Versión del documento:** 3.0 (Edición de Entrega Final)  
 **Plataforma:** Aplicación de escritorio Windows Forms (.NET 10) conectada a ASP.NET Core Web API  
 **Moneda e impuestos:** Colones costarricenses (`₡`, cultura `es-CR`) · IVA configurable (13% por defecto)  
 **Perfiles cubiertos:** Administrador · Recepcionista · Cliente (Huésped)
@@ -27,6 +27,7 @@
    - [6.9 Reportes Estadísticos y Exportación](#69-reportes-estadísticos-y-exportación-solo-administrador)
    - [6.10 Portal del Huésped](#610-portal-del-huésped-solo-cliente)
    - [6.11 Gestión de Usuarios](#611-gestión-de-usuarios-solo-administrador)
+   - [6.12 Auditoría Operativa en Vivo](#612-auditoría-operativa-en-vivo-administrador-y-recepcionista)
 7. [Motor de tarifas y ejemplo práctico de cálculo](#7-motor-de-tarifas-y-ejemplo-práctico-de-cálculo)
 8. [Asistente de soporte en tiempo real](#8-asistente-de-soporte-en-tiempo-real)
 9. [Flujos rápidos de operación diaria](#9-flujos-rápidos-de-operación-diaria)
@@ -68,19 +69,18 @@ Antes de abrir la aplicación de escritorio, asegúrese de que:
 Al abrir la aplicación se muestra la pantalla **`FrmLogin`**, dividida en dos pestañas:
 
 ### 3.1 Iniciar sesión con una cuenta existente
-1. Verifique en la barra inferior del formulario la URL del servidor API (por defecto `http://localhost:5295`). Si el servidor corre en otra dirección o puerto, puede editarla directamente ahí antes de iniciar sesión.
-2. En la pestaña **Iniciar sesión**, escriba su **Usuario** y **Contraseña**.
-3. Presione el botón **Ingresar** o pulse la tecla `Enter`.
-4. El sistema validará sus credenciales y abrirá automáticamente el tablero correspondiente a su rol.
+1. En la pestaña **Iniciar sesión**, escriba su **Usuario** y **Contraseña**. (La configuración avanzada de URL del servidor permanece oculta por defecto para una apariencia limpia; el personal técnico puede alternarla con `Ctrl + Shift + S`).
+2. Presione el botón **Ingresar** o pulse la tecla `Enter`.
+3. El sistema validará sus credenciales y abrirá automáticamente el tablero correspondiente a su rol.
 
 ### 3.2 Registrarse como nuevo huésped (Auto-registro)
-1. Seleccione la pestaña **Registrarme como huésped**.
-2. Complete los datos obligatorios:
-   - **Tipo de documento** (`Cedula`, `DNI` o `Pasaporte`) y **Número de documento** (único en el sistema).
-   - **Nombres** y **Apellidos**.
-   - **Correo electrónico** (validado en formato estándar) y **Teléfono**.
-   - **Nombre de usuario** y **Contraseña** (mínimo 6 caracteres).
-3. Presione **Crear cuenta**. El sistema creará el perfil de cliente y su cuenta de usuario, e iniciará sesión automáticamente en el **Portal del Huésped**.
+1. Seleccione la pestaña **Crear cuenta**.
+2. Complete en orden los 7 campos obligatorios marcados con `*`:
+   - **Documento (`*`):** Tipo (`Cédula`, `DNI` o `Pasaporte`) y número único en el sistema.
+   - **Nombres (`*`)** y **Apellidos (`*`)**.
+   - **Correo (`*`)** (validado en formato estándar) y **Teléfono (`*`)**.
+   - **Usuario (`*`)** (entre 3 y 50 caracteres sin espacios) y **Contraseña (`*`)** (mínimo 6 caracteres).
+3. Presione **Crear cuenta de huésped**. Si falta algún dato, el sistema señalará todos los campos pendientes de arriba hacia abajo de una sola vez. Cuando todo esté completo, creará su perfil de huésped y abrirá el **Portal del Huésped**.
 
 ### 3.3 Cuentas iniciales precargadas
 
@@ -112,7 +112,8 @@ La interfaz adapta automáticamente el menú lateral, las acciones visibles y el
 | Restaurante — Realizar pedidos a habitación/mesa | Sí | Sí | Sí (solo su estadía `EnCurso`) |
 | Restaurante — Cambiar estado de comandas cocina | Sí | Sí | No |
 | Reportes (6 pestañas) y Exportar Excel / PDF | Sí | No | No |
-| Gestión de Usuarios (crear / activar / desactivar) | Sí | No | No |
+| Auditoría Operativa en Vivo (`FrmAuditoriaOperativa`) | Sí | Sí | No |
+| Gestión de Usuarios (crear / activar / desactivar / eliminar) | Sí | No | No |
 | Asistente de Soporte en tiempo real | Contexto completo | Contexto operativo | Contexto estrictamente personal |
 
 ---
@@ -226,33 +227,33 @@ Permite modificar fechas, habitación, cantidad de huéspedes, hora de llegada u
 
 ---
 
-### 6.6 Check-in, Check-out, Pagos y Facturación (Administrador y Recepcionista)
+### 6.6 Recepción, Salidas, Pagos y Folio (Administrador y Recepcionista)
 **Formulario:** `FrmCheckInOut`
 
-Es el centro de operaciones de recepción y caja.
+Es el centro de operaciones guiado por etapas de recepción y caja: al seleccionar una reservación, la barra de paso indica la etapa actual y muestra únicamente los paneles correspondientes (evitando confusión con botones que no aplican al estado vigente).
 
 #### Búsqueda y filtros
 Filtre reservaciones por código (`RES-...`), nombre o documento del cliente, habitación, estado o rango de fechas. Al seleccionar una reservación, la pantalla carga su **Estado de Cuenta Unificado** (hospedaje + ajustes + consumos de restaurante − pagos realizados = saldo pendiente) y habilita dos pestañas inferiores: **Pagos y abonos** y **Consumos de restaurante**.
 
-#### A. Registrar Check-in
-- **Requisito:** la reservación debe estar en estado **`Confirmada`** y dentro de la ventana de fechas de la estadía.
-- **Pasos:** seleccione la reserva, registre los nombres de **Acompañantes** (si hay) y las **Llaves magnéticas asignadas** (ej. `Llave 201-A, 201-B`), y presione **Realizar Check-in**.
-- **Resultado:** la reserva pasa a **`EnCurso`**, se registra la fecha/hora real de llegada y la habitación cambia automáticamente a **`Ocupada`**.
+#### A. Confirmar llegada (Check-in)
+- **Requisito:** la reservación debe figurar como **`En espera de llegada`** (estado interno `Confirmada`) y dentro de la ventana de fechas de la estadía.
+- **Pasos:** seleccione la reserva, registre los nombres de **Acompañantes** (si hay) y las **Llaves magnéticas asignadas** (ej. `Llave 201-A, 201-B`), y presione **Confirmar llegada**.
+- **Resultado:** la reserva pasa a **`En curso`**, se registra la fecha/hora real de llegada, la habitación cambia automáticamente a **`Ocupada`** y el huésped queda habilitado para pedir en el Restaurante.
 
 #### B. Registrar Pagos / Abonos parciales y emitir comprobante PDF
-- **Pasos:** ingrese el monto a abonar (debe ser `> 0` y no exceder el saldo pendiente), elija el método de pago y escriba la referencia si es tarjeta o transferencia. Presione **Registrar pago**.
-- Si una reserva en estado `PendientePago` acumula abonos mayores o iguales al anticipo mínimo (30%), pasa automáticamente a **`Confirmada`**.
+- **Pasos:** ingrese el monto a abonar (debe ser `> 0` y no exceder el saldo pendiente), elija el método de pago (*Efectivo*, *Tarjeta de crédito*, *Tarjeta de débito* o *Transferencia bancaria*) y escriba la referencia si es tarjeta o transferencia. Presione **Registrar abono**.
+- Si una reserva en estado `Pendiente` (`PendientePago`) acumula abonos mayores o iguales al anticipo mínimo (30%), pasa automáticamente a **`En espera de llegada`** (`Confirmada`).
 - **Imprimir comprobante PDF:** seleccione cualquier pago en la pestaña **Pagos y abonos** y presione **Imprimir comprobante PDF** para generar y guardar el recibo o factura desglosada.
 - **Inmutabilidad:** los pagos confirmados nunca se eliminan físicamente, preservando la auditoría contable.
 
-#### C. Registrar Check-out y factura final
-- **Requisitos:** la reservación debe estar **`EnCurso`** y **no debe tener comandas de restaurante abiertas** (en estado `Recibido`, `EnCocina` o `EnCamino`).
+#### C. Finalizar salida y factura final (Check-out)
+- **Requisitos:** la reservación debe estar **`En curso`** y **no debe tener comandas de restaurante abiertas** (en estado `Recibido`, `EnCocina` o `EnCamino`).
 - **Pasos:**
   1. Inspeccione el detalle de hospedaje y la pestaña **Consumos de restaurante**.
-  2. Si aplica un cargo o descuento autorizado en la inspección de salida (por ejemplo, minibar o daño), ingréselo en **Ajustes de Check-out**.
-  3. Si queda saldo pendiente, seleccione el método de pago y referencia para liquidar el 100% de la cuenta en el mismo paso.
-  4. Presione **Realizar Check-out**.
-- **Resultado:** el sistema registra la hora real de salida, cobra el saldo final, emite el número único de factura final (`FAC-...`) con opción de guardarla en PDF, marca la reservación como **`Completada`** y pasa automáticamente la habitación a **`EnLimpieza`**.
+  2. Si aplica un cargo o descuento autorizado en la inspección de salida (por ejemplo, minibar o daño), ingréselo en **Ajustes / minibar**.
+  3. Si queda saldo pendiente, el panel muestra la liquidación previa para cobrar el 100% del saldo antes de emitir el documento.
+  4. Presione **Finalizar salida y emitir factura**.
+- **Resultado:** el sistema registra la hora real de salida, cobra el saldo final, emite el número único de factura final (`FAC-...`) con opción de guardarla en PDF, marca la reservación como **`Completada`** y pasa automáticamente la habitación a **`En limpieza`**.
 
 #### D. Cancelar reservación
 Disponible para reservas en estado `PendientePago` o `Confirmada` (previa confirmación del usuario). Si la habitación figuraba como `Reservada` para esa estadía, se libera automáticamente.
@@ -262,7 +263,7 @@ Disponible para reservas en estado `PendientePago` o `Confirmada` (previa confir
 ### 6.7 Catálogo de Platillos y Categorías (Solo Administrador)
 **Formulario:** `FrmPlatillos`
 
-Contiene dos pestañas para gestionar la oferta gastronómica (6 categorías y 12 platillos iniciales):
+Contiene dos pestañas para gestionar la oferta gastronómica (6 categorías y 30 platillos del menú de Playa Conchal con fotografías locales):
 
 - **Pestaña Platillos:** permita crear, editar y activar/desactivar platillos indicando categoría, nombre, descripción, precio en colones (`₡`), tiempo estimado de preparación en minutos, disponibilidad actual e imagen opcional.
   - *Regla de protección:* no es posible desactivar un platillo que forme parte de un pedido actualmente abierto en cocina.
@@ -275,23 +276,23 @@ Contiene dos pestañas para gestionar la oferta gastronómica (6 categorías y 1
 **Formulario:** `FrmRestauranteHuespedes`
 
 #### Realizar un nuevo pedido
-1. Seleccione la **estadía activa (`EnCurso`)** a la que se cargará el consumo (para el rol `Cliente`, solo aparecen sus propias estadías activas).
-2. Explore las tarjetas visuales del menú por categoría y agregue uno o varios platillos indicando las cantidades.
-3. Configure los detalles de entrega:
-   - **Modalidad:** **Room Service** (entrega a la habitación con recargo automático del **10%** por servicio) o **Mesa en restaurante** (especificando número de mesa, sin recargo).
-   - **Fecha y hora deseada:** dentro del horario de restaurante (`06:00` a `23:00`).
-   - **Instrucciones especiales:** alergias, término de cocción o notas del huésped.
-4. Revise el subtotal, recargo (si aplica) y total en colones, y presione **Confirmar pedido**.
-5. El importe se suma automáticamente al folio de la habitación para pagarse en la liquidación unificada (sin requerir efectivo inmediato).
+1. **Verificación de estadía activa:** si es huésped (`Cliente`), el sistema muestra directamente su habitación activa en curso (o le avisa si su reservación sigue **`En espera de llegada`** en Recepción). Si tiene varias habitaciones activas o es personal de recepción/admin, puede elegirla en el desplegable.
+2. Explore las tarjetas visuales del menú por categoría o buscador y agregue uno o varios platillos con **`+ Agregar`**.
+3. Configure la modalidad y revise el **tiempo estimado en vivo**:
+   - **A mi habitación (+10%):** aplica recargo de servicio a habitación y calcula preparación + traslado.
+   - **Mesa en salón (auto):** asigna automáticamente la primera mesa libre (`M-01`..`M-15`) según las comandas activas de cocina y calcula la demora estimada en minutos.
+   - **Entrega deseada e instrucciones:** dentro del horario de restaurante (`06:00` a `23:00`), con notas para cocina.
+4. Presione el botón principal (**`Pedir a habitación`** o **`Pedir en mesa M-XX`**). El importe se suma automáticamente al folio de la estadía y muestra confirmación con destino y tiempo aproximado de entrega.
 
 #### Modificar o cancelar un pedido
 - Un pedido **solo puede modificarse o cancelarse mientras se encuentre en estado `Recibido`** (y con al menos **15 minutos** de anticipación si fue programado para una hora futura).
-- Al cancelar, el sistema solicita confirmación explícita. Una vez que cocina toma el pedido (`EnCocina`), ya no puede alterarse ni cancelarse.
+- Al cancelar, el sistema solicita confirmación explícita. Una vez que cocina toma el pedido (`En cocina`), ya no puede alterarse ni cancelarse.
 
-#### Seguimiento de comandas (Solo Administrador y Recepcionista)
-En la pestaña de comandas, el personal puede filtrar pedidos por estado, fecha y habitación, y avanzar su preparación respetando la secuencia estricta:
-- **Room Service:** `Recibido` → `EnCocina` → `EnCamino` → `Entregado`
-- **Mesa en salón:** `Recibido` → `EnCocina` → `Entregado`
+#### Seguimiento de comandas
+- **Huéspedes (`Cliente`):** visualizan una lista limpia de sus propios pedidos y su avance en tiempo real, con botón **`Actualizar`**.
+- **Personal (`Administrador` y `Recepcionista`):** dispone de filtros por estado, rango de fechas y habitación, resaltando automáticamente el **siguiente paso lógico** de la comanda seleccionada:
+  - **A la habitación:** `Recibido` → `En cocina` → `En camino` → `Entregado`
+  - **Mesa en salón:** `Recibido` → `En cocina` → `Entregado`
 
 ---
 
@@ -316,10 +317,10 @@ Reúne los 6 reportes estratégicos del hotel en pestañas independientes, con f
 ### 6.10 Portal del Huésped (Solo Cliente)
 **Formulario:** `FrmPortalHuesped`
 
-Interfaz diseñada exclusivamente para que el huésped autogestione su experiencia:
+Interfaz diseñada en 3 pasos claros (`1. Fechas y huéspedes → 2. Seleccione su suite → 3. Resumen y confirmación`):
 
-- **Pestaña Explorar Suites:** muestra las habitaciones disponibles para las fechas y cantidad de huéspedes elegidas, con fotografía, amenidades y precio por noche. Al seleccionar una suite se calcula la cotización desglosada y el cliente puede confirmar su reservación (e incluso abonar el anticipo con tarjeta o transferencia).
-- **Pestaña Mis Reservaciones:** muestra únicamente las reservaciones pertenecientes al huésped autenticado, su estado, historial de pagos, saldo pendiente y botón para cancelar si aún está permitido. Por seguridad, el cliente nunca puede ver datos de otros huéspedes ni registrar pagos en efectivo desde su cuenta.
+- **Pestaña Explorar Suites:** muestra las habitaciones disponibles con fotografía real, amenidades y tarifa por noche. Al pulsar **`Reservar esta suite`**, se abre un calendario interactivo para confirmar fecha de entrada, salida y huéspedes; luego el panel derecho muestra el desglose financiero alineado y el botón principal **`Confirmar reservación`**. Al crearla con el 30% de anticipo, el sistema informa claramente que la reserva queda **`En espera de llegada`** hasta que Recepción registre su ingreso.
+- **Pestaña Mis Reservaciones:** muestra únicamente las reservaciones pertenecientes al huésped autenticado, su estado legible (`Pendiente`, `En espera de llegada`, `En curso`, `Completada`), historial de pagos con formato amigable, saldo pendiente y botón para cancelar si aún está permitido.
 
 ---
 
@@ -327,8 +328,18 @@ Interfaz diseñada exclusivamente para que el huésped autogestione su experienc
 **Formulario:** `FrmUsuarios`
 
 Permite administrar las cuentas de acceso del sistema:
-- **Crear usuario:** defina nombre completo, nombre de usuario único, contraseña (almacenada con hash seguro PBKDF2-SHA256) y rol (`Administrador`, `Recepcionista` o `Cliente`). Si el rol es `Cliente`, seleccione el registro de cliente al que se vinculará la cuenta.
+- **Crear usuario:** defina nombre completo, nombre de usuario único, contraseña (almacenada con hash seguro PBKDF2-SHA256) y rol (`Administrador`, `Recepcionista` o `Cliente`). Si el rol es `Cliente`, seleccione el registro de cliente sin cuenta activa al que se vinculará.
 - **Activar / Desactivar cuentas:** suspende o reactiva accesos de forma inmediata (la API rechaza tokens de usuarios desactivados en su siguiente solicitud). Por seguridad, el sistema **no permite desactivar su propia sesión activa ni desactivar al último Administrador activo**.
+- **Eliminar usuario:** permite borrar cuentas de prueba o personal temporal que no tengan reservaciones dependientes, solicitando confirmación explícita y bloqueando automáticamente la eliminación de la cuenta propia, del último administrador activo o de usuarios vinculados a huéspedes con reservaciones.
+
+---
+
+### 6.12 Auditoría Operativa en Vivo (Administrador y Recepcionista)
+**Formulario:** `FrmAuditoriaOperativa`
+
+Accesible desde el menú lateral (**`Auditoría en vivo`**) para monitorear la operación del hotel en tiempo real:
+- **Tarjetas KPI y alertas:** resume el total de eventos registrados, movimientos de recepción/reservas/pagos, eventos de restaurante y alertas operativas pendientes.
+- **Bitácora en vivo (`SignalR`):** muestra hora, módulo, acción, usuario responsable, rol y detalle de cada movimiento conforme ocurre, con filtros por módulo (`Todos`, `Reservaciones`, `Habitaciones`, `Restaurante`, `Pagos`) y buscador instantáneo por texto.
 
 ---
 
