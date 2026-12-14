@@ -76,8 +76,8 @@
               <label for="reg-tipo-doc">Tipo de documento</label>
               <select id="reg-tipo-doc">
                 <option value="Cedula">Cédula</option>
+                <option value="DNI">DNI</option>
                 <option value="Pasaporte">Pasaporte</option>
-                <option value="DIMEX">DIMEX</option>
               </select>
             </div>
             <div class="form-group">
@@ -250,15 +250,14 @@
                   <div class="form-group">
                     <label for="reserva-metodo-pago">Forma de pago</label>
                     <select id="reserva-metodo-pago">
-                      <option value="TarjetaCredito">TarjetaCredito</option>
-                      <option value="TarjetaDebito">TarjetaDebito</option>
-                      <option value="SinpeMovil">SinpeMovil</option>
-                      <option value="Transferencia">Transferencia</option>
+                      <option value="TarjetaCredito">Tarjeta de crédito</option>
+                      <option value="TarjetaDebito">Tarjeta de débito</option>
+                      <option value="TransferenciaBancaria">Transferencia bancaria</option>
                     </select>
                   </div>
                   <div class="form-group">
                     <label for="reserva-referencia">Referencia de pago</label>
-                    <input id="reserva-referencia" type="text" placeholder="Opcional" />
+                    <input id="reserva-referencia" type="text" placeholder="Automática si se deja vacía" />
                   </div>
                 </div>
 
@@ -349,6 +348,7 @@
 
             <aside class="side-panel">
               <div id="rec-folio-box" class="folio-box">Seleccione una reservación de la tabla para operar Check-in, abonos o Check-out.</div>
+              <div id="rec-step-banner" class="inline-alert warn hidden"></div>
 
               <div class="section-block" style="border-top:none;margin-top:0;padding-top:0;">
                 <p class="section-block-title">1. Registro de llegada y reserva</p>
@@ -378,10 +378,9 @@
                     <label for="rec-abono-metodo">Método</label>
                     <select id="rec-abono-metodo">
                       <option value="Efectivo">Efectivo</option>
-                      <option value="TarjetaCredito">TarjetaCredito</option>
-                      <option value="TarjetaDebito">TarjetaDebito</option>
-                      <option value="SinpeMovil">SinpeMovil</option>
-                      <option value="Transferencia">Transferencia</option>
+                      <option value="TarjetaCredito">Tarjeta de crédito</option>
+                      <option value="TarjetaDebito">Tarjeta de débito</option>
+                      <option value="TransferenciaBancaria">Transferencia bancaria</option>
                     </select>
                   </div>
                 </div>
@@ -457,10 +456,9 @@
                     <label for="nr-metodo">Método</label>
                     <select id="nr-metodo">
                       <option value="Efectivo">Efectivo</option>
-                      <option value="TarjetaCredito">TarjetaCredito</option>
-                      <option value="TarjetaDebito">TarjetaDebito</option>
-                      <option value="SinpeMovil">SinpeMovil</option>
-                      <option value="Transferencia">Transferencia</option>
+                      <option value="TarjetaCredito">Tarjeta de crédito</option>
+                      <option value="TarjetaDebito">Tarjeta de débito</option>
+                      <option value="TransferenciaBancaria">Transferencia bancaria</option>
                     </select>
                   </div>
                   <div class="form-group">
@@ -488,8 +486,8 @@
                 <option value="Disponible">Disponible</option>
                 <option value="Ocupada">Ocupada</option>
                 <option value="Reservada">Reservada</option>
-                <option value="Limpieza">Limpieza</option>
-                <option value="Mantenimiento">Mantenimiento</option>
+                <option value="EnLimpieza">En limpieza</option>
+                <option value="EnMantenimiento">En mantenimiento</option>
                 <option value="Bloqueada">Bloqueada</option>
               </select>
             </div>
@@ -664,9 +662,9 @@
                   <div class="form-group">
                     <label for="cli-tipo-doc">Documento</label>
                     <select id="cli-tipo-doc">
-                      <option value="Cedula">Cedula</option>
+                      <option value="Cedula">Cédula</option>
+                      <option value="DNI">DNI</option>
                       <option value="Pasaporte">Pasaporte</option>
-                      <option value="DIMEX">DIMEX</option>
                     </select>
                   </div>
                   <div class="form-group">

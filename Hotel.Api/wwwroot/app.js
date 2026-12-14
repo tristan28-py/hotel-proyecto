@@ -101,13 +101,41 @@
     return rol === "Administrador" || rol === "Recepcionista";
   }
 
-  function showToast(msg, isError = false) {
+  const recentToasts = new Map();
+
+  function showToast(msg, isError = false, dedupeKey = null) {
+    if (!msg) return;
+    if (dedupeKey) {
+      const now = Date.now();
+      const prev = recentToasts.get(dedupeKey);
+      if (prev && now - prev < 2500) return;
+      recentToasts.set(dedupeKey, now);
+    }
     const box = $("toast-container");
     const el = document.createElement("div");
     el.className = "toast" + (isError ? " error" : "");
     el.textContent = msg;
     box.appendChild(el);
     setTimeout(() => el.remove(), 4200);
+  }
+
+  function generarReferencia(prefijo) {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    const ss = String(d.getSeconds()).padStart(2, "0");
+    return `${prefijo}-${hh}${mm}${ss}`;
+  }
+
+  function flattenValidationErrors(errors) {
+    if (!errors || typeof errors !== "object") return "";
+    const msgs = [];
+    Object.keys(errors).forEach((k) => {
+      const v = errors[k];
+      if (Array.isArray(v)) msgs.push(...v);
+      else if (typeof v === "string") msgs.push(v);
+    });
+    return msgs.join(" ");
   }
 
   function setInlineAlert(id, msg) {
@@ -148,10 +176,20 @@
       case "Disponible": return "chip-ok";
       case "Ocupada":
       case "Reservada": return "chip-info";
+      case "EnLimpieza":
       case "Limpieza": return "chip-warn";
+      case "EnMantenimiento":
       case "Mantenimiento":
       case "Bloqueada": return "chip-danger";
       default: return "chip-muted";
+    }
+  }
+
+  function habitacionEstadoLabel(estado) {
+    switch (estado) {
+      case "EnLimpieza": return "En limpieza";
+      case "EnMantenimiento": return "En mantenimiento";
+      default: return estado || "—";
     }
   }
 
@@ -162,11 +200,16 @@
       headers["Authorization"] = `Bearer ${state.session.token}`;
     }
 
-    const res = await fetch(path, {
-      method: options.method || "GET",
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined
-    });
+    let res;
+    try {
+      res = await fetch(path, {
+        method: options.method || "GET",
+        headers,
+        body: options.body !== undefined ? JSON.stringify(options.body) : undefined
+      });
+    } catch {
+      throw new Error("No se pudo conectar con el servidor. Verifique la conexión.");
+    }
 
     if (res.status === 401 && !options.skipAuthReset) {
       cerrarSesion("Su sesión expiró. Ingrese nuevamente.");
@@ -181,7 +224,10 @@
     }
 
     if (!res.ok || (payload && payload.success === false)) {
-      throw new Error((payload && payload.message) ? payload.message : `Error HTTP ${res.status}`);
+      const msg =
+        (payload && (payload.error || payload.message || flattenValidationErrors(payload.errors) || payload.title)) ||
+        `Error HTTP ${res.status}`;
+      throw new Error(msg);
     }
 
     return payload && payload.data !== undefined ? payload.data : payload;
@@ -455,10 +501,17 @@
       .withAutomaticReconnect()
       .build();
 
-    ["ReservacionesActualizadas", "HabitacionesActualizadas", "RestauranteActualizado", "DashboardActualizado"].forEach((ev) => {
+    ["ReservacionesActualizadas", "HabitacionesActualizadas", "RestauranteActualizado", "DashboardActualizado", "EventoOperativoRegistrado"].forEach((ev) => {
       conn.on(ev, (payload) => {
-        if (payload && payload.resumen) showToast(payload.resumen);
-        refrescarVistaActual();
+        if (payload && payload.resumen) {
+          const key = `${payload.modulo || ev}:${payload.accion || ""}:${payload.entidadId || ""}:${payload.resumen}`;
+          showToast(payload.resumen, false, key);
+        }
+        try {
+          refrescarVistaActual();
+        } catch {
+          // Ignorar errores transitorios durante refresco en segundo plano
+        }
       });
     });
 
@@ -771,6 +824,10 @@
   async function confirmarReservacionCliente() {
     if (!state.selectedSuite || !state.quote) return;
     const pagar = $("chk-pagar-anticipo").checked;
+    const metodo = $("reserva-metodo-pago").value;
+    const refInput = $("reserva-referencia").value.trim();
+    const referencia = pagar && metodo !== "Efectivo" ? (refInput || generarReferencia("WEB")) : null;
+
     const btn = $("btn-confirmar-reserva");
     btn.disabled = true;
     try {
@@ -784,9 +841,9 @@
           cantidadHuespedes: Number($("filtro-huespedes").value || 2),
           observaciones: $("reserva-observaciones").value.trim() || null,
           confirmarConAnticipo: pagar,
-          montoAnticipoPagado: pagar ? state.quote.montoAnticipoRequerido : 0,
-          metodoPagoAnticipo: pagar ? $("reserva-metodo-pago").value : null,
-          referenciaPagoAnticipo: pagar ? ($("reserva-referencia").value.trim() || null) : null
+          montoAnticipoPagado: pagar ? state.quote.montoAnticipoRequerido : null,
+          metodoPagoAnticipo: pagar ? metodo : null,
+          referenciaPagoAnticipo: referencia
         }
       });
       showToast(`Reservación ${res.codigo} creada (En espera de llegada).`);
@@ -794,6 +851,8 @@
       state.quote = null;
       $("quote-details").classList.add("hidden");
       $("quote-empty").classList.remove("hidden");
+      $("reserva-referencia").value = "";
+      $("reserva-observaciones").value = "";
       await cambiarVista("mis-reservas");
     } catch (err) {
       showToast(err.message, true);
@@ -959,9 +1018,27 @@
     $("rec-acomp").value = r.acompanantes || "";
     $("rec-abono-monto").value = Number(r.saldoPendiente || 0).toFixed(2);
 
+    const hoyStr = formatDateInput(new Date());
+    const enVentana = hoyStr >= r.fechaInicio && hoyStr < r.fechaFin;
+    const banner = $("rec-step-banner");
+    banner.classList.remove("hidden");
+
+    if (r.estado === "PendientePago") {
+      banner.textContent = "Paso siguiente: registre un abono o confirme la reserva antes de confirmar la llegada.";
+    } else if (r.estado === "Confirmada" && !enVentana) {
+      banner.textContent = `Fuera de ventana de llegada (${r.fechaInicio} al ${r.fechaFin}). El Check-in solo se habilita dentro de esas fechas.`;
+    } else if (r.estado === "Confirmada") {
+      banner.textContent = "Listo para Check-in: verifique llaves magnéticas y pulse 'Confirmar llegada'.";
+    } else if (r.estado === "EnCurso") {
+      banner.textContent = "Estadía en curso: puede registrar abonos o completar el Check-out cuando todos los pedidos estén entregados.";
+    } else {
+      banner.textContent = `Reservación ${reservaStatusChip(r.estado).label.toLowerCase()} (solo lectura).`;
+    }
+
     $("btn-rec-confirmar").disabled = r.estado !== "PendientePago";
-    $("btn-rec-checkin").disabled = !(r.estado === "Confirmada" || r.estado === "PendientePago");
+    $("btn-rec-checkin").disabled = r.estado !== "Confirmada";
     $("btn-rec-cancelar").disabled = !(r.estado === "Confirmada" || r.estado === "PendientePago");
+    $("btn-rec-abono").disabled = r.estado === "Cancelada" || r.estado === "Completada";
     $("btn-rec-checkout").disabled = r.estado !== "EnCurso";
 
     try {
@@ -1088,13 +1165,13 @@
             <div class="room-card-body">
               <div class="order-card-head">
                 <strong>${escapeHtml(h.tipoHabitacionNombre || "Suite")}</strong>
-                <span class="status-chip ${habitacionStatusChip(h.estadoOperativo)}">${escapeHtml(h.estadoOperativo)}</span>
+                <span class="status-chip ${habitacionStatusChip(h.estadoOperativo)}">${escapeHtml(habitacionEstadoLabel(h.estadoOperativo))}</span>
               </div>
               <div class="card-meta">${h.capacidadAdultos} adultos · ${h.capacidadNinos} niños</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
                 ${h.estadoOperativo !== "Disponible" ? `<button type="button" class="btn btn-secondary btn-sm btn-hab-estado" data-id="${h.id}" data-estado="Disponible">Disponible</button>` : ""}
-                ${h.estadoOperativo !== "Limpieza" ? `<button type="button" class="btn btn-ghost btn-sm btn-hab-estado" data-id="${h.id}" data-estado="Limpieza">Limpieza</button>` : ""}
-                ${h.estadoOperativo !== "Mantenimiento" ? `<button type="button" class="btn btn-ghost btn-sm btn-hab-estado" data-id="${h.id}" data-estado="Mantenimiento">Mant.</button>` : ""}
+                ${h.estadoOperativo !== "EnLimpieza" ? `<button type="button" class="btn btn-ghost btn-sm btn-hab-estado" data-id="${h.id}" data-estado="EnLimpieza">En limpieza</button>` : ""}
+                ${h.estadoOperativo !== "EnMantenimiento" ? `<button type="button" class="btn btn-ghost btn-sm btn-hab-estado" data-id="${h.id}" data-estado="EnMantenimiento">Mant.</button>` : ""}
               </div>
             </div>
           </article>`).join("")
@@ -1197,7 +1274,7 @@
         $("no-active-stay-banner").classList.remove("hidden");
       } else {
         $("no-active-stay-banner").classList.add("hidden");
-        sel.innerHTML = lista.map((r) => `<option value="${r.id}">Hab. ${escapeHtml(r.habitacionNumero)} · ${escapeHtml(r.clienteNombreCompleto || r.codigo)}</option>`).join("");
+        sel.innerHTML = lista.map((r) => `<option value="${r.id}" data-hab="${escapeHtml(r.habitacionNumero || "")}">Hab. ${escapeHtml(r.habitacionNumero)} · ${escapeHtml(r.clienteNombreCompleto || r.codigo)}</option>`).join("");
       }
       renderCarrito();
     } catch {}
@@ -1280,7 +1357,10 @@
             <div class="card-meta">${escapeHtml(dets)}</div>
             <div class="order-card-head" style="margin-top:6px;">
               <strong>${formatCRC(p.total)}</strong>
-              ${isStaff && chip.next ? `<button type="button" class="btn btn-primary btn-sm btn-next-pedido" data-id="${p.id}" data-next="${chip.next}">${escapeHtml(chip.nextLabel)}</button>` : ""}
+              <div style="display:flex;gap:6px;">
+                ${p.estadoPedido === "Recibido" ? `<button type="button" class="btn btn-danger btn-sm btn-cancel-pedido" data-id="${p.id}">Cancelar</button>` : ""}
+                ${isStaff && chip.next ? `<button type="button" class="btn btn-primary btn-sm btn-next-pedido" data-id="${p.id}" data-next="${chip.next}">${escapeHtml(chip.nextLabel)}</button>` : ""}
+              </div>
             </div>
           </div>`;
       }).join("");
@@ -1290,6 +1370,19 @@
           try {
             await apiRequest(`./api/restaurante/pedidos/${Number(b.dataset.id)}/estado?estado=${encodeURIComponent(b.dataset.next)}`, { method: "PATCH" });
             showToast(`Pedido #${b.dataset.id} actualizado.`);
+            await cargarPedidos();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      });
+
+      wrap.querySelectorAll(".btn-cancel-pedido").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!window.confirm(`¿Cancelar el pedido #${b.dataset.id}?`)) return;
+          try {
+            await apiRequest(`./api/restaurante/pedidos/${Number(b.dataset.id)}/cancelar`, { method: "POST" });
+            showToast(`Pedido #${b.dataset.id} cancelado.`);
             await cargarPedidos();
           } catch (err) {
             showToast(err.message, true);
@@ -1645,19 +1738,22 @@
 
     $("btn-rec-abono").addEventListener("click", async () => {
       if (!state.selectedRecId) return;
-      const monto = Number($("rec-abono-monto").value || 0);
+      const monto = Math.round(Number($("rec-abono-monto").value || 0) * 100) / 100;
       if (monto <= 0) {
         showToast("Ingrese un monto mayor que cero.", true);
         return;
       }
+      const metodo = $("rec-abono-metodo").value;
+      const refInput = $("rec-abono-ref").value.trim();
+      const referencia = metodo !== "Efectivo" ? (refInput || generarReferencia("ABONO")) : null;
       try {
         await apiRequest("./api/pagos", {
           method: "POST",
           body: {
             reservacionId: state.selectedRecId,
             monto,
-            metodoPago: $("rec-abono-metodo").value,
-            referenciaTransaccion: $("rec-abono-ref").value.trim() || null,
+            metodoPago: metodo,
+            referenciaTransaccion: referencia,
             tipoComprobante: "Recibo"
           }
         });
@@ -1672,8 +1768,11 @@
     $("btn-rec-checkout").addEventListener("click", async () => {
       const r = state.recReservas.find((x) => x.id === state.selectedRecId);
       if (!r) return;
-      const ajustes = Number($("rec-co-ajustes").value || 0);
-      const pagoFinal = Math.max(0, Number(r.saldoPendiente || 0) + ajustes);
+      const ajustes = Math.round(Number($("rec-co-ajustes").value || 0) * 100) / 100;
+      const pagoFinal = Math.round(Math.max(0, Number(r.saldoPendiente || 0) + ajustes) * 100) / 100;
+      const metodo = $("rec-abono-metodo").value;
+      const refInput = $("rec-abono-ref").value.trim();
+      const referencia = pagoFinal > 0 && metodo !== "Efectivo" ? (refInput || generarReferencia("CIERRE")) : null;
       try {
         await apiRequest("./api/reservaciones/checkout", {
           method: "POST",
@@ -1681,13 +1780,15 @@
             reservacionId: r.id,
             ajustesCheckOut: ajustes,
             observaciones: $("rec-co-obs").value.trim() || null,
-            montoPagoFinal: pagoFinal,
-            metodoPagoFinal: pagoFinal > 0 ? $("rec-abono-metodo").value : null,
-            referenciaPagoFinal: pagoFinal > 0 ? ($("rec-abono-ref").value.trim() || "CIERRE-CAJA") : null,
+            montoPagoFinal: pagoFinal > 0 ? pagoFinal : null,
+            metodoPagoFinal: pagoFinal > 0 ? metodo : null,
+            referenciaPagoFinal: referencia,
             tipoComprobante: $("rec-co-comp").value,
             rowVersion: r.rowVersion || null
           }
         });
+        $("rec-co-ajustes").value = "0";
+        $("rec-co-obs").value = "";
         showToast(`Salida completada para ${r.codigo}.`);
         await cargarRecepcion();
       } catch (err) {
@@ -1701,6 +1802,9 @@
     $("btn-nr-crear").addEventListener("click", async () => {
       if (!state.nrSelectedRoom || !state.nrQuote) return;
       const pagar = $("nr-chk-anticipo").checked;
+      const metodo = $("nr-metodo").value;
+      const refInput = $("nr-referencia").value.trim();
+      const referencia = pagar && metodo !== "Efectivo" ? (refInput || generarReferencia("WEB")) : null;
       try {
         const res = await apiRequest("./api/reservaciones", {
           method: "POST",
@@ -1712,14 +1816,16 @@
             cantidadHuespedes: Number($("nr-huespedes").value || 2),
             observaciones: $("nr-obs").value.trim() || null,
             confirmarConAnticipo: pagar,
-            montoAnticipoPagado: pagar ? state.nrQuote.montoAnticipoRequerido : 0,
-            metodoPagoAnticipo: pagar ? $("nr-metodo").value : null,
-            referenciaPagoAnticipo: pagar ? ($("nr-referencia").value.trim() || null) : null
+            montoAnticipoPagado: pagar ? state.nrQuote.montoAnticipoRequerido : null,
+            metodoPagoAnticipo: pagar ? metodo : null,
+            referenciaPagoAnticipo: referencia
           }
         });
         showToast(`Reservación ${res.codigo} registrada.`);
         state.nrSelectedRoom = null;
         state.nrQuote = null;
+        $("nr-referencia").value = "";
+        $("nr-obs").value = "";
         $("btn-nr-crear").disabled = true;
         await cambiarVista("recepcion");
       } catch (err) {
@@ -1742,9 +1848,13 @@
     });
     $("btn-vaciar-carrito").addEventListener("click", () => { state.cart = []; renderCarrito(); });
     $("btn-enviar-pedido").addEventListener("click", async () => {
-      const reservaId = Number($("pedido-estadia-select").value || 0);
+      const selEstadia = $("pedido-estadia-select");
+      const reservaId = Number(selEstadia.value || 0);
       if (!reservaId || !state.cart.length) return;
       const esRoom = document.querySelector('input[name="modo-entrega"]:checked').value === "room";
+      const habNum = selEstadia.selectedOptions[0]?.dataset?.hab || "";
+      const mesaInput = $("pedido-mesa").value.trim();
+      const numeroMesa = esRoom ? null : (mesaInput || (habNum ? `Mesa ${habNum}` : "Mesa Salón"));
       $("btn-enviar-pedido").disabled = true;
       try {
         const p = await apiRequest("./api/restaurante/pedidos", {
@@ -1753,7 +1863,7 @@
             reservacionId: reservaId,
             fechaHoraDeseada: new Date(Date.now() + 20 * 60000).toISOString(),
             esRoomService: esRoom,
-            numeroMesa: esRoom ? null : ($("pedido-mesa").value.trim() || null),
+            numeroMesa,
             instruccionesEspeciales: $("pedido-instrucciones").value.trim() || null,
             items: state.cart.map((i) => ({ platilloId: i.platillo.id, cantidad: i.cantidad }))
           }
