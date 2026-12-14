@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hotel Costa Dorada · Playa Conchal</title>
+  <title>Hotel Costa Dorada · Sistema de Gestión Hotelera</title>
   <link rel="stylesheet" href="./styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8.0.7/dist/browser/signalr.min.js" defer></script>
   <script src="./app.js" defer></script>
@@ -11,358 +11,815 @@
 <body>
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- VISTA DE AUTENTICACIÓN -->
+  <!-- =========================================================
+       LOGIN DIVIDIDO (Espejo de FrmLogin.cs)
+       ========================================================= -->
   <section id="auth-view" class="auth-shell">
-    <div class="auth-card">
-      <div class="auth-brand">
-        <span class="brand-kicker">Playa Conchal · Guanacaste, Costa Rica</span>
-        <h1 class="brand-title">Hotel Costa Dorada</h1>
-        <p class="brand-subtitle">Portal web de reservaciones, restaurante y recepción en tiempo real</p>
+    <div class="login-window">
+      <div class="login-brand-pane">
+        <div class="login-brand-content">
+          <h1 class="login-brand-title">Hotel Costa Dorada</h1>
+          <div class="login-bronze-rule"></div>
+          <p class="login-brand-location">Playa Conchal · Guanacaste, Costa Rica</p>
+          <p class="login-brand-note">Gestión de estadías, recepción, restaurante y reservaciones.</p>
+        </div>
       </div>
 
-      <div class="tab-switch" role="tablist" aria-label="Acceso al portal">
-        <button type="button" class="tab-switch-btn active" data-auth-tab="login">Iniciar sesión</button>
-        <button type="button" class="tab-switch-btn" data-auth-tab="registro">Crear cuenta</button>
+      <div class="login-form-pane">
+        <div class="wf-tabs" role="tablist">
+          <button type="button" class="wf-tab-btn active" data-auth-tab="login">Iniciar sesión</button>
+          <button type="button" class="wf-tab-btn" data-auth-tab="registro">Crear cuenta</button>
+        </div>
+
+        <!-- Tab Iniciar sesión -->
+        <form id="login-form" novalidate>
+          <h2 class="login-heading">Bienvenido</h2>
+          <p class="login-subheading">Acceda a su estadía o al panel operativo del hotel.</p>
+
+          <div class="form-group">
+            <label for="login-username">Usuario</label>
+            <input id="login-username" type="text" autocomplete="username" placeholder="Nombre de usuario" />
+            <small class="field-error" id="err-login-username"></small>
+          </div>
+
+          <div class="form-group">
+            <label for="login-password">Contraseña</label>
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="Contraseña" />
+            <small class="field-error" id="err-login-password"></small>
+          </div>
+
+          <div id="login-alert" class="inline-alert hidden" role="alert"></div>
+
+          <button type="submit" id="btn-login" class="btn btn-primary btn-block">Ingresar</button>
+        </form>
+
+        <!-- Tab Crear cuenta (1. Datos personales -> 2. Credenciales) -->
+        <form id="registro-form" class="hidden" novalidate>
+          <p class="login-subheading" style="margin-top:0;margin-bottom:8px;">Complete sus datos para reservar y gestionar su estadía.</p>
+
+          <p class="form-section-title">1. Datos personales</p>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="reg-nombres">Nombres</label>
+              <input id="reg-nombres" type="text" />
+              <small class="field-error" id="err-reg-nombres"></small>
+            </div>
+            <div class="form-group">
+              <label for="reg-apellidos">Apellidos</label>
+              <input id="reg-apellidos" type="text" />
+              <small class="field-error" id="err-reg-apellidos"></small>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="reg-tipo-doc">Tipo de documento</label>
+              <select id="reg-tipo-doc">
+                <option value="Cedula">Cédula</option>
+                <option value="Pasaporte">Pasaporte</option>
+                <option value="DIMEX">DIMEX</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="reg-num-doc">Número de documento</label>
+              <input id="reg-num-doc" type="text" />
+              <small class="field-error" id="err-reg-num-doc"></small>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="reg-nacionalidad">Nacionalidad</label>
+              <input id="reg-nacionalidad" type="text" value="Costarricense" />
+              <small class="field-error" id="err-reg-nacionalidad"></small>
+            </div>
+            <div class="form-group">
+              <label for="reg-telefono">Teléfono</label>
+              <input id="reg-telefono" type="tel" />
+              <small class="field-error" id="err-reg-telefono"></small>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reg-email">Correo electrónico</label>
+            <input id="reg-email" type="email" />
+            <small class="field-error" id="err-reg-email"></small>
+          </div>
+
+          <hr class="form-divider" />
+          <p class="form-section-title">2. Credenciales de acceso</p>
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label for="reg-username">Usuario</label>
+              <input id="reg-username" type="text" autocomplete="username" />
+              <small class="field-error" id="err-reg-username"></small>
+            </div>
+            <div class="form-group">
+              <label for="reg-password">Contraseña</label>
+              <input id="reg-password" type="password" autocomplete="new-password" />
+              <small class="field-error" id="err-reg-password"></small>
+            </div>
+          </div>
+
+          <div id="reg-alert" class="inline-alert hidden" role="alert"></div>
+
+          <button type="submit" id="btn-registro" class="btn btn-primary btn-block">Registrarme y entrar</button>
+        </form>
       </div>
-
-      <!-- Formulario Login -->
-      <form id="login-form" class="auth-form" novalidate>
-        <div class="form-group">
-          <label for="login-username">Usuario</label>
-          <input id="login-username" name="username" type="text" autocomplete="username" placeholder="Ej. carlos.solis" required />
-          <small class="field-error" id="err-login-username"></small>
-        </div>
-
-        <div class="form-group">
-          <label for="login-password">Contraseña</label>
-          <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Ingrese su contraseña" required />
-          <small class="field-error" id="err-login-password"></small>
-        </div>
-
-        <div id="login-alert" class="inline-alert hidden" role="alert"></div>
-
-        <button type="submit" id="btn-login" class="btn btn-primary btn-block">Ingresar al portal</button>
-
-        <div class="auth-footer-links">
-          <a href="./swagger" target="_blank" rel="noopener" class="ghost-link">Documentación API (Swagger)</a>
-        </div>
-      </form>
-
-      <!-- Formulario Registro de Huésped -->
-      <form id="registro-form" class="auth-form hidden" novalidate>
-        <p class="form-section-label">1. Credenciales de acceso</p>
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="reg-username">Usuario *</label>
-            <input id="reg-username" type="text" autocomplete="username" placeholder="Ej. maria.rojas" required />
-            <small class="field-error" id="err-reg-username"></small>
-          </div>
-          <div class="form-group">
-            <label for="reg-password">Contraseña *</label>
-            <input id="reg-password" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required />
-            <small class="field-error" id="err-reg-password"></small>
-          </div>
-        </div>
-
-        <p class="form-section-label">2. Datos del huésped</p>
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="reg-nombres">Nombres *</label>
-            <input id="reg-nombres" type="text" placeholder="Ej. María José" required />
-            <small class="field-error" id="err-reg-nombres"></small>
-          </div>
-          <div class="form-group">
-            <label for="reg-apellidos">Apellidos *</label>
-            <input id="reg-apellidos" type="text" placeholder="Ej. Rojas Mora" required />
-            <small class="field-error" id="err-reg-apellidos"></small>
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="reg-tipo-doc">Tipo de documento *</label>
-            <select id="reg-tipo-doc">
-              <option value="Cedula">Cédula</option>
-              <option value="Pasaporte">Pasaporte</option>
-              <option value="DIMEX">DIMEX</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="reg-num-doc">Número de documento *</label>
-            <input id="reg-num-doc" type="text" placeholder="Ej. 1-1456-0890" required />
-            <small class="field-error" id="err-reg-num-doc"></small>
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="form-group">
-            <label for="reg-nacionalidad">Nacionalidad *</label>
-            <input id="reg-nacionalidad" type="text" value="Costarricense" required />
-            <small class="field-error" id="err-reg-nacionalidad"></small>
-          </div>
-          <div class="form-group">
-            <label for="reg-telefono">Teléfono *</label>
-            <input id="reg-telefono" type="tel" placeholder="Ej. 8888-9900" required />
-            <small class="field-error" id="err-reg-telefono"></small>
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="reg-email">Correo electrónico *</label>
-          <input id="reg-email" type="email" placeholder="correo@ejemplo.com" required />
-          <small class="field-error" id="err-reg-email"></small>
-        </div>
-
-        <div id="reg-alert" class="inline-alert hidden" role="alert"></div>
-
-        <button type="submit" id="btn-registro" class="btn btn-primary btn-block">Registrarme y entrar</button>
-      </form>
     </div>
   </section>
 
-  <!-- SHELL PRINCIPAL AUTENTICADO -->
+  <!-- =========================================================
+       SHELL PRINCIPAL (Espejo de FrmPrincipal.cs)
+       ========================================================= -->
   <div id="app-shell" class="app-shell hidden">
-    <header class="topbar">
-      <div class="topbar-inner">
-        <div class="topbar-brand">
-          <span class="topbar-title">Hotel Costa Dorada</span>
-          <span class="topbar-sub">Playa Conchal</span>
-        </div>
-
-        <nav class="topbar-nav" aria-label="Navegación principal">
-          <button type="button" class="nav-pill active" data-view="suites">Suites y Reservar</button>
-          <button type="button" class="nav-pill" data-view="reservas" id="nav-btn-reservas">Mis Reservaciones</button>
-          <button type="button" class="nav-pill" data-view="restaurante">Restaurante</button>
-          <button type="button" class="nav-pill hidden" data-view="panel" id="nav-btn-panel">Panel en Vivo</button>
-        </nav>
-
-        <div class="topbar-user">
-          <span id="live-status" class="live-badge offline" title="Estado de sincronización en tiempo real">
-            <span class="live-dot"></span> Conectando
-          </span>
-          <div class="user-chip">
-            <span id="user-display-name" class="user-name">Huésped</span>
-            <span id="user-role-badge" class="role-badge">Cliente</span>
-          </div>
-          <a href="./swagger" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">Swagger API</a>
-          <button type="button" id="btn-logout" class="btn btn-secondary btn-sm">Salir</button>
+    <aside id="sidebar" class="sidebar" aria-label="Menú lateral">
+      <div class="sidebar-brand">
+        <div class="sidebar-monogram">CD</div>
+        <div class="sidebar-brand-text">
+          <span class="sidebar-brand-name">Costa Dorada</span>
+          <span class="sidebar-brand-sub">Playa Conchal</span>
         </div>
       </div>
-    </header>
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+    </aside>
 
-    <main class="main-content">
-      <!-- TAB 1: SUITES Y RESERVAR -->
-      <section id="view-suites" class="view-panel">
-        <div class="page-header">
-          <div>
-            <h2>1 · Elija sus fechas y explore nuestras suites</h2>
-            <p>Seleccione su período de estadía para consultar disponibilidad y tarifa exacta en tiempo real.</p>
-          </div>
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="btn-menu-toggle" class="btn btn-ghost btn-menu-toggle" title="Contraer o expandir menú" aria-label="Menú">
+            <svg class="nav-icon" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 id="topbar-module-title" class="topbar-module-title">Inicio</h1>
         </div>
 
-        <form id="filter-suites-form" class="filter-bar">
-          <div class="filter-field">
-            <label for="filtro-inicio">Entrada</label>
-            <input id="filtro-inicio" type="date" required />
+        <div class="topbar-right">
+          <div class="user-badge" id="user-badge">
+            <strong id="user-display-name">Usuario</strong> · <span id="user-role-name">Cliente</span>
           </div>
-          <div class="filter-field">
-            <label for="filtro-fin">Salida</label>
-            <input id="filtro-fin" type="date" required />
-          </div>
-          <div class="filter-field filter-field-sm">
-            <label for="filtro-huespedes">Huéspedes</label>
-            <input id="filtro-huespedes" type="number" min="1" max="10" value="2" required />
-          </div>
-          <button type="submit" class="btn btn-primary">Ver disponibilidad</button>
-        </form>
+          <button type="button" id="btn-logout" class="btn btn-danger btn-sm">Cerrar sesión</button>
+        </div>
+      </header>
 
-        <div class="split-layout">
-          <div class="split-main">
+      <main class="workspace">
+        <!-- 1. INICIO / DASHBOARD (FrmPrincipal.cs) -->
+        <section id="view-inicio" class="view-panel">
+          <div class="hero-banner">
+            <div class="hero-banner-content">
+              <h2 class="hero-banner-title" id="hero-title">Hotel Costa Dorada</h2>
+              <p class="hero-banner-sub" id="hero-subtitle">Resumen operativo de ocupación, llegadas y servicios del resort.</p>
+            </div>
+          </div>
+
+          <div class="kpi-row" id="inicio-kpis"></div>
+
+          <div class="status-strip" id="inicio-status-strip">
+            <span class="status-dot-inline" id="inicio-status-dot"></span>
+            <span id="inicio-status-text">Operación al día.</span>
+          </div>
+
+          <div class="quick-actions-row" id="inicio-quick-actions"></div>
+
+          <div class="dashboard-lower">
+            <div class="wf-card">
+              <div class="wf-card-header">
+                <h3 class="wf-card-title" id="inicio-recent-title">Reservaciones recientes</h3>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-inicio-ver-todas">Ver todas</button>
+              </div>
+              <div class="table-wrap" id="inicio-recent-table"></div>
+            </div>
+
+            <div class="wf-card">
+              <div class="wf-card-header">
+                <h3 class="wf-card-title" id="inicio-right-title">Estado de habitaciones</h3>
+              </div>
+              <div id="inicio-right-body"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. EXPLORAR SUITES (FrmPortalHuesped.cs - Tab 1) -->
+        <section id="view-suites" class="view-panel hidden">
+          <form id="filter-suites-form" class="filter-strip">
+            <div class="filter-field">
+              <label for="filtro-inicio">Entrada</label>
+              <input id="filtro-inicio" type="date" required />
+            </div>
+            <div class="filter-field">
+              <label for="filtro-fin">Salida</label>
+              <input id="filtro-fin" type="date" required />
+            </div>
+            <div class="filter-field filter-field-sm">
+              <label for="filtro-huespedes">Huéspedes</label>
+              <input id="filtro-huespedes" type="number" min="1" max="10" value="2" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Ver disponibilidad</button>
+          </form>
+
+          <div class="workbench-2col">
             <div id="suites-grid" class="cards-grid"></div>
+
+            <aside class="side-panel">
+              <h3>Resumen de tu estadía</h3>
+              <div id="quote-empty" class="empty-box">
+                Seleccione una suite para ver el desglose de tarifa e impuestos.
+              </div>
+              <div id="quote-details" class="hidden">
+                <dl class="quote-dl">
+                  <div><dt>Suite</dt><dd id="q-suite-title">—</dd></div>
+                  <div><dt>Temporada</dt><dd id="q-temporada">—</dd></div>
+                  <div><dt>Estadía</dt><dd id="q-fechas">—</dd></div>
+                  <div><dt>Tarifa base / noche</dt><dd id="q-tarifa-base">—</dd></div>
+                  <div><dt>Subtotal</dt><dd id="q-subtotal">—</dd></div>
+                  <div id="row-recargo-temp" class="hidden"><dt>Ajuste temporada</dt><dd id="q-recargo-temp">—</dd></div>
+                  <div id="row-personas-extra" class="hidden"><dt>Personas extra</dt><dd id="q-personas-extra">—</dd></div>
+                  <div id="row-descuento" class="hidden"><dt>Descuento</dt><dd id="q-descuento">—</dd></div>
+                  <div><dt>IVA</dt><dd id="q-impuestos">—</dd></div>
+                  <div class="total-row"><dt>Total estadía</dt><dd id="q-total">—</dd></div>
+                  <div><dt>Anticipo (30%)</dt><dd id="q-anticipo">—</dd></div>
+                </dl>
+
+                <div class="form-group">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chk-pagar-anticipo" checked />
+                    <span>Pagar anticipo (30%) para confirmar</span>
+                  </label>
+                </div>
+
+                <div id="anticipo-pago-fields">
+                  <div class="form-group">
+                    <label for="reserva-metodo-pago">Forma de pago</label>
+                    <select id="reserva-metodo-pago">
+                      <option value="TarjetaCredito">TarjetaCredito</option>
+                      <option value="TarjetaDebito">TarjetaDebito</option>
+                      <option value="SinpeMovil">SinpeMovil</option>
+                      <option value="Transferencia">Transferencia</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="reserva-referencia">Referencia de pago</label>
+                    <input id="reserva-referencia" type="text" placeholder="Opcional" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="reserva-observaciones">Preferencias o comentarios de llegada</label>
+                  <input id="reserva-observaciones" type="text" />
+                </div>
+
+                <button type="button" id="btn-confirmar-reserva" class="btn btn-primary btn-block">Confirmar reservación</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 3. MIS RESERVACIONES (FrmPortalHuesped.cs - Tab 2 Cliente) -->
+        <section id="view-mis-reservas" class="view-panel hidden">
+          <div class="filter-strip">
+            <div class="filter-field">
+              <label for="filtro-mis-res-estado">Estado</label>
+              <select id="filtro-mis-res-estado">
+                <option value="">Todos</option>
+                <option value="Confirmada">En espera de llegada</option>
+                <option value="PendientePago">Pendiente de pago</option>
+                <option value="EnCurso">En curso</option>
+                <option value="Completada">Completada</option>
+                <option value="Cancelada">Cancelada</option>
+              </select>
+            </div>
+            <button type="button" id="btn-refresh-mis-res" class="btn btn-secondary">Actualizar</button>
           </div>
 
-          <aside class="summary-card" aria-label="Resumen y confirmación de estadía">
-            <span class="step-kicker">Paso 3 · Confirmación</span>
-            <h3>Resumen de tu estadía</h3>
+          <div class="workbench-2col">
+            <div class="table-wrap" id="mis-reservas-table"></div>
 
-            <div id="staff-client-picker" class="form-group hidden">
-              <label for="reserva-cliente-select">Huésped titular</label>
-              <select id="reserva-cliente-select"></select>
+            <aside class="side-panel">
+              <h3>Mi folio</h3>
+              <div id="mis-res-empty" class="empty-box">Seleccione una reservación de la tabla para revisar su folio y pagos.</div>
+              <div id="mis-res-folio" class="hidden">
+                <div class="folio-box" id="mis-res-folio-box"></div>
+                <div class="table-wrap" id="mis-res-pagos-table" style="margin-bottom:12px;"></div>
+                <button type="button" id="btn-mis-res-cancelar" class="btn btn-danger btn-block hidden">Cancelar reservación</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 4. RECEPCIÓN CHECK-IN / CHECK-OUT (FrmCheckInOut.cs - Staff) -->
+        <section id="view-recepcion" class="view-panel hidden">
+          <form id="recepcion-filter-form" class="filter-strip">
+            <div class="filter-field">
+              <label for="rec-buscar">Buscar</label>
+              <input id="rec-buscar" type="text" placeholder="DNI / Código / Huésped" />
+            </div>
+            <div class="filter-field">
+              <label for="rec-estado">Estado</label>
+              <select id="rec-estado">
+                <option value="">Todos</option>
+                <option value="Confirmada">En espera de llegada</option>
+                <option value="PendientePago">Pendiente de pago</option>
+                <option value="EnCurso">En curso</option>
+                <option value="Completada">Completada</option>
+                <option value="Cancelada">Cancelada</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="rec-hab">Habitación</label>
+              <select id="rec-hab"><option value="">Todas</option></select>
+            </div>
+            <div class="filter-actions">
+              <button type="submit" class="btn btn-primary">Buscar</button>
+              <button type="button" id="btn-rec-limpiar" class="btn btn-ghost">Limpiar</button>
+            </div>
+          </form>
+
+          <div class="workbench-2col">
+            <div>
+              <div class="table-wrap" id="recepcion-table" style="margin-bottom:14px;"></div>
+
+              <div class="wf-card">
+                <div class="wf-tabs" style="margin-bottom:10px;">
+                  <button type="button" class="wf-tab-btn active" data-rec-tab="pagos">Pagos y abonos</button>
+                  <button type="button" class="wf-tab-btn" data-rec-tab="consumos">Consumos de restaurante</button>
+                </div>
+                <div id="rec-tab-pagos" class="table-wrap"></div>
+                <div id="rec-tab-consumos" class="table-wrap hidden"></div>
+              </div>
             </div>
 
-            <div id="quote-empty" class="empty-state-box">
-              Seleccione una suite en el Paso 2 para calcular noches, impuestos (IVA) y anticipo requerido.
-            </div>
+            <aside class="side-panel">
+              <div id="rec-folio-box" class="folio-box">Seleccione una reservación de la tabla para operar Check-in, abonos o Check-out.</div>
 
-            <div id="quote-details" class="hidden">
-              <div class="quote-suite-head">
-                <strong id="q-suite-title">Habitación —</strong>
-                <span id="q-temporada" class="soft-pill">Tarifa estándar</span>
+              <div class="section-block" style="border-top:none;margin-top:0;padding-top:0;">
+                <p class="section-block-title">1. Registro de llegada y reserva</p>
+                <div class="form-group">
+                  <label for="rec-llaves">Llaves magnéticas</label>
+                  <input id="rec-llaves" type="text" placeholder="Ej. LLAVE-101A" />
+                </div>
+                <div class="form-group">
+                  <label for="rec-acomp">Acompañantes presentes</label>
+                  <input id="rec-acomp" type="text" placeholder="Nombres de acompañantes" />
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" id="btn-rec-confirmar" class="btn btn-secondary btn-sm">Confirmar</button>
+                  <button type="button" id="btn-rec-checkin" class="btn btn-primary btn-sm">Confirmar llegada</button>
+                  <button type="button" id="btn-rec-cancelar" class="btn btn-danger btn-sm">Cancelar</button>
+                </div>
               </div>
 
-              <dl class="quote-breakdown">
-                <div><dt>Estadía</dt><dd id="q-fechas">—</dd></div>
-                <div><dt>Tarifa base / noche</dt><dd id="q-tarifa-base">—</dd></div>
-                <div><dt>Subtotal hospedaje</dt><dd id="q-subtotal">—</dd></div>
-                <div id="row-recargo-temp" class="hidden"><dt>Ajuste temporada</dt><dd id="q-recargo-temp">—</dd></div>
-                <div id="row-personas-extra" class="hidden"><dt>Huéspedes adicionales</dt><dd id="q-personas-extra">—</dd></div>
-                <div id="row-descuento" class="hidden"><dt>Descuento cliente frecuente</dt><dd id="q-descuento">—</dd></div>
-                <div><dt>IVA</dt><dd id="q-impuestos">—</dd></div>
-                <div class="quote-total"><dt>Total estadía</dt><dd id="q-total">—</dd></div>
-                <div class="quote-advance"><dt>Anticipo sugerido (30%)</dt><dd id="q-anticipo">—</dd></div>
-              </dl>
+              <div class="section-block">
+                <p class="section-block-title">2. Registrar abono / pago</p>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="rec-abono-monto">Monto</label>
+                    <input id="rec-abono-monto" type="number" min="0" step="100" value="0" />
+                  </div>
+                  <div class="form-group">
+                    <label for="rec-abono-metodo">Método</label>
+                    <select id="rec-abono-metodo">
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="TarjetaCredito">TarjetaCredito</option>
+                      <option value="TarjetaDebito">TarjetaDebito</option>
+                      <option value="SinpeMovil">SinpeMovil</option>
+                      <option value="Transferencia">Transferencia</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="rec-abono-ref">Referencia</label>
+                  <input id="rec-abono-ref" type="text" placeholder="Referencia de transacción" />
+                </div>
+                <button type="button" id="btn-rec-abono" class="btn btn-primary btn-block">Registrar abono</button>
+              </div>
 
-              <div class="form-group checkbox-group">
-                <label class="checkbox-label">
-                  <input type="checkbox" id="chk-pagar-anticipo" checked />
-                  <span>Pagar anticipo del 30% al reservar</span>
+              <div class="section-block">
+                <p class="section-block-title">3. Salida y facturación</p>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="rec-co-ajustes">Ajustes / minibar</label>
+                    <input id="rec-co-ajustes" type="number" min="0" step="100" value="0" />
+                  </div>
+                  <div class="form-group">
+                    <label for="rec-co-comp">Comprobante</label>
+                    <select id="rec-co-comp">
+                      <option value="Factura">Factura</option>
+                      <option value="Recibo">Recibo</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="rec-co-obs">Observación</label>
+                  <input id="rec-co-obs" type="text" placeholder="Inspección / minibar" />
+                </div>
+                <button type="button" id="btn-rec-checkout" class="btn btn-primary btn-block">Registrar salida</button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 5. NUEVA RESERVACIÓN (FrmNuevaReservacion.cs - Staff) -->
+        <section id="view-nueva-reserva" class="view-panel hidden">
+          <form id="nr-filter-form" class="filter-strip">
+            <div class="filter-field">
+              <label for="nr-inicio">Entrada</label>
+              <input id="nr-inicio" type="date" required />
+            </div>
+            <div class="filter-field">
+              <label for="nr-fin">Salida</label>
+              <input id="nr-fin" type="date" required />
+            </div>
+            <div class="filter-field filter-field-sm">
+              <label for="nr-huespedes">Huéspedes</label>
+              <input id="nr-huespedes" type="number" min="1" max="10" value="2" required />
+            </div>
+            <button type="submit" class="btn btn-primary">Buscar disponibilidad</button>
+          </form>
+
+          <div class="workbench-2col">
+            <div class="table-wrap" id="nr-rooms-table"></div>
+
+            <aside class="side-panel">
+              <h3>Cotización y registro</h3>
+              <div class="form-group">
+                <label for="nr-cliente">Huésped</label>
+                <select id="nr-cliente"></select>
+              </div>
+              <div id="nr-quote-box" class="folio-box">Seleccione una habitación disponible de la tabla para cotizar.</div>
+              <div class="form-group">
+                <label class="checkbox-row">
+                  <input type="checkbox" id="nr-chk-anticipo" checked />
+                  <span>Registrar anticipo al confirmar</span>
                 </label>
               </div>
+              <div id="nr-anticipo-fields">
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="nr-metodo">Método</label>
+                    <select id="nr-metodo">
+                      <option value="Efectivo">Efectivo</option>
+                      <option value="TarjetaCredito">TarjetaCredito</option>
+                      <option value="TarjetaDebito">TarjetaDebito</option>
+                      <option value="SinpeMovil">SinpeMovil</option>
+                      <option value="Transferencia">Transferencia</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="nr-referencia">Referencia</label>
+                    <input id="nr-referencia" type="text" />
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="nr-obs">Observaciones</label>
+                <input id="nr-obs" type="text" />
+              </div>
+              <button type="button" id="btn-nr-crear" class="btn btn-primary btn-block" disabled>Crear reservación</button>
+            </aside>
+          </div>
+        </section>
 
-              <div id="anticipo-pago-fields">
-                <div class="form-group">
-                  <label for="reserva-metodo-pago">Método de pago</label>
-                  <select id="reserva-metodo-pago">
-                    <option value="TarjetaCredito">Tarjeta de crédito</option>
-                    <option value="TarjetaDebito">Tarjeta de débito</option>
-                    <option value="SinpeMovil">SINPE Móvil</option>
-                    <option value="Transferencia">Transferencia bancaria</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="reserva-referencia">Referencia de pago (opcional)</label>
-                  <input id="reserva-referencia" type="text" placeholder="Ej. SINPE-89421" />
-                </div>
+        <!-- 6. HABITACIONES (FrmHabitaciones.cs - Staff) -->
+        <section id="view-habitaciones" class="view-panel hidden">
+          <div class="filter-strip">
+            <div class="filter-field">
+              <label for="hab-filtro-estado">Estado operativo</label>
+              <select id="hab-filtro-estado">
+                <option value="">Todos</option>
+                <option value="Disponible">Disponible</option>
+                <option value="Ocupada">Ocupada</option>
+                <option value="Reservada">Reservada</option>
+                <option value="Limpieza">Limpieza</option>
+                <option value="Mantenimiento">Mantenimiento</option>
+                <option value="Bloqueada">Bloqueada</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="hab-filtro-piso">Piso</label>
+              <select id="hab-filtro-piso">
+                <option value="">Todos</option>
+                <option value="1">Piso 1</option>
+                <option value="2">Piso 2</option>
+                <option value="3">Piso 3</option>
+              </select>
+            </div>
+            <button type="button" id="btn-hab-refresh" class="btn btn-secondary">Actualizar</button>
+          </div>
+
+          <div class="rooms-legend">
+            <span class="status-chip chip-ok">Disponible</span>
+            <span class="status-chip chip-info">Ocupada / Reservada</span>
+            <span class="status-chip chip-warn">Limpieza</span>
+            <span class="status-chip chip-danger">Mantenimiento / Bloqueada</span>
+          </div>
+
+          <div id="hab-grid" class="rooms-grid"></div>
+        </section>
+
+        <!-- 7. RESTAURANTE / PEDIDOS Y COMANDAS (FrmRestauranteHuespedes.cs) -->
+        <section id="view-restaurante" class="view-panel hidden">
+          <div class="workbench-2col">
+            <div>
+              <div id="categorias-bar" class="cat-strip"></div>
+              <div id="platillos-grid" class="cards-grid"></div>
+            </div>
+
+            <aside class="side-panel">
+              <h3>A. Armar y enviar pedido</h3>
+              <div id="no-active-stay-banner" class="inline-alert warn hidden">
+                Requiere una estadía activa (llegada confirmada en Recepción) para ordenar.
               </div>
 
               <div class="form-group">
-                <label for="reserva-observaciones">Preferencias de llegada (opcional)</label>
-                <input id="reserva-observaciones" type="text" placeholder="Ej. Cuna, vista tranquila, hora estimada" />
+                <label for="pedido-estadia-select">Su estadía activa</label>
+                <select id="pedido-estadia-select"></select>
               </div>
 
-              <button type="button" id="btn-confirmar-reserva" class="btn btn-primary btn-block">Confirmar reservación</button>
-              <p class="helper-note">Al reservar quedará <strong>En espera de llegada</strong>. Recepción confirmará su ingreso al llegar al hotel.</p>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- TAB 2: MIS RESERVACIONES / RECEPCIÓN -->
-      <section id="view-reservas" class="view-panel hidden">
-        <div class="page-header">
-          <div>
-            <h2 id="reservas-heading">Mis Reservaciones</h2>
-            <p id="reservas-subheading">Consulte el estado de sus estadías, desglose de folio y acciones disponibles.</p>
-          </div>
-          <div class="header-actions">
-            <select id="filtro-reserva-estado" class="select-compact" aria-label="Filtrar por estado">
-              <option value="">Todos los estados</option>
-              <option value="Confirmada">En espera de llegada</option>
-              <option value="PendientePago">Pendiente de pago</option>
-              <option value="EnCurso">En curso</option>
-              <option value="Completada">Completada</option>
-              <option value="Cancelada">Cancelada</option>
-            </select>
-            <button type="button" id="btn-refresh-reservas" class="btn btn-ghost">Actualizar</button>
-          </div>
-        </div>
-
-        <div id="reservas-list" class="reservas-stack"></div>
-      </section>
-
-      <!-- TAB 3: RESTAURANTE -->
-      <section id="view-restaurante" class="view-panel hidden">
-        <div class="page-header">
-          <div>
-            <h2>Restaurante La Costa Dorada</h2>
-            <p>Sabores de Guanacaste y Playa Conchal directo a su habitación o mesa en salón.</p>
-          </div>
-        </div>
-
-        <div class="split-layout">
-          <div class="split-main">
-            <div id="categorias-bar" class="category-pills"></div>
-            <div id="platillos-grid" class="cards-grid dishes-grid"></div>
-          </div>
-
-          <aside class="summary-card" aria-label="Armar pedido y seguimiento">
-            <span class="step-kicker">A · Armar y enviar pedido</span>
-            <h3>Su orden</h3>
-
-            <div id="no-active-stay-banner" class="inline-alert warn hidden">
-              Para ordenar del restaurante necesita una estadía <strong>En curso</strong> (Recepción debe confirmar su llegada primero).
-            </div>
-
-            <div class="form-group">
-              <label for="pedido-estadia-select">Estadía activa</label>
-              <select id="pedido-estadia-select"></select>
-            </div>
-
-            <div class="form-group">
-              <label>Entrega</label>
-              <div class="radio-row">
-                <label class="radio-pill">
-                  <input type="radio" name="modo-entrega" value="room" checked />
-                  <span>A mi habitación (+10%)</span>
-                </label>
-                <label class="radio-pill">
-                  <input type="radio" name="modo-entrega" value="mesa" />
-                  <span>En mesa del salón</span>
-                </label>
+              <div class="form-group">
+                <label>Modalidad</label>
+                <div class="radio-pair">
+                  <label class="radio-box">
+                    <input type="radio" name="modo-entrega" value="room" checked />
+                    <span>A mi habitación (+10%)</span>
+                  </label>
+                  <label class="radio-box">
+                    <input type="radio" name="modo-entrega" value="mesa" />
+                    <span>Mesa en salón</span>
+                  </label>
+                </div>
               </div>
-            </div>
 
-            <div id="campo-numero-mesa" class="form-group hidden">
-              <label for="pedido-mesa">Número de mesa (opcional)</label>
-              <input id="pedido-mesa" type="text" placeholder="Ej. Mesa 4 o Terraza" />
-            </div>
-
-            <div id="cart-items" class="cart-list"></div>
-
-            <div id="cart-totals" class="cart-totals hidden">
-              <div><span>Subtotal</span><strong id="c-subtotal">₡0</strong></div>
-              <div id="row-c-recargo"><span>Servicio a habitación (10%)</span><strong id="c-recargo">₡0</strong></div>
-              <div><span>Tiempo estimado</span><strong id="c-tiempo">—</strong></div>
-              <div class="cart-grand-total"><span>Total</span><strong id="c-total">₡0</strong></div>
-            </div>
-
-            <div class="form-group">
-              <label for="pedido-instrucciones">Indicaciones para cocina (opcional)</label>
-              <input id="pedido-instrucciones" type="text" placeholder="Ej. Sin cebolla, poco picante" />
-            </div>
-
-            <button type="button" id="btn-enviar-pedido" class="btn btn-primary btn-block" disabled>Enviar pedido</button>
-
-            <hr class="divider" />
-
-            <div class="orders-tracker-head">
-              <div>
-                <span class="step-kicker">B · Seguimiento en vivo</span>
-                <h4>Pedidos recientes</h4>
+              <div id="campo-numero-mesa" class="form-group hidden">
+                <label for="pedido-mesa">Número de mesa</label>
+                <input id="pedido-mesa" type="text" placeholder="Ej. Mesa 4" />
               </div>
-              <button type="button" id="btn-refresh-pedidos" class="btn btn-ghost btn-sm">Actualizar</button>
-            </div>
-            <div id="pedidos-list" class="orders-stack"></div>
-          </aside>
-        </div>
-      </section>
 
-      <!-- TAB 4: PANEL EN VIVO (SOLO STAFF) -->
-      <section id="view-panel" class="view-panel hidden">
-        <div class="page-header">
-          <div>
-            <h2>Operación del Hotel en Tiempo Real</h2>
-            <p>Indicadores en vivo, ocupación de habitaciones y control de limpieza sincronizado con Windows Forms.</p>
+              <div class="form-group">
+                <label for="pedido-instrucciones">Instrucciones especiales para cocina</label>
+                <input id="pedido-instrucciones" type="text" />
+              </div>
+
+              <div id="cart-items" class="cart-list"></div>
+
+              <div id="cart-totals" class="folio-box hidden">
+                <div>Subtotal: <strong id="c-subtotal">₡0</strong> · Recargo: <strong id="c-recargo">₡0</strong></div>
+                <div>Total: <strong id="c-total">₡0</strong> · Tiempo est.: <strong id="c-tiempo">—</strong></div>
+              </div>
+
+              <div style="display:flex;gap:8px;margin-bottom:14px;">
+                <button type="button" id="btn-vaciar-carrito" class="btn btn-ghost">Vaciar</button>
+                <button type="button" id="btn-enviar-pedido" class="btn btn-primary" style="flex:1;" disabled>Cargar a habitación</button>
+              </div>
+
+              <div class="section-block">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                  <p class="section-block-title" style="margin:0;" id="rest-orders-title">B. Pedidos realizados</p>
+                  <select id="filtro-pedido-estado" style="width:130px;height:28px;font-size:12px;">
+                    <option value="">Todos</option>
+                    <option value="Recibido">Recibido</option>
+                    <option value="EnCocina">En cocina</option>
+                    <option value="EnCamino">En camino</option>
+                    <option value="Entregado">Entregado</option>
+                  </select>
+                </div>
+                <div id="pedidos-list" class="orders-list"></div>
+              </div>
+            </aside>
           </div>
-          <button type="button" id="btn-refresh-panel" class="btn btn-ghost">Actualizar</button>
-        </div>
+        </section>
 
-        <div id="kpi-grid" class="kpi-grid"></div>
+        <!-- 8. CATÁLOGO DE PLATILLOS (FrmPlatillos.cs - Admin) -->
+        <section id="view-platillos" class="view-panel hidden">
+          <div class="workbench-2col">
+            <div class="table-wrap" id="admin-platillos-table"></div>
 
-        <h3 class="section-subtitle">Mapa de habitaciones</h3>
-        <div id="panel-rooms-grid" class="rooms-status-grid"></div>
-      </section>
-    </main>
+            <aside class="side-panel">
+              <h3>Detalle del platillo</h3>
+              <form id="form-platillo">
+                <input type="hidden" id="pl-id" value="0" />
+                <div class="form-group">
+                  <label for="pl-nombre">Nombre</label>
+                  <input id="pl-nombre" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="pl-categoria">Categoría</label>
+                  <select id="pl-categoria"></select>
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="pl-precio">Precio (₡)</label>
+                    <input id="pl-precio" type="number" min="0" step="100" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="pl-tiempo">Prep. (min)</label>
+                    <input id="pl-tiempo" type="number" min="1" value="15" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="pl-desc">Descripción</label>
+                  <textarea id="pl-desc"></textarea>
+                </div>
+                <div class="form-group">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="pl-disponible" checked />
+                    <span>Disponible en carta</span>
+                  </label>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" id="btn-pl-nuevo" class="btn btn-ghost">Nuevo</button>
+                  <button type="submit" class="btn btn-primary" style="flex:1;">Guardar platillo</button>
+                </div>
+              </form>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 9. CLIENTES (FrmClientes.cs - Staff) -->
+        <section id="view-clientes" class="view-panel hidden">
+          <form id="clientes-filter-form" class="filter-strip">
+            <div class="filter-field">
+              <label for="cli-buscar">Buscar huésped</label>
+              <input id="cli-buscar" type="text" placeholder="Nombre, apellido o documento" />
+            </div>
+            <button type="submit" class="btn btn-primary">Buscar</button>
+          </form>
+
+          <div class="workbench-2col">
+            <div class="table-wrap" id="clientes-table"></div>
+
+            <aside class="side-panel">
+              <h3>Registrar o actualizar huésped</h3>
+              <form id="form-cliente">
+                <input type="hidden" id="cli-id" value="0" />
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="cli-nombres">Nombres</label>
+                    <input id="cli-nombres" type="text" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="cli-apellidos">Apellidos</label>
+                    <input id="cli-apellidos" type="text" required />
+                  </div>
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="cli-tipo-doc">Documento</label>
+                    <select id="cli-tipo-doc">
+                      <option value="Cedula">Cedula</option>
+                      <option value="Pasaporte">Pasaporte</option>
+                      <option value="DIMEX">DIMEX</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="cli-num-doc">Número</label>
+                    <input id="cli-num-doc" type="text" required />
+                  </div>
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="cli-nacionalidad">Nacionalidad</label>
+                    <input id="cli-nacionalidad" type="text" value="Costarricense" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="cli-telefono">Teléfono</label>
+                    <input id="cli-telefono" type="text" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="cli-email">Correo</label>
+                  <input id="cli-email" type="email" required />
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" id="btn-cli-nuevo" class="btn btn-ghost">Nuevo</button>
+                  <button type="submit" class="btn btn-primary" style="flex:1;">Guardar huésped</button>
+                </div>
+              </form>
+              <div class="section-block" id="cli-historial-box"></div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 10. TIPOS DE HABITACIÓN (FrmTipoHabitacion.cs - Admin) -->
+        <section id="view-tipos" class="view-panel hidden">
+          <div class="workbench-2col">
+            <div class="table-wrap" id="tipos-table"></div>
+
+            <aside class="side-panel">
+              <h3>Tipo de habitación</h3>
+              <form id="form-tipo">
+                <input type="hidden" id="tipo-id" value="0" />
+                <div class="form-group">
+                  <label for="tipo-nombre">Nombre</label>
+                  <input id="tipo-nombre" type="text" required />
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-group">
+                    <label for="tipo-adultos">Adultos</label>
+                    <input id="tipo-adultos" type="number" min="1" value="2" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="tipo-ninos">Niños</label>
+                    <input id="tipo-ninos" type="number" min="0" value="1" required />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="tipo-precio">Tarifa base / noche (₡)</label>
+                  <input id="tipo-precio" type="number" min="1000" step="1000" required />
+                </div>
+                <div class="form-group">
+                  <label for="tipo-desc">Descripción</label>
+                  <textarea id="tipo-desc"></textarea>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" id="btn-tipo-nuevo" class="btn btn-ghost">Nuevo</button>
+                  <button type="submit" class="btn btn-primary" style="flex:1;">Guardar tipo</button>
+                </div>
+              </form>
+            </aside>
+          </div>
+        </section>
+
+        <!-- 11. REPORTES (FrmReportesOcupacion.cs - Staff) -->
+        <section id="view-reportes" class="view-panel hidden">
+          <form id="reportes-filter-form" class="filter-strip">
+            <div class="filter-field">
+              <label for="rep-desde">Desde</label>
+              <input id="rep-desde" type="date" required />
+            </div>
+            <div class="filter-field">
+              <label for="rep-hasta">Hasta</label>
+              <input id="rep-hasta" type="date" required />
+            </div>
+            <div class="filter-field filter-field-sm">
+              <label for="rep-anio">Año mensual</label>
+              <input id="rep-anio" type="number" min="2020" max="2035" value="2026" />
+            </div>
+            <button type="submit" class="btn btn-primary">Generar reportes</button>
+          </form>
+
+          <div class="kpi-row" id="rep-kpis"></div>
+
+          <div class="dashboard-lower">
+            <div class="wf-card">
+              <div class="wf-card-header">
+                <h3 class="wf-card-title">Reservaciones y facturación mensual</h3>
+              </div>
+              <div id="rep-mensual-chart" class="bar-chart"></div>
+            </div>
+            <div class="wf-card">
+              <div class="wf-card-header">
+                <h3 class="wf-card-title">Platillos más solicitados</h3>
+              </div>
+              <div class="table-wrap" id="rep-platillos-table"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. AUDITORÍA OPERATIVA (FrmAuditoriaOperativa.cs - Admin) -->
+        <section id="view-auditoria" class="view-panel hidden">
+          <div class="filter-strip">
+            <div class="filter-field">
+              <label>Alertas y bitácora operativa reciente</label>
+            </div>
+            <button type="button" id="btn-auditoria-refresh" class="btn btn-secondary">Actualizar</button>
+          </div>
+          <div id="auditoria-alertas" class="kpi-row"></div>
+          <div class="table-wrap" id="auditoria-table"></div>
+        </section>
+
+        <!-- 13. USUARIOS (FrmUsuarios.cs - Admin) -->
+        <section id="view-usuarios" class="view-panel hidden">
+          <div class="workbench-2col">
+            <div class="table-wrap" id="usuarios-table"></div>
+
+            <aside class="side-panel">
+              <h3>Nuevo usuario del sistema</h3>
+              <form id="form-usuario">
+                <div class="form-group">
+                  <label for="usr-username">Usuario</label>
+                  <input id="usr-username" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="usr-password">Contraseña</label>
+                  <input id="usr-password" type="password" required />
+                </div>
+                <div class="form-group">
+                  <label for="usr-nombre">Nombre completo</label>
+                  <input id="usr-nombre" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="usr-rol">Rol</label>
+                  <select id="usr-rol">
+                    <option value="Recepcionista">Recepcionista</option>
+                    <option value="Administrador">Administrador</option>
+                  </select>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Crear usuario</button>
+              </form>
+            </aside>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
 </body>
 </html>

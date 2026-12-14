@@ -1,33 +1,83 @@
 (() => {
   "use strict";
 
-  const SESSION_KEY = "hotel_costa_dorada_session_v1";
+  const SESSION_KEY = "hotel_costa_dorada_session_v2";
+  const SIDEBAR_KEY = "hotel_costa_dorada_sidebar_collapsed";
 
   const state = {
     session: null,
-    activeView: "suites",
+    activeView: "inicio",
+    // Suites / Portal huésped
     suites: [],
     selectedSuite: null,
     quote: null,
-    clientes: [],
-    reservas: [],
+    misReservas: [],
+    selectedMiReservaId: null,
+    // Recepción
+    recReservas: [],
+    selectedRecId: null,
+    recTab: "pagos",
+    // Nueva reservación (staff)
+    nrRooms: [],
+    nrSelectedRoom: null,
+    nrQuote: null,
+    // Habitaciones
+    habitaciones: [],
+    // Restaurante
     categorias: [],
     platillos: [],
     selectedCategoriaId: null,
     cart: [],
     pedidos: [],
+    // Admin / gestión
+    clientes: [],
+    tiposHabitacion: [],
+    usuarios: [],
+    // Tiempo real silencioso
     hubConnection: null,
     pollTimer: null
   };
 
-  // ---------- Helpers ----------
+  // ---------- Iconos vectoriales SVG (espejo de IconKind) ----------
+  const ICONS = {
+    home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+    compass: '<circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    key: '<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
+    plus: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>',
+    bed: '<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+    users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>'
+  };
+
+  const VIEW_TITLES = {
+    inicio: "Inicio",
+    suites: "Explorar suites y reservar",
+    "mis-reservas": "Mis reservaciones",
+    recepcion: "Recepción · Check-in y Check-out",
+    "nueva-reserva": "Nueva reservación",
+    habitaciones: "Habitaciones",
+    restaurante: "Restaurante · Pedidos y comandas",
+    platillos: "Catálogo de platillos",
+    clientes: "Clientes y huéspedes",
+    tipos: "Tipos de habitación",
+    reportes: "Reportes de ocupación e ingresos",
+    auditoria: "Auditoría operativa",
+    usuarios: "Usuarios y permisos"
+  };
+
   function $(id) {
     return document.getElementById(id);
   }
 
-  function escapeHtml(value) {
-    if (value === null || value === undefined) return "";
-    return String(value)
+  function escapeHtml(v) {
+    if (v === null || v === undefined) return "";
+    return String(v)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
@@ -36,8 +86,8 @@
   }
 
   function formatCRC(amount) {
-    const num = Number(amount || 0);
-    return "₡" + num.toLocaleString("es-CR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    const n = Number(amount || 0);
+    return "₡" + n.toLocaleString("es-CR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   function formatDateInput(dateObj) {
@@ -51,82 +101,68 @@
     return rol === "Administrador" || rol === "Recepcionista";
   }
 
-  function showToast(message, isError = false) {
-    const container = $("toast-container");
+  function showToast(msg, isError = false) {
+    const box = $("toast-container");
     const el = document.createElement("div");
     el.className = "toast" + (isError ? " error" : "");
-    el.textContent = message;
-    container.appendChild(el);
-    setTimeout(() => {
-      el.remove();
-    }, 4500);
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
   }
 
-  function setInlineAlert(elementId, message) {
-    const el = $(elementId);
-    if (!message) {
+  function setInlineAlert(id, msg) {
+    const el = $(id);
+    if (!msg) {
       el.textContent = "";
       el.classList.add("hidden");
     } else {
-      el.textContent = message;
+      el.textContent = msg;
       el.classList.remove("hidden");
     }
   }
 
-  function estadoReservaMeta(estado) {
+  function reservaStatusChip(estado) {
     switch (estado) {
-      case "Confirmada":
-        return { label: "En espera de llegada", cls: "status-info" };
-      case "PendientePago":
-        return { label: "Pendiente de pago", cls: "status-warn" };
-      case "EnCurso":
-        return { label: "En curso", cls: "status-ok" };
-      case "Completada":
-        return { label: "Completada", cls: "status-muted" };
-      case "Cancelada":
-        return { label: "Cancelada", cls: "status-danger" };
-      default:
-        return { label: estado || "Desconocido", cls: "status-muted" };
+      case "Confirmada": return { label: "En espera de llegada", cls: "chip-info" };
+      case "PendientePago": return { label: "Pendiente", cls: "chip-warn" };
+      case "EnCurso": return { label: "En curso", cls: "chip-ok" };
+      case "Completada": return { label: "Completada", cls: "chip-muted" };
+      case "Cancelada": return { label: "Cancelada", cls: "chip-danger" };
+      default: return { label: estado || "—", cls: "chip-muted" };
     }
   }
 
-  function estadoPedidoMeta(estado) {
+  function pedidoStatusChip(estado) {
     switch (estado) {
-      case "Recibido":
-        return { label: "Recibido", cls: "status-info", next: "EnCocina", nextLabel: "Pasar a cocina" };
-      case "EnCocina":
-        return { label: "En cocina", cls: "status-warn", next: "EnCamino", nextLabel: "Enviar en camino" };
-      case "EnCamino":
-        return { label: "En camino", cls: "status-info", next: "Entregado", nextLabel: "Marcar entregado" };
-      case "Entregado":
-        return { label: "Entregado", cls: "status-ok", next: null, nextLabel: null };
-      case "Cancelado":
-        return { label: "Cancelado", cls: "status-danger", next: null, nextLabel: null };
-      default:
-        return { label: estado || "—", cls: "status-muted", next: null, nextLabel: null };
+      case "Recibido": return { label: "Recibido", cls: "chip-info", next: "EnCocina", nextLabel: "En cocina" };
+      case "EnCocina": return { label: "En cocina", cls: "chip-warn", next: "EnCamino", nextLabel: "En camino" };
+      case "EnCamino": return { label: "En camino", cls: "chip-info", next: "Entregado", nextLabel: "Entregado" };
+      case "Entregado": return { label: "Entregado", cls: "chip-ok", next: null, nextLabel: null };
+      case "Cancelado": return { label: "Cancelado", cls: "chip-danger", next: null, nextLabel: null };
+      default: return { label: estado || "—", cls: "chip-muted", next: null, nextLabel: null };
     }
   }
 
-  function estadoHabitacionMeta(estado) {
+  function habitacionStatusChip(estado) {
     switch (estado) {
-      case "Disponible": return "status-ok";
-      case "Ocupada": return "status-info";
-      case "Reservada": return "status-info";
-      case "Limpieza": return "status-warn";
+      case "Disponible": return "chip-ok";
+      case "Ocupada":
+      case "Reservada": return "chip-info";
+      case "Limpieza": return "chip-warn";
       case "Mantenimiento":
-      case "Bloqueada": return "status-danger";
-      default: return "status-muted";
+      case "Bloqueada": return "chip-danger";
+      default: return "chip-muted";
     }
   }
 
-  // ---------- API Client ----------
-  async function apiRequest(relativePath, options = {}) {
+  // ---------- Cliente HTTP API ----------
+  async function apiRequest(path, options = {}) {
     const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
     if (state.session && state.session.token) {
       headers["Authorization"] = `Bearer ${state.session.token}`;
     }
 
-    const res = await fetch(relativePath, {
+    const res = await fetch(path, {
       method: options.method || "GET",
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined
@@ -145,17 +181,16 @@
     }
 
     if (!res.ok || (payload && payload.success === false)) {
-      const msg = (payload && payload.message) ? payload.message : `Error HTTP ${res.status}`;
-      throw new Error(msg);
+      throw new Error((payload && payload.message) ? payload.message : `Error HTTP ${res.status}`);
     }
 
     return payload && payload.data !== undefined ? payload.data : payload;
   }
 
-  // ---------- Auth & Session ----------
-  function guardarSesion(sessionDto) {
-    state.session = sessionDto;
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sessionDto));
+  // ---------- Sesión y Login ----------
+  function guardarSesion(dto) {
+    state.session = dto;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(dto));
   }
 
   function cargarSesionGuardada() {
@@ -185,8 +220,8 @@
     }
     state.session = null;
     state.cart = [];
-    state.quote = null;
     state.selectedSuite = null;
+    state.quote = null;
     localStorage.removeItem(SESSION_KEY);
     $("app-shell").classList.add("hidden");
     $("auth-view").classList.remove("hidden");
@@ -194,8 +229,8 @@
   }
 
   function switchAuthTab(tab) {
-    document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.authTab === tab);
+    document.querySelectorAll("[data-auth-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.authTab === tab);
     });
     $("login-form").classList.toggle("hidden", tab !== "login");
     $("registro-form").classList.toggle("hidden", tab !== "registro");
@@ -234,31 +269,32 @@
     e.preventDefault();
     setInlineAlert("reg-alert", "");
 
-    const fields = {
-      username: $("reg-username").value.trim(),
-      password: $("reg-password").value,
+    const body = {
       nombres: $("reg-nombres").value.trim(),
       apellidos: $("reg-apellidos").value.trim(),
       tipoDocumento: $("reg-tipo-doc").value,
       numeroDocumento: $("reg-num-doc").value.trim(),
       nacionalidad: $("reg-nacionalidad").value.trim(),
       telefono: $("reg-telefono").value.trim(),
-      email: $("reg-email").value.trim()
+      email: $("reg-email").value.trim(),
+      username: $("reg-username").value.trim(),
+      password: $("reg-password").value
     };
 
-    const checks = [
-      ["err-reg-username", fields.username.length >= 3, "Mínimo 3 caracteres."],
-      ["err-reg-password", fields.password.length >= 6, "Mínimo 6 caracteres."],
-      ["err-reg-nombres", fields.nombres.length > 0, "Obligatorio."],
-      ["err-reg-apellidos", fields.apellidos.length > 0, "Obligatorio."],
-      ["err-reg-num-doc", fields.numeroDocumento.length > 0, "Obligatorio."],
-      ["err-reg-nacionalidad", fields.nacionalidad.length > 0, "Obligatorio."],
-      ["err-reg-telefono", fields.telefono.length > 0, "Obligatorio."],
-      ["err-reg-email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email), "Correo inválido."]
+    const rules = [
+      ["reg-nombres", "err-reg-nombres", body.nombres.length > 0, "Obligatorio."],
+      ["reg-apellidos", "err-reg-apellidos", body.apellidos.length > 0, "Obligatorio."],
+      ["reg-num-doc", "err-reg-num-doc", body.numeroDocumento.length > 0, "Obligatorio."],
+      ["reg-nacionalidad", "err-reg-nacionalidad", body.nacionalidad.length > 0, "Obligatorio."],
+      ["reg-telefono", "err-reg-telefono", body.telefono.length > 0, "Obligatorio."],
+      ["reg-email", "err-reg-email", /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email), "Correo inválido."],
+      ["reg-username", "err-reg-username", body.username.length >= 3, "Mínimo 3 caracteres."],
+      ["reg-password", "err-reg-password", body.password.length >= 6, "Mínimo 6 caracteres."]
     ];
 
     let ok = true;
-    checks.forEach(([errId, valid, msg]) => {
+    rules.forEach(([inputId, errId, valid, msg]) => {
+      $(inputId).classList.toggle("input-error", !valid);
       $(errId).textContent = valid ? "" : msg;
       if (!valid) ok = false;
     });
@@ -269,11 +305,10 @@
     try {
       const session = await apiRequest("./api/auth/registro", {
         method: "POST",
-        body: fields,
+        body,
         skipAuthReset: true
       });
       guardarSesion(session);
-      showToast("Cuenta creada correctamente. ¡Bienvenido a Hotel Costa Dorada!");
       await iniciarPortalAutenticado();
     } catch (err) {
       setInlineAlert("reg-alert", err.message || "No se pudo completar el registro.");
@@ -282,87 +317,136 @@
     }
   }
 
-  // ---------- Portal Initialization ----------
+  // ---------- Menú lateral agrupado por rol (FrmPrincipal.cs) ----------
+  function construirSidebarPorRol(rol) {
+    let grupos = [];
+    if (rol === "Cliente") {
+      grupos = [
+        {
+          titulo: "MI ESTADÍA",
+          items: [
+            { id: "inicio", label: "Inicio", icon: "home" },
+            { id: "suites", label: "Explorar suites", icon: "compass" },
+            { id: "mis-reservas", label: "Mis reservaciones", icon: "calendar" }
+          ]
+        },
+        {
+          titulo: "SERVICIOS",
+          items: [
+            { id: "restaurante", label: "Restaurante", icon: "utensils" }
+          ]
+        }
+      ];
+    } else if (rol === "Recepcionista") {
+      grupos = [
+        {
+          titulo: "OPERACIÓN",
+          items: [
+            { id: "inicio", label: "Inicio", icon: "home" },
+            { id: "recepcion", label: "Recepción", icon: "key" },
+            { id: "nueva-reserva", label: "Nueva reservación", icon: "plus" },
+            { id: "habitaciones", label: "Habitaciones", icon: "bed" }
+          ]
+        },
+        {
+          titulo: "RESTAURANTE",
+          items: [
+            { id: "restaurante", label: "Pedidos y comandas", icon: "utensils" }
+          ]
+        },
+        {
+          titulo: "GESTIÓN",
+          items: [
+            { id: "clientes", label: "Clientes", icon: "users" },
+            { id: "reportes", label: "Reportes", icon: "chart" }
+          ]
+        }
+      ];
+    } else {
+      grupos = [
+        {
+          titulo: "OPERACIÓN",
+          items: [
+            { id: "inicio", label: "Inicio", icon: "home" },
+            { id: "recepcion", label: "Recepción", icon: "key" },
+            { id: "nueva-reserva", label: "Nueva reservación", icon: "plus" },
+            { id: "habitaciones", label: "Habitaciones", icon: "bed" }
+          ]
+        },
+        {
+          titulo: "RESTAURANTE",
+          items: [
+            { id: "restaurante", label: "Pedidos y comandas", icon: "utensils" },
+            { id: "platillos", label: "Catálogo de platillos", icon: "book" }
+          ]
+        },
+        {
+          titulo: "ADMINISTRACIÓN",
+          items: [
+            { id: "clientes", label: "Clientes", icon: "users" },
+            { id: "tipos", label: "Tipos de habitación", icon: "layers" },
+            { id: "reportes", label: "Reportes", icon: "chart" },
+            { id: "auditoria", label: "Auditoría", icon: "clock" },
+            { id: "usuarios", label: "Usuarios", icon: "shield" }
+          ]
+        }
+      ];
+    }
+
+    const nav = $("sidebar-nav");
+    nav.innerHTML = grupos.map((g) => `
+      <div class="nav-section">
+        <div class="nav-section-label">${escapeHtml(g.titulo)}</div>
+        ${g.items.map((it) => `
+          <button type="button" class="nav-item" data-view="${it.id}" title="${escapeHtml(it.label)}">
+            <svg class="nav-icon" viewBox="0 0 24 24">${ICONS[it.icon]}</svg>
+            <span class="nav-item-text">${escapeHtml(it.label)}</span>
+          </button>`).join("")}
+      </div>`).join("");
+
+    nav.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.addEventListener("click", () => cambiarVista(btn.dataset.view));
+    });
+  }
+
   async function iniciarPortalAutenticado() {
     $("auth-view").classList.add("hidden");
     $("app-shell").classList.remove("hidden");
 
     const s = state.session;
-    const isStaff = isStaffRole(s.rol);
     $("user-display-name").textContent = s.nombreCompleto || s.username;
-    $("user-role-badge").textContent = s.rol;
+    $("user-role-name").textContent = s.rol;
 
-    $("nav-btn-panel").classList.toggle("hidden", !isStaff);
-    $("nav-btn-reservas").textContent = isStaff ? "Recepción" : "Mis Reservaciones";
-    $("reservas-heading").textContent = isStaff ? "Recepción y Check-in / Check-out" : "Mis Reservaciones";
-    $("reservas-subheading").textContent = isStaff
-      ? "Confirme llegadas, registre salidas y supervise reservaciones en tiempo real."
-      : "Consulte el estado de sus estadías, desglose de folio y acciones disponibles.";
-
-    // Permitir método Efectivo en el selector solo para Staff
-    const metodoSel = $("reserva-metodo-pago");
-    const hasEfectivo = Array.from(metodoSel.options).some((o) => o.value === "Efectivo");
-    if (isStaff && !hasEfectivo) {
-      const opt = document.createElement("option");
-      opt.value = "Efectivo";
-      opt.textContent = "Efectivo (Recepción)";
-      metodoSel.appendChild(opt);
-    } else if (!isStaff && hasEfectivo) {
-      metodoSel.querySelector('option[value="Efectivo"]').remove();
+    if (localStorage.getItem(SIDEBAR_KEY) === "1") {
+      $("sidebar").classList.add("collapsed");
     }
 
-    // Fechas por defecto para buscar disponibilidad
+    construirSidebarPorRol(s.rol);
+
     const hoy = new Date();
     const salida = new Date(hoy);
     salida.setDate(hoy.getDate() + 2);
-    $("filtro-inicio").value = formatDateInput(hoy);
-    $("filtro-fin").value = formatDateInput(salida);
+    const f1 = formatDateInput(hoy);
+    const f2 = formatDateInput(salida);
+    $("filtro-inicio").value = f1;
+    $("filtro-fin").value = f2;
+    $("nr-inicio").value = f1;
+    $("nr-fin").value = f2;
+    $("rep-desde").value = formatDateInput(new Date(hoy.getFullYear(), hoy.getMonth(), 1));
+    $("rep-hasta").value = f2;
+    $("rep-anio").value = String(hoy.getFullYear());
 
-    if (isStaff && !s.clienteId) {
-      $("staff-client-picker").classList.remove("hidden");
-      await cargarClientesStaff();
-    } else {
-      $("staff-client-picker").classList.add("hidden");
-    }
-
-    conectarTiempoReal();
-    await cambiarVista("suites");
+    conectarTiempoRealSilencioso();
+    await cambiarVista("inicio");
   }
 
-  async function cargarClientesStaff() {
-    try {
-      const clientes = await apiRequest("./api/clientes");
-      state.clientes = Array.isArray(clientes) ? clientes : [];
-      const sel = $("reserva-cliente-select");
-      sel.innerHTML = state.clientes
-        .map((c) => `<option value="${c.id}">${escapeHtml(c.nombres)} ${escapeHtml(c.apellidos)} (${escapeHtml(c.numeroDocumento)})</option>`)
-        .join("");
-    } catch {
-      state.clientes = [];
-    }
-  }
-
-  // ---------- SignalR + Polling Fallback ----------
-  function setLiveBadge(online, label) {
-    const badge = $("live-status");
-    badge.classList.toggle("offline", !online);
-    badge.innerHTML = `<span class="live-dot"></span> ${escapeHtml(label)}`;
-  }
-
-  function conectarTiempoReal() {
+  // ---------- SignalR silencioso ----------
+  function conectarTiempoRealSilencioso() {
     if (state.pollTimer) clearInterval(state.pollTimer);
-    state.pollTimer = setInterval(() => {
-      refrescarVistaSilenciosa();
-    }, 10000);
+    state.pollTimer = setInterval(() => refrescarVistaActual(), 12000);
 
-    if (!window.signalR) {
-      setLiveBadge(true, "Sincronización activa");
-      return;
-    }
-
-    if (state.hubConnection) {
-      state.hubConnection.stop().catch(() => {});
-    }
+    if (!window.signalR) return;
+    if (state.hubConnection) state.hubConnection.stop().catch(() => {});
 
     const conn = new window.signalR.HubConnectionBuilder()
       .withUrl("./hubs/hotel", {
@@ -371,229 +455,346 @@
       .withAutomaticReconnect()
       .build();
 
-    const eventos = [
-      "ReservacionesActualizadas",
-      "HabitacionesActualizadas",
-      "RestauranteActualizado",
-      "DashboardActualizado"
-    ];
-
-    eventos.forEach((ev) => {
+    ["ReservacionesActualizadas", "HabitacionesActualizadas", "RestauranteActualizado", "DashboardActualizado"].forEach((ev) => {
       conn.on(ev, (payload) => {
-        if (payload && payload.resumen) {
-          showToast(payload.resumen);
-        }
-        refrescarVistaSilenciosa();
+        if (payload && payload.resumen) showToast(payload.resumen);
+        refrescarVistaActual();
       });
     });
 
-    conn.onreconnecting(() => setLiveBadge(false, "Reconectando..."));
-    conn.onreconnected(() => {
-      setLiveBadge(true, "En vivo");
-      refrescarVistaSilenciosa();
-    });
-    conn.onclose(() => setLiveBadge(true, "Auto-actualización"));
-
-    conn.start()
-      .then(() => setLiveBadge(true, "En vivo"))
-      .catch(() => setLiveBadge(true, "Auto-actualización"));
-
+    conn.start().catch(() => {});
     state.hubConnection = conn;
   }
 
-  function refrescarVistaSilenciosa() {
+  function refrescarVistaActual() {
     if (!state.session) return;
-    if (state.activeView === "reservas") cargarReservas();
-    else if (state.activeView === "restaurante") {
-      cargarEstadiasActivas();
-      cargarPedidos();
+    const v = state.activeView;
+    if (v === "inicio") cargarInicio();
+    else if (v === "mis-reservas") cargarMisReservas();
+    else if (v === "recepcion") cargarRecepcion();
+    else if (v === "habitaciones") cargarHabitaciones();
+    else if (v === "restaurante") { cargarEstadiasActivas(); cargarPedidos(); }
+  }
+
+  async function cambiarVista(viewId) {
+    state.activeView = viewId;
+    $("topbar-module-title").textContent = VIEW_TITLES[viewId] || "Hotel Costa Dorada";
+
+    document.querySelectorAll(".nav-item").forEach((b) => {
+      b.classList.toggle("active", b.dataset.view === viewId);
+    });
+    document.querySelectorAll(".view-panel").forEach((p) => {
+      p.classList.toggle("hidden", p.id !== `view-${viewId}`);
+    });
+
+    switch (viewId) {
+      case "inicio": await cargarInicio(); break;
+      case "suites": await buscarSuitesDisponibles(); break;
+      case "mis-reservas": await cargarMisReservas(); break;
+      case "recepcion": await cargarRecepcionInicial(); break;
+      case "nueva-reserva": await cargarNuevaReservaInicial(); break;
+      case "habitaciones": await cargarHabitaciones(); break;
+      case "restaurante": await cargarRestaurante(); break;
+      case "platillos": await cargarAdminPlatillos(); break;
+      case "clientes": await cargarClientes(); break;
+      case "tipos": await cargarTiposHabitacion(); break;
+      case "reportes": await cargarReportes(); break;
+      case "auditoria": await cargarAuditoria(); break;
+      case "usuarios": await cargarUsuarios(); break;
     }
-    else if (state.activeView === "panel" && isStaffRole(state.session.rol)) cargarPanelVivo();
   }
 
-  // ---------- Navigation ----------
-  async function cambiarVista(view) {
-    state.activeView = view;
-    document.querySelectorAll(".nav-pill").forEach((b) => {
-      b.classList.toggle("active", b.dataset.view === view);
-    });
-    ["suites", "reservas", "restaurante", "panel"].forEach((v) => {
-      $(`view-${v}`).classList.toggle("hidden", v !== view);
+  // ---------- 1. INICIO / DASHBOARD ----------
+  async function cargarInicio() {
+    const rol = state.session.rol;
+    const isStaff = isStaffRole(rol);
+
+    $("hero-title").textContent = isStaff
+      ? "Panel Operativo · Hotel Costa Dorada"
+      : `Bienvenido, ${state.session.nombreCompleto || state.session.username}`;
+    $("hero-subtitle").textContent = isStaff
+      ? "Control diario de ocupación, llegadas, salidas y comandas."
+      : "Consulte disponibilidad de suites, su folio de estadía y el servicio de restaurante.";
+
+    const actions = $("inicio-quick-actions");
+    if (!isStaff) {
+      actions.innerHTML = `
+        <button type="button" class="btn btn-primary" data-go="suites">Explorar y reservar suite</button>
+        <button type="button" class="btn btn-secondary" data-go="mis-reservas">Ver mis reservaciones</button>
+        <button type="button" class="btn btn-secondary" data-go="restaurante">Pedir al restaurante</button>`;
+    } else {
+      actions.innerHTML = `
+        <button type="button" class="btn btn-primary" data-go="recepcion">Ir a Recepción</button>
+        <button type="button" class="btn btn-secondary" data-go="nueva-reserva">Nueva reservación</button>
+        <button type="button" class="btn btn-secondary" data-go="habitaciones">Mapa de habitaciones</button>
+        <button type="button" class="btn btn-secondary" data-go="restaurante">Ver comandas</button>`;
+    }
+    actions.querySelectorAll("[data-go]").forEach((b) => {
+      b.addEventListener("click", () => cambiarVista(b.dataset.go));
     });
 
-    if (view === "suites") await buscarSuitesDisponibles();
-    else if (view === "reservas") await cargarReservas();
-    else if (view === "restaurante") await cargarVistaRestaurante();
-    else if (view === "panel") await cargarPanelVivo();
+    if (isStaff) {
+      try {
+        const [kpi, reservas] = await Promise.all([
+          apiRequest("./api/reportes/dashboard"),
+          apiRequest("./api/reservaciones")
+        ]);
+        $("inicio-kpis").innerHTML = [
+          ["Ocupación actual", `${Number(kpi.porcentajeOcupacion || 0).toFixed(1)}%`, false],
+          ["Llegadas pendientes hoy", kpi.llegadasPendientesHoy, false],
+          ["Salidas programadas hoy", kpi.salidasProgramadasHoy, false],
+          ["Ingresos del mes", formatCRC(kpi.ingresosDelMes), true]
+        ].map(([lbl, val, acc]) => `
+          <div class="kpi-card">
+            <div class="kpi-label">${escapeHtml(lbl)}</div>
+            <div class="kpi-value ${acc ? "accent" : ""}">${escapeHtml(val)}</div>
+          </div>`).join("");
+
+        const limpieza = kpi.habitacionesEnLimpieza || 0;
+        const cocina = kpi.pedidosActivosCocina || 0;
+        $("inicio-status-dot").classList.toggle("warn", limpieza > 0 || cocina > 0);
+        $("inicio-status-text").textContent = `${kpi.habitacionesDisponibles} disponibles · ${kpi.habitacionesOcupadas} ocupadas · ${limpieza} en limpieza · ${cocina} pedidos activos en cocina`;
+
+        renderTablaReservasCompacta((reservas || []).slice(0, 6));
+        $("inicio-right-title").textContent = "Distribución de habitaciones";
+        renderDonutHabitaciones(kpi);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    } else {
+      try {
+        const [reservas, suites, pedidos] = await Promise.all([
+          apiRequest("./api/reservaciones"),
+          apiRequest("./api/habitaciones?soloActivas=true"),
+          apiRequest("./api/restaurante/pedidos")
+        ]);
+        const lista = Array.isArray(reservas) ? reservas : [];
+        const enCurso = lista.filter((r) => r.estado === "EnCurso").length;
+        const espera = lista.filter((r) => r.estado === "Confirmada" || r.estado === "PendientePago").length;
+        const saldo = lista.reduce((a, r) => a + (r.estado !== "Cancelada" ? Number(r.saldoPendiente || 0) : 0), 0);
+        const activosRest = (pedidos || []).filter((p) => p.estadoPedido !== "Entregado" && p.estadoPedido !== "Cancelado").length;
+
+        $("inicio-kpis").innerHTML = [
+          ["Estadías en curso", enCurso, false],
+          ["En espera de llegada", espera, false],
+          ["Pedidos en restaurante", activosRest, false],
+          ["Saldo pendiente", formatCRC(saldo), true]
+        ].map(([lbl, val, acc]) => `
+          <div class="kpi-card">
+            <div class="kpi-label">${escapeHtml(lbl)}</div>
+            <div class="kpi-value ${acc ? "accent" : ""}">${escapeHtml(val)}</div>
+          </div>`).join("");
+
+        $("inicio-status-dot").classList.toggle("warn", espera > 0 && enCurso === 0);
+        $("inicio-status-text").textContent = enCurso > 0
+          ? "Su estadía está activa. Puede ordenar del restaurante directamente a su habitación."
+          : (espera > 0 ? "Tiene reservación en espera de llegada. Recepción activará sus consumos al hacer check-in." : `${(suites || []).length} suites disponibles en Playa Conchal.`);
+
+        renderTablaReservasCompacta(lista.slice(0, 6));
+        $("inicio-right-title").textContent = "Suite destacada";
+        $("inicio-right-body").innerHTML = `
+          <div class="featured-suite-box">
+            <img src="./assets/habitaciones/hab_303.jpg" alt="Suite Presidencial 303" onerror="this.onerror=null;this.src='./assets/suite_presidencial.jpg';" />
+            <div class="featured-suite-meta">
+              <strong>Suite Presidencial · Hab. 303</strong>
+              Vista panorámica al mar, jacuzzi privado y servicio directo a la habitación.
+            </div>
+          </div>`;
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
   }
 
-  // ---------- Tab 1: Suites & Cotización ----------
+  function renderTablaReservasCompacta(lista) {
+    const wrap = $("inicio-recent-table");
+    if (!lista.length) {
+      wrap.innerHTML = `<div class="empty-box">No hay reservaciones recientes.</div>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <table class="wf-table">
+        <thead><tr><th>Código</th><th>Huésped</th><th>Hab.</th><th>Entrada</th><th>Estado</th><th>Saldo</th></tr></thead>
+        <tbody>
+          ${lista.map((r) => {
+            const c = reservaStatusChip(r.estado);
+            return `<tr>
+              <td><strong>${escapeHtml(r.codigo)}</strong></td>
+              <td>${escapeHtml(r.clienteNombreCompleto || "")}</td>
+              <td>${escapeHtml(r.habitacionNumero || "—")}</td>
+              <td>${escapeHtml(r.fechaInicio)}</td>
+              <td><span class="status-chip ${c.cls}">${escapeHtml(c.label)}</span></td>
+              <td>${formatCRC(r.saldoPendiente)}</td>
+            </tr>`;
+          }).join("")}
+        </tbody>
+      </table>`;
+  }
+
+  function renderDonutHabitaciones(kpi) {
+    const items = [
+      { label: "Disponibles", val: kpi.habitacionesDisponibles || 0, color: "#2D7A59" },
+      { label: "Ocupadas", val: kpi.habitacionesOcupadas || 0, color: "#3A6F8A" },
+      { label: "Reservadas", val: kpi.habitacionesReservadas || 0, color: "#A67C52" },
+      { label: "Limpieza", val: kpi.habitacionesEnLimpieza || 0, color: "#C07D24" },
+      { label: "Mant./Bloq.", val: (kpi.habitacionesEnMantenimiento || 0) + (kpi.habitacionesBloqueadas || 0), color: "#B8473F" }
+    ];
+    const total = Math.max(1, items.reduce((a, b) => a + b.val, 0));
+    let offset = 0;
+    const r = 42;
+    const circ = 2 * Math.PI * r;
+
+    const segs = items.filter((i) => i.val > 0).map((i) => {
+      const len = (i.val / total) * circ;
+      const svg = `<circle cx="60" cy="60" r="${r}" fill="transparent" stroke="${i.color}" stroke-width="18" stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 60 60)"/>`;
+      offset += len;
+      return svg;
+    }).join("");
+
+    $("inicio-right-body").innerHTML = `
+      <div class="donut-wrap">
+        <svg width="120" height="120" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="${r}" fill="transparent" stroke="#EFECE5" stroke-width="18"/>
+          ${segs}
+          <text x="60" y="64" text-anchor="middle" font-size="16" font-weight="700" fill="#23211E">${kpi.totalHabitacionesActivas || total}</text>
+        </svg>
+        <div class="donut-legend">
+          ${items.map((i) => `
+            <div class="legend-item">
+              <span class="legend-swatch" style="background:${i.color}"></span>
+              <span>${escapeHtml(i.label)}: <strong>${i.val}</strong></span>
+            </div>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  // ---------- 2. EXPLORAR SUITES Y RESERVAR (Cliente) ----------
   async function buscarSuitesDisponibles() {
     const inicio = $("filtro-inicio").value;
     const fin = $("filtro-fin").value;
     const huespedes = Number($("filtro-huespedes").value || 2);
-
     if (!inicio || !fin || fin <= inicio) {
-      showToast("La fecha de salida debe ser posterior a la de entrada.", true);
+      showToast("La salida debe ser posterior a la entrada.", true);
       return;
     }
 
     const grid = $("suites-grid");
-    grid.innerHTML = `<div class="empty-state-box">Buscando suites disponibles...</div>`;
-
+    grid.innerHTML = `<div class="empty-box">Consultando disponibilidad...</div>`;
     try {
-      const data = await apiRequest(
-        `./api/habitaciones/disponibles?fechaInicio=${encodeURIComponent(inicio)}&fechaFin=${encodeURIComponent(fin)}&huespedes=${huespedes}`
-      );
+      const data = await apiRequest(`./api/habitaciones/disponibles?fechaInicio=${encodeURIComponent(inicio)}&fechaFin=${encodeURIComponent(fin)}&huespedes=${huespedes}`);
       state.suites = Array.isArray(data) ? data : [];
       renderSuites();
     } catch (err) {
-      grid.innerHTML = `<div class="empty-state-box">${escapeHtml(err.message)}</div>`;
+      grid.innerHTML = `<div class="empty-box">${escapeHtml(err.message)}</div>`;
     }
   }
 
   function renderSuites() {
     const grid = $("suites-grid");
     if (!state.suites.length) {
-      grid.innerHTML = `<div class="empty-state-box">No hay suites disponibles para ese rango de fechas y huéspedes. Intente con otras fechas.</div>`;
+      grid.innerHTML = `<div class="empty-box">No hay suites disponibles para ese rango de fechas.</div>`;
       return;
     }
 
     grid.innerHTML = state.suites.map((h) => {
-      const selected = state.selectedSuite && state.selectedSuite.id === h.id ? "selected" : "";
-      const amenities = [];
-      if (h.tieneVistaMar) amenities.push("Vista al mar");
-      if (h.tieneJacuzzi) amenities.push("Jacuzzi");
-      if (h.tieneWifi6) amenities.push("Wi-Fi 6");
-      if (h.tieneFrigobar) amenities.push("Frigobar");
+      const sel = state.selectedSuite && state.selectedSuite.id === h.id;
+      const amen = [];
+      if (h.tieneVistaMar) amen.push("Vista al mar");
+      if (h.tieneJacuzzi) amen.push("Jacuzzi");
+      if (h.tieneWifi6) amen.push("Wi-Fi 6");
+      if (h.tieneFrigobar) amen.push("Frigobar");
 
       return `
-        <article class="suite-card ${selected}">
+        <article class="suite-card ${sel ? "selected" : ""}">
           <div class="card-media">
-            <img src="./assets/habitaciones/hab_${encodeURIComponent(h.numero)}.jpg"
-                 alt="Suite ${escapeHtml(h.numero)}"
-                 onerror="this.onerror=null;this.src='./assets/suite_ejecutiva.jpg';" />
-            <span class="media-badge">Hab. ${escapeHtml(h.numero)} · Piso ${h.piso}</span>
-            <span class="price-badge">${formatCRC(h.precioBasePorNoche)} / noche</span>
+            <img src="./assets/habitaciones/hab_${encodeURIComponent(h.numero)}.jpg" alt="Hab. ${escapeHtml(h.numero)}" onerror="this.onerror=null;this.src='./assets/suite_ejecutiva.jpg';" />
+            <span class="badge-tl">Hab. ${escapeHtml(h.numero)} · Piso ${h.piso}</span>
+            <span class="badge-br">${formatCRC(h.precioBasePorNoche)} / noche</span>
           </div>
           <div class="card-body">
             <h3 class="card-title">${escapeHtml(h.tipoHabitacionNombre || "Suite")}</h3>
             <div class="card-meta">Hasta ${h.capacidadAdultos} adultos · ${h.capacidadNinos} niños</div>
-            <div class="amenities-row">
-              ${amenities.map((a) => `<span class="soft-pill">${escapeHtml(a)}</span>`).join("")}
-            </div>
-            <div class="card-actions">
-              <button type="button" class="btn ${selected ? "btn-primary" : "btn-secondary"} btn-block btn-select-suite" data-id="${h.id}">
-                ${selected ? "Seleccionada" : "Cotizar y seleccionar"}
+            <div class="card-meta">${escapeHtml(amen.join(" · ") || "Estándar")}</div>
+            <div class="card-footer">
+              <button type="button" class="btn ${sel ? "btn-primary" : "btn-secondary"} btn-block btn-select-suite" data-id="${h.id}">
+                ${sel ? "Seleccionada" : "Cotizar y seleccionar"}
               </button>
             </div>
           </div>
         </article>`;
     }).join("");
 
-    grid.querySelectorAll(".btn-select-suite").forEach((btn) => {
-      btn.addEventListener("click", () => seleccionarYCotizarSuite(Number(btn.dataset.id)));
+    grid.querySelectorAll(".btn-select-suite").forEach((b) => {
+      b.addEventListener("click", () => seleccionarYCotizarSuite(Number(b.dataset.id)));
     });
-  }
-
-  function obtenerClienteIdParaReserva() {
-    if (state.session && state.session.clienteId) return state.session.clienteId;
-    const picked = Number($("reserva-cliente-select").value || 0);
-    return picked > 0 ? picked : null;
   }
 
   async function seleccionarYCotizarSuite(habitacionId) {
     const suite = state.suites.find((x) => x.id === habitacionId);
     if (!suite) return;
-
-    const clienteId = obtenerClienteIdParaReserva();
-    if (!clienteId) {
-      showToast("No hay un perfil de huésped seleccionado para cotizar.", true);
-      return;
-    }
-
     state.selectedSuite = suite;
     renderSuites();
 
-    const body = {
-      habitacionId: suite.id,
-      clienteId,
-      fechaInicio: $("filtro-inicio").value,
-      fechaFin: $("filtro-fin").value,
-      cantidadHuespedes: Number($("filtro-huespedes").value || 2)
-    };
-
     try {
-      const q = await apiRequest("./api/reservaciones/cotizar", { method: "POST", body });
+      const q = await apiRequest("./api/reservaciones/cotizar", {
+        method: "POST",
+        body: {
+          habitacionId: suite.id,
+          clienteId: state.session.clienteId,
+          fechaInicio: $("filtro-inicio").value,
+          fechaFin: $("filtro-fin").value,
+          cantidadHuespedes: Number($("filtro-huespedes").value || 2)
+        }
+      });
       state.quote = q;
-      mostrarCotizacion(q);
+      $("quote-empty").classList.add("hidden");
+      $("quote-details").classList.remove("hidden");
+      $("q-suite-title").textContent = `Hab. ${q.habitacionNumero} (${q.tipoHabitacion})`;
+      $("q-temporada").textContent = q.detalleTemporada || "Estándar";
+      $("q-fechas").textContent = `${$("filtro-inicio").value} → ${$("filtro-fin").value} (${q.noches} noches)`;
+      $("q-tarifa-base").textContent = formatCRC(q.tarifaBasePorNoche);
+      $("q-subtotal").textContent = formatCRC(q.subtotalHospedaje);
+      $("row-recargo-temp").classList.toggle("hidden", !(q.recargoTemporada > 0));
+      $("q-recargo-temp").textContent = formatCRC(q.recargoTemporada);
+      $("row-personas-extra").classList.toggle("hidden", !(q.recargoPersonasExtra > 0));
+      $("q-personas-extra").textContent = formatCRC(q.recargoPersonasExtra);
+      $("row-descuento").classList.toggle("hidden", !(q.descuentoCliente > 0));
+      $("q-descuento").textContent = "-" + formatCRC(q.descuentoCliente);
+      $("q-impuestos").textContent = formatCRC(q.impuestos);
+      $("q-total").textContent = formatCRC(q.costoTotal);
+      $("q-anticipo").textContent = formatCRC(q.montoAnticipoRequerido);
     } catch (err) {
       showToast(err.message, true);
     }
   }
 
-  function mostrarCotizacion(q) {
-    $("quote-empty").classList.add("hidden");
-    $("quote-details").classList.remove("hidden");
-
-    $("q-suite-title").textContent = `Hab. ${q.habitacionNumero} · ${q.tipoHabitacion}`;
-    $("q-temporada").textContent = q.detalleTemporada || "Tarifa estándar";
-    $("q-fechas").textContent = `${$("filtro-inicio").value} → ${$("filtro-fin").value} (${q.noches} noche${q.noches === 1 ? "" : "s"})`;
-    $("q-tarifa-base").textContent = formatCRC(q.tarifaBasePorNoche);
-    $("q-subtotal").textContent = formatCRC(q.subtotalHospedaje);
-
-    $("row-recargo-temp").classList.toggle("hidden", !(q.recargoTemporada > 0));
-    $("q-recargo-temp").textContent = formatCRC(q.recargoTemporada);
-
-    $("row-personas-extra").classList.toggle("hidden", !(q.recargoPersonasExtra > 0));
-    $("q-personas-extra").textContent = formatCRC(q.recargoPersonasExtra);
-
-    $("row-descuento").classList.toggle("hidden", !(q.descuentoCliente > 0));
-    $("q-descuento").textContent = "-" + formatCRC(q.descuentoCliente);
-
-    $("q-impuestos").textContent = formatCRC(q.impuestos);
-    $("q-total").textContent = formatCRC(q.costoTotal);
-    $("q-anticipo").textContent = formatCRC(q.montoAnticipoRequerido);
-  }
-
-  async function confirmarReservacion() {
-    if (!state.selectedSuite || !state.quote) {
-      showToast("Primero seleccione una suite.", true);
-      return;
-    }
-
-    const clienteId = obtenerClienteIdParaReserva();
-    if (!clienteId) {
-      showToast("Debe indicar un huésped válido.", true);
-      return;
-    }
-
-    const pagarAnticipo = $("chk-pagar-anticipo").checked;
-    const payload = {
-      clienteId,
-      habitacionId: state.selectedSuite.id,
-      fechaInicio: $("filtro-inicio").value,
-      fechaFin: $("filtro-fin").value,
-      cantidadHuespedes: Number($("filtro-huespedes").value || 2),
-      observaciones: $("reserva-observaciones").value.trim() || null,
-      confirmarConAnticipo: pagarAnticipo,
-      montoAnticipoPagado: pagarAnticipo ? state.quote.montoAnticipoRequerido : 0,
-      metodoPagoAnticipo: pagarAnticipo ? $("reserva-metodo-pago").value : null,
-      referenciaPagoAnticipo: pagarAnticipo ? ($("reserva-referencia").value.trim() || null) : null
-    };
-
+  async function confirmarReservacionCliente() {
+    if (!state.selectedSuite || !state.quote) return;
+    const pagar = $("chk-pagar-anticipo").checked;
     const btn = $("btn-confirmar-reserva");
     btn.disabled = true;
     try {
-      const res = await apiRequest("./api/reservaciones", { method: "POST", body: payload });
-      showToast(`Reservación ${res.codigo} registrada (En espera de llegada).`);
+      const res = await apiRequest("./api/reservaciones", {
+        method: "POST",
+        body: {
+          clienteId: state.session.clienteId,
+          habitacionId: state.selectedSuite.id,
+          fechaInicio: $("filtro-inicio").value,
+          fechaFin: $("filtro-fin").value,
+          cantidadHuespedes: Number($("filtro-huespedes").value || 2),
+          observaciones: $("reserva-observaciones").value.trim() || null,
+          confirmarConAnticipo: pagar,
+          montoAnticipoPagado: pagar ? state.quote.montoAnticipoRequerido : 0,
+          metodoPagoAnticipo: pagar ? $("reserva-metodo-pago").value : null,
+          referenciaPagoAnticipo: pagar ? ($("reserva-referencia").value.trim() || null) : null
+        }
+      });
+      showToast(`Reservación ${res.codigo} creada (En espera de llegada).`);
       state.selectedSuite = null;
       state.quote = null;
       $("quote-details").classList.add("hidden");
       $("quote-empty").classList.remove("hidden");
-      $("reserva-referencia").value = "";
-      $("reserva-observaciones").value = "";
-      await cambiarVista("reservas");
+      await cambiarVista("mis-reservas");
     } catch (err) {
       showToast(err.message, true);
     } finally {
@@ -601,164 +802,323 @@
     }
   }
 
-  // ---------- Tab 2: Reservaciones & Recepción ----------
-  async function cargarReservas() {
-    const stack = $("reservas-list");
-    const estadoFiltro = $("filtro-reserva-estado").value;
-    const qs = estadoFiltro ? `?estado=${encodeURIComponent(estadoFiltro)}` : "";
-
+  // ---------- 3. MIS RESERVACIONES (Cliente) ----------
+  async function cargarMisReservas() {
+    const est = $("filtro-mis-res-estado").value;
+    const qs = est ? `?estado=${encodeURIComponent(est)}` : "";
     try {
       const data = await apiRequest(`./api/reservaciones${qs}`);
-      state.reservas = Array.isArray(data) ? data : [];
-      renderReservas();
+      state.misReservas = Array.isArray(data) ? data : [];
+      const wrap = $("mis-reservas-table");
+      if (!state.misReservas.length) {
+        wrap.innerHTML = `<div class="empty-box">No tiene reservaciones en este estado.</div>`;
+        $("mis-res-folio").classList.add("hidden");
+        $("mis-res-empty").classList.remove("hidden");
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table class="wf-table">
+          <thead><tr><th>Código</th><th>Hab.</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Total</th><th>Saldo</th></tr></thead>
+          <tbody>
+            ${state.misReservas.map((r) => {
+              const c = reservaStatusChip(r.estado);
+              const sel = r.id === state.selectedMiReservaId ? "selected" : "";
+              return `<tr class="selectable ${sel}" data-id="${r.id}">
+                <td><strong>${escapeHtml(r.codigo)}</strong></td>
+                <td>${escapeHtml(r.habitacionNumero || "—")}</td>
+                <td>${escapeHtml(r.fechaInicio)}</td>
+                <td>${escapeHtml(r.fechaFin)}</td>
+                <td><span class="status-chip ${c.cls}">${escapeHtml(c.label)}</span></td>
+                <td>${formatCRC(r.costoTotal)}</td>
+                <td>${formatCRC(r.saldoPendiente)}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>`;
+
+      wrap.querySelectorAll("tr.selectable").forEach((tr) => {
+        tr.addEventListener("click", () => seleccionarMiReserva(Number(tr.dataset.id)));
+      });
+
+      const currentId = state.misReservas.some((x) => x.id === state.selectedMiReservaId)
+        ? state.selectedMiReservaId
+        : state.misReservas[0].id;
+      await seleccionarMiReserva(currentId);
     } catch (err) {
-      stack.innerHTML = `<div class="empty-state-box">${escapeHtml(err.message)}</div>`;
+      showToast(err.message, true);
     }
   }
 
-  function renderReservas() {
-    const stack = $("reservas-list");
-    if (!state.reservas.length) {
-      stack.innerHTML = `<div class="empty-state-box">No hay reservaciones registradas con el filtro actual.</div>`;
-      return;
-    }
+  async function seleccionarMiReserva(id) {
+    state.selectedMiReservaId = id;
+    $("mis-reservas-table").querySelectorAll("tr.selectable").forEach((tr) => {
+      tr.classList.toggle("selected", Number(tr.dataset.id) === id);
+    });
 
-    const isStaff = isStaffRole(state.session.rol);
+    const r = state.misReservas.find((x) => x.id === id);
+    if (!r) return;
 
-    stack.innerHTML = state.reservas.map((r) => {
-      const meta = estadoReservaMeta(r.estado);
+    try {
+      const f = await apiRequest(`./api/reservaciones/${id}/estado-cuenta`);
+      $("mis-res-empty").classList.add("hidden");
+      $("mis-res-folio").classList.remove("hidden");
+
+      $("mis-res-folio-box").innerHTML = `
+        <div><strong>${escapeHtml(f.codigo)}</strong> · Hab. ${escapeHtml(f.habitacionNumero)}</div>
+        <div>Hospedaje: <strong>${formatCRC(f.costoHospedaje)}</strong> · Restaurante: <strong>${formatCRC(f.totalRestaurante)}</strong></div>
+        <div>Total: <strong>${formatCRC(f.totalGeneral)}</strong> · Pagado: <strong>${formatCRC(f.totalPagado)}</strong></div>
+        <div>Saldo pendiente: <strong>${formatCRC(f.saldoPendiente)}</strong></div>`;
+
+      const pagos = f.pagos || [];
+      $("mis-res-pagos-table").innerHTML = pagos.length
+        ? `<table class="wf-table"><thead><tr><th>Comprobante</th><th>Método</th><th>Monto</th></tr></thead><tbody>
+            ${pagos.map((p) => `<tr><td>${escapeHtml(p.numeroComprobante || p.tipoComprobante)}</td><td>${escapeHtml(p.metodoPago)}</td><td>${formatCRC(p.monto)}</td></tr>`).join("")}
+          </tbody></table>`
+        : `<div class="empty-box">Sin pagos registrados.</div>`;
+
       const canCancel = r.estado === "Confirmada" || r.estado === "PendientePago";
-      const canCheckIn = isStaff && (r.estado === "Confirmada" || r.estado === "PendientePago");
-      const canCheckOut = isStaff && r.estado === "EnCurso";
+      $("btn-mis-res-cancelar").classList.toggle("hidden", !canCancel);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
 
-      return `
-        <article class="reserva-card">
-          <div class="reserva-top">
-            <div>
-              <div class="reserva-code">${escapeHtml(r.codigo)} · Hab. ${escapeHtml(r.habitacionNumero || "—")} (${escapeHtml(r.tipoHabitacionNombre || "")})</div>
-              <div class="reserva-sub">${escapeHtml(r.clienteNombreCompleto || "")} · Del ${escapeHtml(r.fechaInicio)} al ${escapeHtml(r.fechaFin)} · ${r.cantidadHuespedes} huésped(es)</div>
+  // ---------- 4. RECEPCIÓN CHECK-IN / CHECK-OUT (FrmCheckInOut.cs - Staff) ----------
+  async function cargarRecepcionInicial() {
+    try {
+      const habs = await apiRequest("./api/habitaciones?soloActivas=true");
+      const sel = $("rec-hab");
+      sel.innerHTML = `<option value="">Todas</option>` + (habs || []).map((h) => `<option value="${h.id}">Hab. ${escapeHtml(h.numero)} (${escapeHtml(h.tipoHabitacionNombre || "")})</option>`).join("");
+    } catch {}
+    await cargarRecepcion();
+  }
+
+  async function cargarRecepcion() {
+    const params = new URLSearchParams();
+    const b = $("rec-buscar").value.trim();
+    const e = $("rec-estado").value;
+    const h = $("rec-hab").value;
+    if (b) params.set("buscar", b);
+    if (e) params.set("estado", e);
+    if (h) params.set("habitacionId", h);
+
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    try {
+      const data = await apiRequest(`./api/reservaciones${qs}`);
+      state.recReservas = Array.isArray(data) ? data : [];
+      const wrap = $("recepcion-table");
+      if (!state.recReservas.length) {
+        wrap.innerHTML = `<div class="empty-box">No se encontraron reservaciones.</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <table class="wf-table">
+          <thead><tr><th>Código</th><th>Huésped</th><th>Hab.</th><th>Entrada</th><th>Salida</th><th>Estado</th><th>Saldo</th></tr></thead>
+          <tbody>
+            ${state.recReservas.map((r) => {
+              const c = reservaStatusChip(r.estado);
+              const sel = r.id === state.selectedRecId ? "selected" : "";
+              return `<tr class="selectable ${sel}" data-id="${r.id}">
+                <td><strong>${escapeHtml(r.codigo)}</strong></td>
+                <td>${escapeHtml(r.clienteNombreCompleto || "")}</td>
+                <td>${escapeHtml(r.habitacionNumero || "—")}</td>
+                <td>${escapeHtml(r.fechaInicio)}</td>
+                <td>${escapeHtml(r.fechaFin)}</td>
+                <td><span class="status-chip ${c.cls}">${escapeHtml(c.label)}</span></td>
+                <td>${formatCRC(r.saldoPendiente)}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table>`;
+
+      wrap.querySelectorAll("tr.selectable").forEach((tr) => {
+        tr.addEventListener("click", () => seleccionarReservaRecepcion(Number(tr.dataset.id)));
+      });
+
+      const targetId = state.recReservas.some((x) => x.id === state.selectedRecId)
+        ? state.selectedRecId
+        : state.recReservas[0].id;
+      await seleccionarReservaRecepcion(targetId);
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function seleccionarReservaRecepcion(id) {
+    state.selectedRecId = id;
+    $("recepcion-table").querySelectorAll("tr.selectable").forEach((tr) => {
+      tr.classList.toggle("selected", Number(tr.dataset.id) === id);
+    });
+
+    const r = state.recReservas.find((x) => x.id === id);
+    if (!r) return;
+
+    $("rec-llaves").value = r.llavesAsignadas || `LLAVE-${r.habitacionNumero || id}A`;
+    $("rec-acomp").value = r.acompanantes || "";
+    $("rec-abono-monto").value = Number(r.saldoPendiente || 0).toFixed(2);
+
+    $("btn-rec-confirmar").disabled = r.estado !== "PendientePago";
+    $("btn-rec-checkin").disabled = !(r.estado === "Confirmada" || r.estado === "PendientePago");
+    $("btn-rec-cancelar").disabled = !(r.estado === "Confirmada" || r.estado === "PendientePago");
+    $("btn-rec-checkout").disabled = r.estado !== "EnCurso";
+
+    try {
+      const f = await apiRequest(`./api/reservaciones/${id}/estado-cuenta`);
+      $("rec-folio-box").innerHTML = `
+        <div><strong>Reserva: ${escapeHtml(f.codigo)}</strong> | Hab.: ${escapeHtml(f.habitacionNumero)} | Estado: ${escapeHtml(reservaStatusChip(f.estado).label)}</div>
+        <div>Huésped: ${escapeHtml(f.clienteNombre)}</div>
+        <div>Hospedaje: ${formatCRC(f.costoHospedaje)} | Rest.: ${formatCRC(f.totalRestaurante)} | Ajustes: ${formatCRC(f.ajustesCheckOut)}</div>
+        <div><strong>TOTAL: ${formatCRC(f.totalGeneral)}</strong> | PAGADO: ${formatCRC(f.totalPagado)}</div>
+        <div><strong>SALDO PENDIENTE: ${formatCRC(f.saldoPendiente)}</strong></div>`;
+
+      const pagos = f.pagos || [];
+      $("rec-tab-pagos").innerHTML = pagos.length
+        ? `<table class="wf-table"><thead><tr><th>Fecha</th><th>Monto</th><th>Método</th><th>Tipo</th><th>Comprobante</th></tr></thead><tbody>
+            ${pagos.map((p) => `<tr><td>${escapeHtml(String(p.fechaPago || "").slice(0, 16).replace("T", " "))}</td><td>${formatCRC(p.monto)}</td><td>${escapeHtml(p.metodoPago)}</td><td>${escapeHtml(p.tipoComprobante)}</td><td>${escapeHtml(p.numeroComprobante || "—")}</td></tr>`).join("")}
+          </tbody></table>`
+        : `<div class="empty-box">Sin pagos registrados.</div>`;
+
+      const pedidos = f.pedidos || [];
+      $("rec-tab-consumos").innerHTML = pedidos.length
+        ? `<table class="wf-table"><thead><tr><th>#</th><th>Entrega</th><th>Estado</th><th>Total</th></tr></thead><tbody>
+            ${pedidos.map((p) => `<tr><td>#${p.id}</td><td>${p.esRoomService ? "Habitación" : "Mesa " + escapeHtml(p.numeroMesa || "")}</td><td>${escapeHtml(pedidoStatusChip(p.estadoPedido).label)}</td><td>${formatCRC(p.total)}</td></tr>`).join("")}
+          </tbody></table>`
+        : `<div class="empty-box">Sin consumos de restaurante.</div>`;
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ---------- 5. NUEVA RESERVACIÓN (Staff) ----------
+  async function cargarNuevaReservaInicial() {
+    try {
+      const clientes = await apiRequest("./api/clientes");
+      state.clientes = Array.isArray(clientes) ? clientes : [];
+      $("nr-cliente").innerHTML = state.clientes
+        .map((c) => `<option value="${c.id}">${escapeHtml(c.nombres)} ${escapeHtml(c.apellidos)} (${escapeHtml(c.numeroDocumento)})</option>`)
+        .join("");
+    } catch {}
+    await buscarNuevaReservaDisponibles();
+  }
+
+  async function buscarNuevaReservaDisponibles() {
+    const f1 = $("nr-inicio").value;
+    const f2 = $("nr-fin").value;
+    const h = Number($("nr-huespedes").value || 2);
+    try {
+      const data = await apiRequest(`./api/habitaciones/disponibles?fechaInicio=${encodeURIComponent(f1)}&fechaFin=${encodeURIComponent(f2)}&huespedes=${h}`);
+      state.nrRooms = Array.isArray(data) ? data : [];
+      const wrap = $("nr-rooms-table");
+      if (!state.nrRooms.length) {
+        wrap.innerHTML = `<div class="empty-box">Sin habitaciones disponibles en esas fechas.</div>`;
+        return;
+      }
+      wrap.innerHTML = `
+        <table class="wf-table">
+          <thead><tr><th>Hab.</th><th>Piso</th><th>Tipo</th><th>Capacidad</th><th>Tarifa / noche</th></tr></thead>
+          <tbody>
+            ${state.nrRooms.map((r) => `<tr class="selectable" data-id="${r.id}">
+              <td><strong>${escapeHtml(r.numero)}</strong></td>
+              <td>${r.piso}</td>
+              <td>${escapeHtml(r.tipoHabitacionNombre || "")}</td>
+              <td>${r.capacidadAdultos} ad. / ${r.capacidadNinos} ni.</td>
+              <td>${formatCRC(r.precioBasePorNoche)}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>`;
+      wrap.querySelectorAll("tr.selectable").forEach((tr) => {
+        tr.addEventListener("click", () => cotizarNuevaReserva(Number(tr.dataset.id)));
+      });
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  async function cotizarNuevaReserva(habitacionId) {
+    state.nrSelectedRoom = state.nrRooms.find((r) => r.id === habitacionId) || null;
+    $("nr-rooms-table").querySelectorAll("tr.selectable").forEach((tr) => {
+      tr.classList.toggle("selected", Number(tr.dataset.id) === habitacionId);
+    });
+    const clienteId = Number($("nr-cliente").value || 0);
+    if (!state.nrSelectedRoom || !clienteId) return;
+
+    try {
+      const q = await apiRequest("./api/reservaciones/cotizar", {
+        method: "POST",
+        body: {
+          habitacionId,
+          clienteId,
+          fechaInicio: $("nr-inicio").value,
+          fechaFin: $("nr-fin").value,
+          cantidadHuespedes: Number($("nr-huespedes").value || 2)
+        }
+      });
+      state.nrQuote = q;
+      $("nr-quote-box").innerHTML = `
+        <div><strong>Hab. ${escapeHtml(q.habitacionNumero)}</strong> · ${escapeHtml(q.tipoHabitacion)}</div>
+        <div>${q.noches} noche(s) · Subtotal: ${formatCRC(q.subtotalHospedaje)} · IVA: ${formatCRC(q.impuestos)}</div>
+        <div><strong>Total: ${formatCRC(q.costoTotal)}</strong> · Anticipo (30%): <strong>${formatCRC(q.montoAnticipoRequerido)}</strong></div>`;
+      $("btn-nr-crear").disabled = false;
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ---------- 6. HABITACIONES (Staff) ----------
+  async function cargarHabitaciones() {
+    const est = $("hab-filtro-estado").value;
+    const piso = $("hab-filtro-piso").value;
+    const qs = est ? `?estado=${encodeURIComponent(est)}` : "";
+    try {
+      const data = await apiRequest(`./api/habitaciones${qs}`);
+      let lista = Array.isArray(data) ? data : [];
+      if (piso) lista = lista.filter((h) => String(h.piso) === piso);
+      state.habitaciones = lista;
+
+      $("hab-grid").innerHTML = lista.length
+        ? lista.map((h) => `
+          <article class="room-card">
+            <div class="card-media" style="height:125px;">
+              <img src="./assets/habitaciones/hab_${encodeURIComponent(h.numero)}.jpg" alt="Hab. ${escapeHtml(h.numero)}" onerror="this.onerror=null;this.src='./assets/suite_ejecutiva.jpg';" />
+              <span class="badge-tl">Hab. ${escapeHtml(h.numero)} · Piso ${h.piso}</span>
+              <span class="badge-br">${formatCRC(h.precioBasePorNoche)}</span>
             </div>
-            <span class="status-pill ${meta.cls}">${escapeHtml(meta.label)}</span>
-          </div>
+            <div class="room-card-body">
+              <div class="order-card-head">
+                <strong>${escapeHtml(h.tipoHabitacionNombre || "Suite")}</strong>
+                <span class="status-chip ${habitacionStatusChip(h.estadoOperativo)}">${escapeHtml(h.estadoOperativo)}</span>
+              </div>
+              <div class="card-meta">${h.capacidadAdultos} adultos · ${h.capacidadNinos} niños</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+                ${h.estadoOperativo !== "Disponible" ? `<button type="button" class="btn btn-secondary btn-sm btn-hab-estado" data-id="${h.id}" data-estado="Disponible">Disponible</button>` : ""}
+                ${h.estadoOperativo !== "Limpieza" ? `<button type="button" class="btn btn-ghost btn-sm btn-hab-estado" data-id="${h.id}" data-estado="Limpieza">Limpieza</button>` : ""}
+                ${h.estadoOperativo !== "Mantenimiento" ? `<button type="button" class="btn btn-ghost btn-sm btn-hab-estado" data-id="${h.id}" data-estado="Mantenimiento">Mant.</button>` : ""}
+              </div>
+            </div>
+          </article>`).join("")
+        : `<div class="empty-box">No hay habitaciones para los filtros seleccionados.</div>`;
 
-          <div class="reserva-metrics">
-            <div><span>Total estadía + consumos</span><strong>${formatCRC((r.costoTotal || 0) + (r.totalConsumosRestaurante || 0))}</strong></div>
-            <div><span>Restaurante</span><strong>${formatCRC(r.totalConsumosRestaurante)}</strong></div>
-            <div><span>Pagado</span><strong>${formatCRC(r.totalPagado)}</strong></div>
-            <div><span>Saldo pendiente</span><strong>${formatCRC(r.saldoPendiente)}</strong></div>
-          </div>
-
-          <div class="reserva-actions">
-            <button type="button" class="btn btn-secondary btn-sm btn-ver-folio" data-id="${r.id}">Ver folio</button>
-            ${canCheckIn ? `<button type="button" class="btn btn-primary btn-sm btn-checkin" data-id="${r.id}">Confirmar llegada</button>` : ""}
-            ${canCheckOut ? `<button type="button" class="btn btn-primary btn-sm btn-checkout" data-id="${r.id}">Registrar salida</button>` : ""}
-            ${canCancel ? `<button type="button" class="btn btn-danger btn-sm btn-cancelar-res" data-id="${r.id}">Cancelar</button>` : ""}
-          </div>
-          <div id="folio-${r.id}" class="folio-panel hidden"></div>
-        </article>`;
-    }).join("");
-
-    stack.querySelectorAll(".btn-ver-folio").forEach((b) => {
-      b.addEventListener("click", () => toggleFolio(Number(b.dataset.id)));
-    });
-    stack.querySelectorAll(".btn-checkin").forEach((b) => {
-      b.addEventListener("click", () => ejecutarCheckIn(Number(b.dataset.id)));
-    });
-    stack.querySelectorAll(".btn-checkout").forEach((b) => {
-      b.addEventListener("click", () => ejecutarCheckOut(Number(b.dataset.id)));
-    });
-    stack.querySelectorAll(".btn-cancelar-res").forEach((b) => {
-      b.addEventListener("click", () => cancelarReservacion(Number(b.dataset.id)));
-    });
-  }
-
-  async function toggleFolio(reservacionId) {
-    const panel = $(`folio-${reservacionId}`);
-    if (!panel.classList.contains("hidden")) {
-      panel.classList.add("hidden");
-      return;
-    }
-
-    panel.classList.remove("hidden");
-    panel.innerHTML = "Cargando desglose...";
-    try {
-      const f = await apiRequest(`./api/reservaciones/${reservacionId}/estado-cuenta`);
-      const pagosHtml = (f.pagos || []).length
-        ? f.pagos.map((p) => `<li>${escapeHtml(p.numeroComprobante || p.tipoComprobante)} · ${escapeHtml(p.metodoPago)} · <strong>${formatCRC(p.monto)}</strong></li>`).join("")
-        : "<li>Sin pagos registrados aún.</li>";
-
-      panel.innerHTML = `
-        <div><strong>Hospedaje:</strong> ${formatCRC(f.costoHospedaje)} &nbsp;|&nbsp;
-             <strong>Restaurante:</strong> ${formatCRC(f.totalRestaurante)} &nbsp;|&nbsp;
-             <strong>Pagado:</strong> ${formatCRC(f.totalPagado)} &nbsp;|&nbsp;
-             <strong>Saldo:</strong> ${formatCRC(f.saldoPendiente)}</div>
-        <ul style="margin:8px 0 0;padding-left:18px;">${pagosHtml}</ul>`;
-    } catch (err) {
-      panel.textContent = err.message;
-    }
-  }
-
-  async function ejecutarCheckIn(reservacionId) {
-    const r = state.reservas.find((x) => x.id === reservacionId);
-    if (!r) return;
-    const llaveSugerida = `LLAVE-${r.habitacionNumero || reservacionId}A`;
-    try {
-      await apiRequest("./api/reservaciones/checkin", {
-        method: "POST",
-        body: {
-          reservacionId,
-          llavesAsignadas: llaveSugerida,
-          acompanantes: r.acompanantes || null,
-          observaciones: "Check-in confirmado desde portal web",
-          rowVersion: r.rowVersion || null
-        }
+      $("hab-grid").querySelectorAll(".btn-hab-estado").forEach((b) => {
+        b.addEventListener("click", async () => {
+          try {
+            await apiRequest(`./api/habitaciones/${Number(b.dataset.id)}/estado?estado=${encodeURIComponent(b.dataset.estado)}`, { method: "PATCH" });
+            showToast(`Habitación actualizada a ${b.dataset.estado}.`);
+            await cargarHabitaciones();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
       });
-      showToast(`Llegada confirmada para ${r.codigo}. Llave: ${llaveSugerida}`);
-      await cargarReservas();
     } catch (err) {
       showToast(err.message, true);
     }
   }
 
-  async function ejecutarCheckOut(reservacionId) {
-    const r = state.reservas.find((x) => x.id === reservacionId);
-    if (!r) return;
-    try {
-      await apiRequest("./api/reservaciones/checkout", {
-        method: "POST",
-        body: {
-          reservacionId,
-          ajustesCheckOut: 0,
-          observaciones: "Check-out registrado desde portal web",
-          montoPagoFinal: r.saldoPendiente > 0 ? r.saldoPendiente : 0,
-          metodoPagoFinal: r.saldoPendiente > 0 ? "TarjetaCredito" : null,
-          referenciaPagoFinal: r.saldoPendiente > 0 ? "POS-WEB" : null,
-          tipoComprobante: "Factura",
-          rowVersion: r.rowVersion || null
-        }
-      });
-      showToast(`Salida completada para ${r.codigo}.`);
-      await cargarReservas();
-    } catch (err) {
-      showToast(err.message, true);
-    }
-  }
-
-  async function cancelarReservacion(reservacionId) {
-    if (!window.confirm("¿Confirma que desea cancelar esta reservación?")) return;
-    try {
-      await apiRequest(`./api/reservaciones/${reservacionId}/cancelar?motivo=${encodeURIComponent("Cancelada desde portal web")}`, {
-        method: "POST"
-      });
-      showToast("Reservación cancelada.");
-      await cargarReservas();
-    } catch (err) {
-      showToast(err.message, true);
-    }
-  }
-
-  // ---------- Tab 3: Restaurante ----------
-  async function cargarVistaRestaurante() {
+  // ---------- 7. RESTAURANTE ----------
+  async function cargarRestaurante() {
+    $("rest-orders-title").textContent = isStaffRole(state.session.rol) ? "B. Comandas activas" : "B. Pedidos realizados";
     await Promise.all([cargarMenu(), cargarEstadiasActivas(), cargarPedidos()]);
   }
 
@@ -770,275 +1130,403 @@
       ]);
       state.categorias = Array.isArray(cats) ? cats : [];
       state.platillos = Array.isArray(dishes) ? dishes : [];
-      renderCategorias();
-      renderPlatillos();
+
+      const bar = $("categorias-bar");
+      bar.innerHTML = [
+        `<button type="button" class="cat-btn ${state.selectedCategoriaId === null ? "active" : ""}" data-cat="">Todos</button>`,
+        ...state.categorias.map((c) => `<button type="button" class="cat-btn ${state.selectedCategoriaId === c.id ? "active" : ""}" data-cat="${c.id}">${escapeHtml(c.nombre)}</button>`)
+      ].join("");
+
+      bar.querySelectorAll(".cat-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          state.selectedCategoriaId = b.dataset.cat ? Number(b.dataset.cat) : null;
+          bar.querySelectorAll(".cat-btn").forEach((x) => x.classList.toggle("active", x === b));
+          renderPlatillosGrid();
+        });
+      });
+      renderPlatillosGrid();
     } catch (err) {
-      $("platillos-grid").innerHTML = `<div class="empty-state-box">${escapeHtml(err.message)}</div>`;
+      showToast(err.message, true);
     }
   }
 
-  function renderCategorias() {
-    const bar = $("categorias-bar");
-    const pills = [
-      `<button type="button" class="cat-pill ${state.selectedCategoriaId === null ? "active" : ""}" data-cat="">Todos</button>`,
-      ...state.categorias.map(
-        (c) => `<button type="button" class="cat-pill ${state.selectedCategoriaId === c.id ? "active" : ""}" data-cat="${c.id}">${escapeHtml(c.nombre)}</button>`
-      )
-    ];
-    bar.innerHTML = pills.join("");
-    bar.querySelectorAll(".cat-pill").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.selectedCategoriaId = btn.dataset.cat ? Number(btn.dataset.cat) : null;
-        renderCategorias();
-        renderPlatillos();
-      });
-    });
-  }
-
-  function renderPlatillos() {
+  function renderPlatillosGrid() {
     const grid = $("platillos-grid");
     const lista = state.selectedCategoriaId === null
       ? state.platillos
       : state.platillos.filter((p) => p.categoriaId === state.selectedCategoriaId);
 
-    if (!lista.length) {
-      grid.innerHTML = `<div class="empty-state-box">No hay platillos disponibles en esta categoría.</div>`;
-      return;
-    }
-
-    grid.innerHTML = lista.map((p) => {
-      const imgSrc = p.imagenUrl ? `./assets/${p.imagenUrl}` : "./assets/platillo_default.jpg";
-      return `
+    grid.innerHTML = lista.length
+      ? lista.map((p) => `
         <article class="dish-card">
           <div class="card-media">
-            <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(p.nombre)}" onerror="this.onerror=null;this.src='./assets/platillo_default.jpg';" />
-            <span class="media-badge">${p.tiempoPreparacionMinutos || 15} min</span>
-            <span class="price-badge">${formatCRC(p.precio)}</span>
+            <img src="${escapeHtml(p.imagenUrl ? `./assets/${p.imagenUrl}` : "./assets/cat_platos_fuertes.jpg")}" alt="${escapeHtml(p.nombre)}" onerror="this.onerror=null;this.src='./assets/cat_platos_fuertes.jpg';" />
+            <span class="badge-tl">${p.tiempoPreparacionMinutos || 15} min</span>
           </div>
           <div class="card-body">
-            <h3 class="card-title">${escapeHtml(p.nombre)}</h3>
-            <div class="card-meta">${escapeHtml(p.categoriaNombre || "")}</div>
-            <p class="card-meta" style="margin:0;">${escapeHtml(p.descripcion || "")}</p>
-            <div class="card-actions">
-              <button type="button" class="btn btn-secondary btn-block btn-add-dish" data-id="${p.id}">+ Agregar al pedido</button>
+            <h4 class="card-title">${escapeHtml(p.nombre)}</h4>
+            <div class="card-category">${escapeHtml(p.categoriaNombre || "")}</div>
+            <div class="card-meta">${escapeHtml(p.descripcion || "")}</div>
+            <div class="card-footer">
+              <span class="card-price-inline">${formatCRC(p.precio)}</span>
+              <button type="button" class="btn btn-secondary btn-sm btn-add-dish" data-id="${p.id}">+ Agregar</button>
             </div>
           </div>
-        </article>`;
-    }).join("");
+        </article>`).join("")
+      : `<div class="empty-box">No hay platillos disponibles en esta categoría.</div>`;
 
-    grid.querySelectorAll(".btn-add-dish").forEach((btn) => {
-      btn.addEventListener("click", () => agregarAlCarrito(Number(btn.dataset.id)));
+    grid.querySelectorAll(".btn-add-dish").forEach((b) => {
+      b.addEventListener("click", () => {
+        const platillo = state.platillos.find((p) => p.id === Number(b.dataset.id));
+        if (!platillo) return;
+        const found = state.cart.find((i) => i.platillo.id === platillo.id);
+        if (found) found.cantidad += 1;
+        else state.cart.push({ platillo, cantidad: 1 });
+        renderCarrito();
+      });
     });
   }
 
   async function cargarEstadiasActivas() {
     try {
-      const reservas = await apiRequest("./api/reservaciones?estado=EnCurso");
-      const activas = Array.isArray(reservas) ? reservas : [];
+      const activas = await apiRequest("./api/reservaciones?estado=EnCurso");
+      const lista = Array.isArray(activas) ? activas : [];
       const sel = $("pedido-estadia-select");
-      if (!activas.length) {
+      if (!lista.length) {
         sel.innerHTML = `<option value="">Sin estadía en curso</option>`;
         $("no-active-stay-banner").classList.remove("hidden");
       } else {
         $("no-active-stay-banner").classList.add("hidden");
-        sel.innerHTML = activas
-          .map((r) => `<option value="${r.id}">Hab. ${escapeHtml(r.habitacionNumero)} · ${escapeHtml(r.clienteNombreCompleto || r.codigo)}</option>`)
-          .join("");
+        sel.innerHTML = lista.map((r) => `<option value="${r.id}">Hab. ${escapeHtml(r.habitacionNumero)} · ${escapeHtml(r.clienteNombreCompleto || r.codigo)}</option>`).join("");
       }
       renderCarrito();
-    } catch {
-      // Silenciado si aún no hay estadías
-    }
-  }
-
-  function agregarAlCarrito(platilloId) {
-    const platillo = state.platillos.find((p) => p.id === platilloId);
-    if (!platillo) return;
-    const existing = state.cart.find((item) => item.platillo.id === platilloId);
-    if (existing) existing.cantidad += 1;
-    else state.cart.push({ platillo, cantidad: 1 });
-    renderCarrito();
-  }
-
-  function cambiarCantidadCarrito(platilloId, delta) {
-    const idx = state.cart.findIndex((i) => i.platillo.id === platilloId);
-    if (idx === -1) return;
-    state.cart[idx].cantidad += delta;
-    if (state.cart[idx].cantidad <= 0) state.cart.splice(idx, 1);
-    renderCarrito();
+    } catch {}
   }
 
   function renderCarrito() {
     const list = $("cart-items");
-    const totalsBox = $("cart-totals");
-    const btnEnviar = $("btn-enviar-pedido");
+    const totals = $("cart-totals");
+    const btn = $("btn-enviar-pedido");
     const hasStay = Number($("pedido-estadia-select").value || 0) > 0;
 
     if (!state.cart.length) {
-      list.innerHTML = `<div class="empty-state-box">Agregue platillos del menú para armar su orden.</div>`;
-      totalsBox.classList.add("hidden");
-      btnEnviar.disabled = true;
+      list.innerHTML = `<div class="empty-box">Agregue platillos del catálogo para iniciar la orden.</div>`;
+      totals.classList.add("hidden");
+      btn.disabled = true;
       return;
     }
 
-    list.innerHTML = state.cart.map((item) => `
-      <div class="cart-item">
+    list.innerHTML = state.cart.map((i) => `
+      <div class="cart-row">
         <div>
-          <strong>${escapeHtml(item.platillo.nombre)}</strong>
-          <div class="card-meta">${formatCRC(item.platillo.precio)} c/u</div>
+          <strong>${escapeHtml(i.platillo.nombre)}</strong>
+          <div class="card-meta">${formatCRC(i.platillo.precio)}</div>
         </div>
-        <div class="cart-qty-controls">
-          <button type="button" class="qty-btn btn-qty-minus" data-id="${item.platillo.id}">-</button>
-          <span>${item.cantidad}</span>
-          <button type="button" class="qty-btn btn-qty-plus" data-id="${item.platillo.id}">+</button>
+        <div class="qty-controls">
+          <button type="button" class="qty-btn btn-qty" data-id="${i.platillo.id}" data-d="-1">-</button>
+          <span>${i.cantidad}</span>
+          <button type="button" class="qty-btn btn-qty" data-id="${i.platillo.id}" data-d="1">+</button>
         </div>
       </div>`).join("");
 
-    list.querySelectorAll(".btn-qty-minus").forEach((b) =>
-      b.addEventListener("click", () => cambiarCantidadCarrito(Number(b.dataset.id), -1))
-    );
-    list.querySelectorAll(".btn-qty-plus").forEach((b) =>
-      b.addEventListener("click", () => cambiarCantidadCarrito(Number(b.dataset.id), 1))
-    );
+    list.querySelectorAll(".btn-qty").forEach((b) => {
+      b.addEventListener("click", () => {
+        const idx = state.cart.findIndex((i) => i.platillo.id === Number(b.dataset.id));
+        if (idx === -1) return;
+        state.cart[idx].cantidad += Number(b.dataset.d);
+        if (state.cart[idx].cantidad <= 0) state.cart.splice(idx, 1);
+        renderCarrito();
+      });
+    });
 
     const esRoom = document.querySelector('input[name="modo-entrega"]:checked').value === "room";
-    const subtotal = state.cart.reduce((acc, i) => acc + i.platillo.precio * i.cantidad, 0);
+    const subtotal = state.cart.reduce((a, i) => a + i.platillo.precio * i.cantidad, 0);
     const recargo = esRoom ? Math.round(subtotal * 0.10 * 100) / 100 : 0;
     const total = subtotal + recargo;
     const maxPrep = Math.max(...state.cart.map((i) => i.platillo.tiempoPreparacionMinutos || 15));
 
-    totalsBox.classList.remove("hidden");
-    $("row-c-recargo").classList.toggle("hidden", !esRoom);
+    totals.classList.remove("hidden");
     $("c-subtotal").textContent = formatCRC(subtotal);
     $("c-recargo").textContent = formatCRC(recargo);
-    $("c-tiempo").textContent = `${maxPrep + (esRoom ? 10 : 5)} min aprox.`;
     $("c-total").textContent = formatCRC(total);
-    btnEnviar.disabled = !hasStay;
-  }
-
-  async function enviarPedido() {
-    const reservacionId = Number($("pedido-estadia-select").value || 0);
-    if (!reservacionId) {
-      showToast("Necesita una estadía En curso para ordenar.", true);
-      return;
-    }
-    if (!state.cart.length) return;
-
-    const esRoomService = document.querySelector('input[name="modo-entrega"]:checked').value === "room";
-    const body = {
-      reservacionId,
-      fechaHoraDeseada: new Date(Date.now() + 20 * 60000).toISOString(),
-      esRoomService,
-      numeroMesa: esRoomService ? null : ($("pedido-mesa").value.trim() || null),
-      instruccionesEspeciales: $("pedido-instrucciones").value.trim() || null,
-      items: state.cart.map((i) => ({ platilloId: i.platillo.id, cantidad: i.cantidad }))
-    };
-
-    const btn = $("btn-enviar-pedido");
-    btn.disabled = true;
-    try {
-      const pedido = await apiRequest("./api/restaurante/pedidos", { method: "POST", body });
-      showToast(`Pedido #${pedido.id} enviado a cocina.`);
-      state.cart = [];
-      $("pedido-instrucciones").value = "";
-      $("pedido-mesa").value = "";
-      await cargarPedidos();
-    } catch (err) {
-      showToast(err.message, true);
-    } finally {
-      renderCarrito();
-    }
+    $("c-tiempo").textContent = `${maxPrep + (esRoom ? 10 : 5)} min`;
+    btn.textContent = esRoom ? "Cargar a habitación" : "Enviar a cocina";
+    btn.disabled = !hasStay;
   }
 
   async function cargarPedidos() {
-    const container = $("pedidos-list");
+    const est = $("filtro-pedido-estado").value;
+    const qs = est ? `?estado=${encodeURIComponent(est)}` : "";
     try {
-      const data = await apiRequest("./api/restaurante/pedidos");
+      const data = await apiRequest(`./api/restaurante/pedidos${qs}`);
       state.pedidos = Array.isArray(data) ? data : [];
+      const wrap = $("pedidos-list");
       if (!state.pedidos.length) {
-        container.innerHTML = `<div class="empty-state-box">Sin pedidos registrados aún.</div>`;
+        wrap.innerHTML = `<div class="empty-box">No hay pedidos registrados.</div>`;
         return;
       }
 
       const isStaff = isStaffRole(state.session.rol);
-      container.innerHTML = state.pedidos.slice(0, 12).map((p) => {
-        const meta = estadoPedidoMeta(p.estadoPedido);
-        const itemsText = (p.detalles || []).map((d) => `${d.cantidad}x ${d.platilloNombre}`).join(", ");
-        const destino = p.esRoomService ? `Hab. ${p.habitacionNumero || "—"}` : `Mesa ${p.numeroMesa || "Salón"}`;
-
+      wrap.innerHTML = state.pedidos.slice(0, 15).map((p) => {
+        const chip = pedidoStatusChip(p.estadoPedido);
+        const dest = p.esRoomService ? `Hab. ${p.habitacionNumero || "—"}` : `Mesa ${p.numeroMesa || "Salón"}`;
+        const dets = (p.detalles || []).map((d) => `${d.cantidad}x ${d.platilloNombre}`).join(", ");
         return `
-          <div class="order-row">
-            <div class="order-row-top">
-              <strong>Pedido #${p.id} · ${escapeHtml(destino)}</strong>
-              <span class="status-pill ${meta.cls}">${escapeHtml(meta.label)}</span>
+          <div class="order-card">
+            <div class="order-card-head">
+              <strong>#${p.id} · ${escapeHtml(dest)}</strong>
+              <span class="status-chip ${chip.cls}">${escapeHtml(chip.label)}</span>
             </div>
-            <div class="card-meta">${escapeHtml(itemsText)}</div>
-            <div class="order-row-top" style="margin-top:6px;">
+            <div class="card-meta">${escapeHtml(dets)}</div>
+            <div class="order-card-head" style="margin-top:6px;">
               <strong>${formatCRC(p.total)}</strong>
-              ${isStaff && meta.next ? `<button type="button" class="btn btn-secondary btn-sm btn-next-pedido" data-id="${p.id}" data-next="${meta.next}">${escapeHtml(meta.nextLabel)}</button>` : ""}
+              ${isStaff && chip.next ? `<button type="button" class="btn btn-primary btn-sm btn-next-pedido" data-id="${p.id}" data-next="${chip.next}">${escapeHtml(chip.nextLabel)}</button>` : ""}
             </div>
           </div>`;
       }).join("");
 
-      container.querySelectorAll(".btn-next-pedido").forEach((btn) => {
-        btn.addEventListener("click", () => avanzarPedido(Number(btn.dataset.id), btn.dataset.next));
+      wrap.querySelectorAll(".btn-next-pedido").forEach((b) => {
+        b.addEventListener("click", async () => {
+          try {
+            await apiRequest(`./api/restaurante/pedidos/${Number(b.dataset.id)}/estado?estado=${encodeURIComponent(b.dataset.next)}`, { method: "PATCH" });
+            showToast(`Pedido #${b.dataset.id} actualizado.`);
+            await cargarPedidos();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
       });
-    } catch (err) {
-      container.innerHTML = `<div class="empty-state-box">${escapeHtml(err.message)}</div>`;
-    }
+    } catch {}
   }
 
-  async function avanzarPedido(pedidoId, nuevoEstado) {
+  // ---------- 8. ADMIN PLATILLOS ----------
+  async function cargarAdminPlatillos() {
     try {
-      await apiRequest(`./api/restaurante/pedidos/${pedidoId}/estado?estado=${encodeURIComponent(nuevoEstado)}`, {
-        method: "PATCH"
+      const [cats, dishes] = await Promise.all([
+        apiRequest("./api/restaurante/categorias"),
+        apiRequest("./api/restaurante/platillos")
+      ]);
+      state.categorias = cats || [];
+      state.platillos = dishes || [];
+      $("pl-categoria").innerHTML = state.categorias.map((c) => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join("");
+
+      const wrap = $("admin-platillos-table");
+      wrap.innerHTML = `
+        <table class="wf-table">
+          <thead><tr><th>Platillo</th><th>Categoría</th><th>Precio</th><th>Prep.</th><th>Estado</th></tr></thead>
+          <tbody>
+            ${state.platillos.map((p) => `<tr class="selectable" data-id="${p.id}">
+              <td><strong>${escapeHtml(p.nombre)}</strong></td>
+              <td>${escapeHtml(p.categoriaNombre || "")}</td>
+              <td>${formatCRC(p.precio)}</td>
+              <td>${p.tiempoPreparacionMinutos} min</td>
+              <td><span class="status-chip ${p.disponible ? "chip-ok" : "chip-muted"}">${p.disponible ? "Disponible" : "Agotado"}</span></td>
+            </tr>`).join("")}
+          </tbody>
+        </table>`;
+
+      wrap.querySelectorAll("tr.selectable").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          const p = state.platillos.find((x) => x.id === Number(tr.dataset.id));
+          if (!p) return;
+          $("pl-id").value = p.id;
+          $("pl-nombre").value = p.nombre;
+          $("pl-categoria").value = p.categoriaId;
+          $("pl-precio").value = p.precio;
+          $("pl-tiempo").value = p.tiempoPreparacionMinutos;
+          $("pl-desc").value = p.descripcion || "";
+          $("pl-disponible").checked = !!p.disponible;
+        });
       });
-      showToast(`Pedido #${pedidoId} actualizado a ${nuevoEstado}.`);
-      await cargarPedidos();
     } catch (err) {
       showToast(err.message, true);
     }
   }
 
-  // ---------- Tab 4: Panel en Vivo (Staff) ----------
-  async function cargarPanelVivo() {
-    if (!state.session || !isStaffRole(state.session.rol)) return;
+  // ---------- 9. CLIENTES ----------
+  async function cargarClientes() {
+    const q = $("cli-buscar").value.trim();
+    const qs = q ? `?buscar=${encodeURIComponent(q)}` : "";
     try {
-      const [kpi, rooms] = await Promise.all([
-        apiRequest("./api/reportes/dashboard"),
-        apiRequest("./api/habitaciones?soloActivas=true")
+      const data = await apiRequest(`./api/clientes${qs}`);
+      state.clientes = Array.isArray(data) ? data : [];
+      const wrap = $("clientes-table");
+      wrap.innerHTML = state.clientes.length
+        ? `<table class="wf-table"><thead><tr><th>Documento</th><th>Nombre</th><th>Correo</th><th>Teléfono</th></tr></thead><tbody>
+            ${state.clientes.map((c) => `<tr class="selectable" data-id="${c.id}">
+              <td>${escapeHtml(c.numeroDocumento)}</td>
+              <td><strong>${escapeHtml(c.nombres)} ${escapeHtml(c.apellidos)}</strong></td>
+              <td>${escapeHtml(c.email)}</td>
+              <td>${escapeHtml(c.telefono)}</td>
+            </tr>`).join("")}
+          </tbody></table>`
+        : `<div class="empty-box">No hay huéspedes registrados.</div>`;
+
+      wrap.querySelectorAll("tr.selectable").forEach((tr) => {
+        tr.addEventListener("click", async () => {
+          const id = Number(tr.dataset.id);
+          const c = state.clientes.find((x) => x.id === id);
+          if (!c) return;
+          $("cli-id").value = c.id;
+          $("cli-nombres").value = c.nombres;
+          $("cli-apellidos").value = c.apellidos;
+          $("cli-tipo-doc").value = c.tipoDocumento;
+          $("cli-num-doc").value = c.numeroDocumento;
+          $("cli-nacionalidad").value = c.nacionalidad;
+          $("cli-telefono").value = c.telefono;
+          $("cli-email").value = c.email;
+          try {
+            const h = await apiRequest(`./api/clientes/${id}/historial`);
+            $("cli-historial-box").innerHTML = `
+              <p class="section-block-title">Historial de estadías</p>
+              <div class="folio-box">Estadías: <strong>${h.totalEstadias}</strong> · Facturado: <strong>${formatCRC(h.totalFacturadoAcumulado)}</strong></div>`;
+          } catch {}
+        });
+      });
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ---------- 10. TIPOS DE HABITACIÓN ----------
+  async function cargarTiposHabitacion() {
+    try {
+      const data = await apiRequest("./api/tiposhabitacion");
+      state.tiposHabitacion = Array.isArray(data) ? data : [];
+      const wrap = $("tipos-table");
+      wrap.innerHTML = `<table class="wf-table"><thead><tr><th>Tipo</th><th>Adultos</th><th>Niños</th><th>Tarifa base</th></tr></thead><tbody>
+        ${state.tiposHabitacion.map((t) => `<tr class="selectable" data-id="${t.id}">
+          <td><strong>${escapeHtml(t.nombre)}</strong></td>
+          <td>${t.capacidadAdultos}</td>
+          <td>${t.capacidadNinos}</td>
+          <td>${formatCRC(t.precioBasePorNoche)}</td>
+        </tr>`).join("")}
+      </tbody></table>`;
+
+      wrap.querySelectorAll("tr.selectable").forEach((tr) => {
+        tr.addEventListener("click", () => {
+          const t = state.tiposHabitacion.find((x) => x.id === Number(tr.dataset.id));
+          if (!t) return;
+          $("tipo-id").value = t.id;
+          $("tipo-nombre").value = t.nombre;
+          $("tipo-adultos").value = t.capacidadAdultos;
+          $("tipo-ninos").value = t.capacidadNinos;
+          $("tipo-precio").value = t.precioBasePorNoche;
+          $("tipo-desc").value = t.descripcion || "";
+        });
+      });
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ---------- 11. REPORTES ----------
+  async function cargarReportes() {
+    const d = $("rep-desde").value;
+    const h = $("rep-hasta").value;
+    const anio = Number($("rep-anio").value || 2026);
+    try {
+      const [ing, ocu, mens, tops] = await Promise.all([
+        apiRequest(`./api/reportes/ingresos?fechaInicio=${encodeURIComponent(d)}&fechaFin=${encodeURIComponent(h)}`),
+        apiRequest(`./api/reportes/ocupacion-periodo?fechaInicio=${encodeURIComponent(d)}&fechaFin=${encodeURIComponent(h)}`),
+        apiRequest(`./api/reportes/ocupacion-mensual/${anio}`),
+        apiRequest(`./api/reportes/platillos-top?top=8&fechaInicio=${encodeURIComponent(d)}&fechaFin=${encodeURIComponent(h)}`)
       ]);
 
-      $("kpi-grid").innerHTML = [
-        ["Disponibles", kpi.habitacionesDisponibles],
-        ["Ocupadas", kpi.habitacionesOcupadas],
-        ["En limpieza", kpi.habitacionesEnLimpieza],
-        ["Llegadas hoy", kpi.llegadasPendientesHoy],
-        ["Pedidos cocina", kpi.pedidosActivosCocina],
-        ["Ingresos del mes", formatCRC(kpi.ingresosDelMes)]
-      ].map(([label, val]) => `
-        <div class="kpi-card">
-          <div class="kpi-label">${escapeHtml(label)}</div>
-          <div class="kpi-value">${escapeHtml(val)}</div>
-        </div>`).join("");
+      $("rep-kpis").innerHTML = [
+        ["Ocupación período", `${Number(ocu.porcentajeOcupacionPeriodo || 0).toFixed(1)}%`],
+        ["Pagos recibidos", formatCRC(ing.totalPagosRecibidos)],
+        ["Consumos restaurante", formatCRC(ing.totalConsumosRestaurante)],
+        ["Transacciones", ing.cantidadTransacciones || 0]
+      ].map(([l, v]) => `<div class="kpi-card"><div class="kpi-label">${escapeHtml(l)}</div><div class="kpi-value">${escapeHtml(v)}</div></div>`).join("");
 
-      const grid = $("panel-rooms-grid");
-      grid.innerHTML = (rooms || []).map((r) => `
-        <div class="room-tile">
-          <div class="order-row-top">
-            <strong>Hab. ${escapeHtml(r.numero)}</strong>
-            <span class="status-pill ${estadoHabitacionMeta(r.estadoOperativo)}">${escapeHtml(r.estadoOperativo)}</span>
-          </div>
-          <div class="card-meta">${escapeHtml(r.tipoHabitacionNombre || "")} · Piso ${r.piso}</div>
-          ${r.estadoOperativo === "Limpieza" ? `<button type="button" class="btn btn-secondary btn-sm btn-room-ready" data-id="${r.id}">Marcar disponible</button>` : ""}
-        </div>`).join("");
+      const listaMens = Array.isArray(mens) ? mens : [];
+      const maxFact = Math.max(1, ...listaMens.map((m) => Number(m.totalFacturado || 0)));
+      $("rep-mensual-chart").innerHTML = listaMens.length
+        ? listaMens.map((m) => `
+          <div class="bar-row">
+            <span>${escapeHtml(m.mesNombre)}</span>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.round((Number(m.totalFacturado || 0) / maxFact) * 100)}%"></div></div>
+            <strong>${formatCRC(m.totalFacturado)}</strong>
+          </div>`).join("")
+        : `<div class="empty-box">Sin datos mensuales para ${anio}.</div>`;
 
-      grid.querySelectorAll(".btn-room-ready").forEach((btn) => {
-        btn.addEventListener("click", async () => {
+      const listaTop = Array.isArray(tops) ? tops : [];
+      $("rep-platillos-table").innerHTML = listaTop.length
+        ? `<table class="wf-table"><thead><tr><th>Platillo</th><th>Cant.</th><th>Total</th></tr></thead><tbody>
+            ${listaTop.map((p) => `<tr><td>${escapeHtml(p.nombre)}</td><td>${p.cantidadTotalSolicitada}</td><td>${formatCRC(p.montoTotalGenerado)}</td></tr>`).join("")}
+          </tbody></table>`
+        : `<div class="empty-box">Sin consumos en este período.</div>`;
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ---------- 12. AUDITORÍA ----------
+  async function cargarAuditoria() {
+    try {
+      const ctx = await apiRequest("./api/reportes/contexto-operativo?maxEventos=50");
+      const alertas = ctx.alertas || [];
+      $("auditoria-alertas").innerHTML = alertas.length
+        ? alertas.map((a) => `<div class="kpi-card"><div class="kpi-label">${escapeHtml(a.titulo)}</div><div class="kpi-value">${a.cantidad}</div><div class="card-meta">${escapeHtml(a.mensaje)}</div></div>`).join("")
+        : `<div class="kpi-card"><div class="kpi-label">Estado</div><div class="kpi-value">Normal</div></div>`;
+
+      const evs = ctx.eventosRecientes || [];
+      $("auditoria-table").innerHTML = evs.length
+        ? `<table class="wf-table"><thead><tr><th>Fecha</th><th>Módulo</th><th>Acción</th><th>Resumen</th><th>Usuario</th></tr></thead><tbody>
+            ${evs.map((e) => `<tr>
+              <td>${escapeHtml(String(e.fechaUtc || "").slice(0, 19).replace("T", " "))}</td>
+              <td>${escapeHtml(e.modulo)}</td>
+              <td>${escapeHtml(e.accion)}</td>
+              <td>${escapeHtml(e.resumen)}</td>
+              <td>${escapeHtml(e.usuario || "Sistema")}</td>
+            </tr>`).join("")}
+          </tbody></table>`
+        : `<div class="empty-box">Aún no hay eventos registrados en la sesión del servidor.</div>`;
+    } catch (err) {
+      showToast(err.message, true);
+    }
+  }
+
+  // ---------- 13. USUARIOS ----------
+  async function cargarUsuarios() {
+    try {
+      const data = await apiRequest("./api/auth/usuarios");
+      state.usuarios = Array.isArray(data) ? data : [];
+      const wrap = $("usuarios-table");
+      wrap.innerHTML = `<table class="wf-table"><thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        ${state.usuarios.map((u) => `<tr>
+          <td><strong>${escapeHtml(u.username)}</strong></td>
+          <td>${escapeHtml(u.nombreCompleto)}</td>
+          <td>${escapeHtml(u.rol)}</td>
+          <td><span class="status-chip ${u.activo ? "chip-ok" : "chip-muted"}">${u.activo ? "Activo" : "Inactivo"}</span></td>
+          <td style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-secondary btn-sm btn-usr-estado" data-id="${u.id}" data-activo="${u.activo}">${u.activo ? "Desactivar" : "Activar"}</button>
+            ${u.id !== state.session.usuarioId ? `<button type="button" class="btn btn-danger btn-sm btn-usr-del" data-id="${u.id}">Eliminar</button>` : ""}
+          </td>
+        </tr>`).join("")}
+      </tbody></table>`;
+
+      wrap.querySelectorAll(".btn-usr-estado").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const nuevo = b.dataset.activo !== "true";
           try {
-            await apiRequest(`./api/habitaciones/${Number(btn.dataset.id)}/estado?estado=Disponible`, { method: "PATCH" });
-            showToast("Habitación marcada como disponible.");
-            await cargarPanelVivo();
+            await apiRequest(`./api/auth/usuarios/${Number(b.dataset.id)}/estado?activo=${nuevo}`, { method: "PATCH" });
+            showToast("Estado de usuario actualizado.");
+            await cargarUsuarios();
+          } catch (err) {
+            showToast(err.message, true);
+          }
+        });
+      });
+
+      wrap.querySelectorAll(".btn-usr-del").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!window.confirm("¿Eliminar este usuario?")) return;
+          try {
+            await apiRequest(`./api/auth/usuarios/${Number(b.dataset.id)}`, { method: "DELETE" });
+            showToast("Usuario eliminado.");
+            await cargarUsuarios();
           } catch (err) {
             showToast(err.message, true);
           }
@@ -1049,20 +1537,26 @@
     }
   }
 
-  // ---------- Event Wiring & Boot ----------
+  // ---------- Wiring de eventos ----------
   document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll("[data-auth-tab]").forEach((btn) => {
-      btn.addEventListener("click", () => switchAuthTab(btn.dataset.authTab));
+    document.querySelectorAll("[data-auth-tab]").forEach((b) => {
+      b.addEventListener("click", () => switchAuthTab(b.dataset.authTab));
     });
-
     $("login-form").addEventListener("submit", onLoginSubmit);
     $("registro-form").addEventListener("submit", onRegistroSubmit);
     $("btn-logout").addEventListener("click", () => cerrarSesion());
 
-    document.querySelectorAll(".nav-pill").forEach((btn) => {
-      btn.addEventListener("click", () => cambiarVista(btn.dataset.view));
+    $("btn-menu-toggle").addEventListener("click", () => {
+      const sb = $("sidebar");
+      sb.classList.toggle("collapsed");
+      localStorage.setItem(SIDEBAR_KEY, sb.classList.contains("collapsed") ? "1" : "0");
     });
 
+    $("btn-inicio-ver-todas").addEventListener("click", () => {
+      cambiarVista(isStaffRole(state.session.rol) ? "recepcion" : "mis-reservas");
+    });
+
+    // Explorar suites
     $("filter-suites-form").addEventListener("submit", (e) => {
       e.preventDefault();
       state.selectedSuite = null;
@@ -1071,26 +1565,324 @@
       $("quote-empty").classList.remove("hidden");
       buscarSuitesDisponibles();
     });
-
     $("chk-pagar-anticipo").addEventListener("change", (e) => {
       $("anticipo-pago-fields").classList.toggle("hidden", !e.target.checked);
     });
+    $("btn-confirmar-reserva").addEventListener("click", confirmarReservacionCliente);
 
-    $("btn-confirmar-reserva").addEventListener("click", confirmarReservacion);
-    $("filtro-reserva-estado").addEventListener("change", cargarReservas);
-    $("btn-refresh-reservas").addEventListener("click", cargarReservas);
+    // Mis reservaciones
+    $("filtro-mis-res-estado").addEventListener("change", cargarMisReservas);
+    $("btn-refresh-mis-res").addEventListener("click", cargarMisReservas);
+    $("btn-mis-res-cancelar").addEventListener("click", async () => {
+      if (!state.selectedMiReservaId || !window.confirm("¿Desea cancelar esta reservación?")) return;
+      try {
+        await apiRequest(`./api/reservaciones/${state.selectedMiReservaId}/cancelar?motivo=${encodeURIComponent("Cancelada por huésped")}`, { method: "POST" });
+        showToast("Reservación cancelada.");
+        await cargarMisReservas();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
 
-    document.querySelectorAll('input[name="modo-entrega"]').forEach((r) => {
-      r.addEventListener("change", () => {
-        const esMesa = r.value === "mesa" && r.checked;
-        $("campo-numero-mesa").classList.toggle("hidden", !esMesa);
-        renderCarrito();
+    // Recepción
+    $("recepcion-filter-form").addEventListener("submit", (e) => { e.preventDefault(); cargarRecepcion(); });
+    $("btn-rec-limpiar").addEventListener("click", () => {
+      $("rec-buscar").value = "";
+      $("rec-estado").value = "";
+      $("rec-hab").value = "";
+      cargarRecepcion();
+    });
+    document.querySelectorAll("[data-rec-tab]").forEach((b) => {
+      b.addEventListener("click", () => {
+        document.querySelectorAll("[data-rec-tab]").forEach((x) => x.classList.toggle("active", x === b));
+        $("rec-tab-pagos").classList.toggle("hidden", b.dataset.recTab !== "pagos");
+        $("rec-tab-consumos").classList.toggle("hidden", b.dataset.recTab !== "consumos");
       });
     });
 
-    $("btn-enviar-pedido").addEventListener("click", enviarPedido);
-    $("btn-refresh-pedidos").addEventListener("click", cargarPedidos);
-    $("btn-refresh-panel").addEventListener("click", cargarPanelVivo);
+    $("btn-rec-confirmar").addEventListener("click", async () => {
+      if (!state.selectedRecId) return;
+      try {
+        await apiRequest(`./api/reservaciones/${state.selectedRecId}/confirmar`, { method: "POST" });
+        showToast("Reservación confirmada.");
+        await cargarRecepcion();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("btn-rec-checkin").addEventListener("click", async () => {
+      const r = state.recReservas.find((x) => x.id === state.selectedRecId);
+      if (!r) return;
+      try {
+        await apiRequest("./api/reservaciones/checkin", {
+          method: "POST",
+          body: {
+            reservacionId: r.id,
+            llavesAsignadas: $("rec-llaves").value.trim() || `LLAVE-${r.habitacionNumero}A`,
+            acompanantes: $("rec-acomp").value.trim() || null,
+            observaciones: "Check-in en recepción",
+            rowVersion: r.rowVersion || null
+          }
+        });
+        showToast(`Llegada registrada para ${r.codigo}.`);
+        await cargarRecepcion();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("btn-rec-cancelar").addEventListener("click", async () => {
+      if (!state.selectedRecId || !window.confirm("¿Cancelar la reservación seleccionada?")) return;
+      try {
+        await apiRequest(`./api/reservaciones/${state.selectedRecId}/cancelar?motivo=${encodeURIComponent("Cancelada desde recepción")}`, { method: "POST" });
+        showToast("Reservación cancelada.");
+        await cargarRecepcion();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("btn-rec-abono").addEventListener("click", async () => {
+      if (!state.selectedRecId) return;
+      const monto = Number($("rec-abono-monto").value || 0);
+      if (monto <= 0) {
+        showToast("Ingrese un monto mayor que cero.", true);
+        return;
+      }
+      try {
+        await apiRequest("./api/pagos", {
+          method: "POST",
+          body: {
+            reservacionId: state.selectedRecId,
+            monto,
+            metodoPago: $("rec-abono-metodo").value,
+            referenciaTransaccion: $("rec-abono-ref").value.trim() || null,
+            tipoComprobante: "Recibo"
+          }
+        });
+        $("rec-abono-ref").value = "";
+        showToast("Abono registrado correctamente.");
+        await cargarRecepcion();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    $("btn-rec-checkout").addEventListener("click", async () => {
+      const r = state.recReservas.find((x) => x.id === state.selectedRecId);
+      if (!r) return;
+      const ajustes = Number($("rec-co-ajustes").value || 0);
+      const pagoFinal = Math.max(0, Number(r.saldoPendiente || 0) + ajustes);
+      try {
+        await apiRequest("./api/reservaciones/checkout", {
+          method: "POST",
+          body: {
+            reservacionId: r.id,
+            ajustesCheckOut: ajustes,
+            observaciones: $("rec-co-obs").value.trim() || null,
+            montoPagoFinal: pagoFinal,
+            metodoPagoFinal: pagoFinal > 0 ? $("rec-abono-metodo").value : null,
+            referenciaPagoFinal: pagoFinal > 0 ? ($("rec-abono-ref").value.trim() || "CIERRE-CAJA") : null,
+            tipoComprobante: $("rec-co-comp").value,
+            rowVersion: r.rowVersion || null
+          }
+        });
+        showToast(`Salida completada para ${r.codigo}.`);
+        await cargarRecepcion();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Nueva reservación staff
+    $("nr-filter-form").addEventListener("submit", (e) => { e.preventDefault(); buscarNuevaReservaDisponibles(); });
+    $("nr-chk-anticipo").addEventListener("change", (e) => $("nr-anticipo-fields").classList.toggle("hidden", !e.target.checked));
+    $("btn-nr-crear").addEventListener("click", async () => {
+      if (!state.nrSelectedRoom || !state.nrQuote) return;
+      const pagar = $("nr-chk-anticipo").checked;
+      try {
+        const res = await apiRequest("./api/reservaciones", {
+          method: "POST",
+          body: {
+            clienteId: Number($("nr-cliente").value),
+            habitacionId: state.nrSelectedRoom.id,
+            fechaInicio: $("nr-inicio").value,
+            fechaFin: $("nr-fin").value,
+            cantidadHuespedes: Number($("nr-huespedes").value || 2),
+            observaciones: $("nr-obs").value.trim() || null,
+            confirmarConAnticipo: pagar,
+            montoAnticipoPagado: pagar ? state.nrQuote.montoAnticipoRequerido : 0,
+            metodoPagoAnticipo: pagar ? $("nr-metodo").value : null,
+            referenciaPagoAnticipo: pagar ? ($("nr-referencia").value.trim() || null) : null
+          }
+        });
+        showToast(`Reservación ${res.codigo} registrada.`);
+        state.nrSelectedRoom = null;
+        state.nrQuote = null;
+        $("btn-nr-crear").disabled = true;
+        await cambiarVista("recepcion");
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Habitaciones
+    $("hab-filtro-estado").addEventListener("change", cargarHabitaciones);
+    $("hab-filtro-piso").addEventListener("change", cargarHabitaciones);
+    $("btn-hab-refresh").addEventListener("click", cargarHabitaciones);
+
+    // Restaurante
+    document.querySelectorAll('input[name="modo-entrega"]').forEach((r) => {
+      r.addEventListener("change", () => {
+        const mesa = r.value === "mesa" && r.checked;
+        $("campo-numero-mesa").classList.toggle("hidden", !mesa);
+        renderCarrito();
+      });
+    });
+    $("btn-vaciar-carrito").addEventListener("click", () => { state.cart = []; renderCarrito(); });
+    $("btn-enviar-pedido").addEventListener("click", async () => {
+      const reservaId = Number($("pedido-estadia-select").value || 0);
+      if (!reservaId || !state.cart.length) return;
+      const esRoom = document.querySelector('input[name="modo-entrega"]:checked').value === "room";
+      $("btn-enviar-pedido").disabled = true;
+      try {
+        const p = await apiRequest("./api/restaurante/pedidos", {
+          method: "POST",
+          body: {
+            reservacionId: reservaId,
+            fechaHoraDeseada: new Date(Date.now() + 20 * 60000).toISOString(),
+            esRoomService: esRoom,
+            numeroMesa: esRoom ? null : ($("pedido-mesa").value.trim() || null),
+            instruccionesEspeciales: $("pedido-instrucciones").value.trim() || null,
+            items: state.cart.map((i) => ({ platilloId: i.platillo.id, cantidad: i.cantidad }))
+          }
+        });
+        showToast(`Pedido #${p.id} enviado a cocina.`);
+        state.cart = [];
+        $("pedido-instrucciones").value = "";
+        $("pedido-mesa").value = "";
+        await cargarPedidos();
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        renderCarrito();
+      }
+    });
+    $("filtro-pedido-estado").addEventListener("change", cargarPedidos);
+
+    // Admin Platillos
+    $("btn-pl-nuevo").addEventListener("click", () => {
+      $("form-platillo").reset();
+      $("pl-id").value = "0";
+      $("pl-disponible").checked = true;
+    });
+    $("form-platillo").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = Number($("pl-id").value || 0);
+      const existing = state.platillos.find((p) => p.id === id);
+      const body = {
+        id,
+        categoriaId: Number($("pl-categoria").value),
+        nombre: $("pl-nombre").value.trim(),
+        descripcion: $("pl-desc").value.trim() || null,
+        precio: Number($("pl-precio").value),
+        tiempoPreparacionMinutos: Number($("pl-tiempo").value),
+        disponible: $("pl-disponible").checked,
+        activo: true,
+        imagenUrl: existing ? existing.imagenUrl : null
+      };
+      try {
+        await apiRequest(id > 0 ? `./api/restaurante/platillos/${id}` : "./api/restaurante/platillos", {
+          method: id > 0 ? "PUT" : "POST",
+          body
+        });
+        showToast("Platillo guardado.");
+        await cargarAdminPlatillos();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Clientes
+    $("clientes-filter-form").addEventListener("submit", (e) => { e.preventDefault(); cargarClientes(); });
+    $("btn-cli-nuevo").addEventListener("click", () => {
+      $("form-cliente").reset();
+      $("cli-id").value = "0";
+      $("cli-historial-box").innerHTML = "";
+    });
+    $("form-cliente").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = Number($("cli-id").value || 0);
+      const body = {
+        id,
+        nombres: $("cli-nombres").value.trim(),
+        apellidos: $("cli-apellidos").value.trim(),
+        tipoDocumento: $("cli-tipo-doc").value,
+        numeroDocumento: $("cli-num-doc").value.trim(),
+        nacionalidad: $("cli-nacionalidad").value.trim(),
+        telefono: $("cli-telefono").value.trim(),
+        email: $("cli-email").value.trim()
+      };
+      try {
+        await apiRequest(id > 0 ? `./api/clientes/${id}` : "./api/clientes", {
+          method: id > 0 ? "PUT" : "POST",
+          body
+        });
+        showToast("Huésped guardado.");
+        await cargarClientes();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Tipos habitación
+    $("btn-tipo-nuevo").addEventListener("click", () => { $("form-tipo").reset(); $("tipo-id").value = "0"; });
+    $("form-tipo").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = Number($("tipo-id").value || 0);
+      const body = {
+        id,
+        nombre: $("tipo-nombre").value.trim(),
+        capacidadAdultos: Number($("tipo-adultos").value),
+        capacidadNinos: Number($("tipo-ninos").value),
+        precioBasePorNoche: Number($("tipo-precio").value),
+        descripcion: $("tipo-desc").value.trim() || null
+      };
+      try {
+        await apiRequest(id > 0 ? `./api/tiposhabitacion/${id}` : "./api/tiposhabitacion", {
+          method: id > 0 ? "PUT" : "POST",
+          body
+        });
+        showToast("Tipo de habitación guardado.");
+        await cargarTiposHabitacion();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
+
+    // Reportes / Auditoría / Usuarios
+    $("reportes-filter-form").addEventListener("submit", (e) => { e.preventDefault(); cargarReportes(); });
+    $("btn-auditoria-refresh").addEventListener("click", cargarAuditoria);
+    $("form-usuario").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        await apiRequest("./api/auth/usuarios", {
+          method: "POST",
+          body: {
+            username: $("usr-username").value.trim(),
+            password: $("usr-password").value,
+            nombreCompleto: $("usr-nombre").value.trim(),
+            rol: $("usr-rol").value
+          }
+        });
+        $("form-usuario").reset();
+        showToast("Usuario creado correctamente.");
+        await cargarUsuarios();
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    });
 
     const saved = cargarSesionGuardada();
     if (saved) {
